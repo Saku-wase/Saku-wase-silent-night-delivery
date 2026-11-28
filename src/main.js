@@ -1,0 +1,535 @@
+// SILENT NIGHT DELIVERY — house 1 prototype.
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { buildLevel, FL2, roomAt } from './level.js';
+import { buildExterior, START, roofY, CHIMNEY } from './exterior.js';
+import { createPlayer } from './player.js';
+import { createChild } from './child.js';
+import { createPost, RES_W, RES_H } from './post.js';
+import { createHUD } from './hud.js';
+import { santaFaceTex } from './textures.js';
+import * as A from './audio.js';
+import { loadProps } from './models.js';
+import { createPuddles, puddleAt } from './puddles.js';
+
+const DEBUG = /[?&]debug/.test(location.search);
+const hud = createHUD();
+const post = createPost(hud.canvas);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b0907);
+const fogIn = new THREE.Fog(0x120e0a, 3.5, 14), fogOut = new THREE.FogExp2(0x1b2231, 0.052);
+scene.fog = fogOut;
+const camera = new THREE.PerspectiveCamera(62, RES_W / RES_H, 0.05, 200);
+scene.add(camera);
+
+const level = buildLevel(scene);
+const { refs, lights } = level;
+const player = createPlayer(camera, level.colliders);
+const child = createChild(scene, refs, level.occluders, level.nav);
+const ext = buildExterior(scene, level.colliders, level.interact);
+ext.lamps.slice(0, 5).forEach((l, i) => post.uniforms.lampPos.value[i].copy(l.position));
+const moon = new THREE.DirectionalLight(0x7088b0, 0.9); moon.position.set(22, 30, -20); moon.target.position.set(3, 0, 3); scene.add(moon, moon.target);
+const skyFill = new THREE.HemisphereLight(0x405880, 0x1a1208, 0.6); scene.add(skyFill);
+const puddles = createPuddles(scene, [moon, skyFill, ...ext.lamps]);
+
+// Santa's glove holding a present (first-person)
+const hand = new THREE.Group(); camera.add(hand); hand.position.set(0.33, -0.30, -0.62); hand.rotation.set(-0.12, -0.35, 0.05); hand.scale.setScalar(0.55);
+const lam = (c) => new THREE.MeshLambertMaterial({ color: c });
+const handPresent = new THREE.Group(); hand.add(handPresent); handPresent.position.set(-0.07, 0.14, -0.02); handPresent.rotation.set(0.1, 0.5, 0);
+{
+  // wrapped present: marbled green paper, creases and a painted satin ribbon
+  const cv = document.createElement('canvas'); cv.width = cv.height = 512; const g = cv.getContext('2d');
+  g.fillStyle = '#1d3a28'; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 70; i++) { g.fillStyle = `rgba(${40 + Math.random() * 30},${80 + Math.random() * 40},${50 + Math.random() * 30},.08)`; g.beginPath(); g.ellipse(Math.random() * 512, Math.random() * 512, 20 + Math.random() * 60, 6 + Math.random() * 14, Math.random() * 3, 0, 7); g.fill(); }
+  g.strokeStyle = 'rgba(0,0,0,.06)'; g.lineWidth = 1.5;
+  for (let i = 0; i < 14; i++) { g.beginPath(); g.moveTo(Math.random() * 512, Math.random() * 512); g.lineTo(Math.random() * 512, Math.random() * 512); g.stroke(); }
+  g.fillStyle = '#b8923e'; g.fillRect(224, 0, 64, 512); g.fillRect(0, 224, 512, 64);
+  g.fillStyle = '#e6c878'; g.fillRect(238, 0, 8, 512); g.fillRect(0, 238, 512, 8);
+  g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(224, 0, 3, 512); g.fillRect(0, 224, 512, 3);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  const box = new THREE.Mesh(new RoundedBoxGeometry(0.2, 0.16, 0.2, 3, 0.012), new THREE.MeshLambertMaterial({ map: tex }));
+  handPresent.add(box);
+  const parts = [];
+  for (const sx of [-1, 1]) { const t = new THREE.TorusGeometry(0.035, 0.01, 6, 12); t.scale(1, 0.7, 0.6); t.rotateZ(sx * 0.5); t.translate(sx * 0.035, 0.09, 0); parts.push(t); }
+  for (const sx of [-1, 1]) { const p = new THREE.PlaneGeometry(0.02, 0.07); p.rotateX(-0.6); p.rotateZ(sx * 0.35); p.translate(sx * 0.03, 0.085, 0.03); parts.push(p); }
+  const bow = new THREE.Mesh(mergeGeometries(parts.map(p => p.index ? p.toNonIndexed() : p)), new THREE.MeshLambertMaterial({ color: 0xb8923e, side: THREE.DoubleSide }));
+  handPresent.add(bow);
+}
+{
+  // glove: lathe hand, fur cuff, tapered sleeve
+  const wool = new THREE.MeshLambertMaterial({ color: 0x7a2424, emissive: 0x1a0606 });
+  const prof = [[0.001, 0], [0.05, 0.02], [0.065, 0.07], [0.07, 0.12], [0.06, 0.17], [0.05, 0.2], [0.03, 0.23], [0.001, 0.24]].map(p => new THREE.Vector2(p[0], p[1]));
+  const palmG = new THREE.LatheGeometry(prof, 16);
+  const thumb = new THREE.CapsuleGeometry(0.022, 0.05, 4, 8); thumb.rotateZ(0.35); thumb.translate(-0.075, 0.03, -0.02);
+  const palm = new THREE.Mesh(mergeGeometries([palmG, thumb]), wool); palm.rotation.x = Math.PI / 2; palm.position.set(0.02, 0, -0.1); palm.scale.set(1.2, 1, 0.8); hand.add(palm);
+  const cg = new THREE.TorusGeometry(0.088, 0.03, 10, 20); const cp = cg.attributes.position;
+  for (let i = 0; i < cp.count; i++) { const k = 1 + 0.003 * Math.sin(i * 12.9) / 0.088; cp.setXYZ(i, cp.getX(i) * k, cp.getY(i) * k, cp.getZ(i)); }
+  const fc = document.createElement('canvas'); fc.width = fc.height = 256; const fg = fc.getContext('2d');
+  fg.fillStyle = '#bdb4a2'; fg.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 600; i++) { fg.strokeStyle = i % 2 ? '#8a8070' : '#e0d8c8'; fg.lineWidth = 1; const x = Math.random() * 256, y = Math.random() * 256, an = Math.random() * 6.28, l = 3 + Math.random() * 3; fg.beginPath(); fg.moveTo(x, y); fg.lineTo(x + Math.cos(an) * l, y + Math.sin(an) * l); fg.stroke(); }
+  const ft = new THREE.CanvasTexture(fc); ft.colorSpace = THREE.SRGBColorSpace;
+  const cuff = new THREE.Mesh(cg, new THREE.MeshLambertMaterial({ map: ft })); cuff.position.set(0.04, -0.03, 0.14); hand.add(cuff);
+  const slG = new THREE.LatheGeometry([[0.075, 0], [0.082, 0.12], [0.09, 0.24], [0.095, 0.34]].map(p => new THREE.Vector2(p[0], p[1])), 16);
+  const sp = slG.attributes.position; for (let i = 0; i < sp.count; i++) { const x = sp.getX(i), z = sp.getZ(i), y = sp.getY(i), r = Math.hypot(x, z) || 1, an = Math.atan2(z, x), k = 1 + 0.003 * Math.sin(an * 3 + y * 22) / r; sp.setXYZ(i, x * k, y, z * k); }
+  slG.computeVertexNormals();
+  const sl = new THREE.Mesh(slG, lam(0xa82a2e));
+  sl.rotation.x = Math.PI / 2; sl.position.set(0.04, -0.03, 0.14); hand.add(sl);
+}
+const glove = new THREE.PointLight(0xffa060, 0.12, 0.8, 2); camera.add(glove); glove.position.set(0.1, 0.1, -0.3);
+
+// Santa as seen in the photo
+const avatar = new THREE.Group(); scene.add(avatar); avatar.visible = false;
+{
+  const robe = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.34, 1.15, 8), lam(0xa82a2e)); robe.position.y = 0.6; avatar.add(robe);
+  const fur = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.08, 8), lam(0xe6dfd2)); fur.position.y = 0.06; avatar.add(fur);
+  const headM = new THREE.MeshLambertMaterial({ map: santaFaceTex });
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), headM); head.position.y = 1.38; avatar.add(head);
+  const hood = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.42, 8), lam(0xa82a2e)); hood.position.set(0, 1.62, 0.04); hood.rotation.x = -0.35; avatar.add(hood);
+  const bob = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 4), lam(0xe6dfd2)); bob.position.set(0, 1.8, 0.14); avatar.add(bob);
+  const sack = new THREE.Mesh(new THREE.SphereGeometry(0.28, 7, 6), lam(0x5a4632)); sack.position.set(0.3, 1.0, -0.25); avatar.add(sack);
+  avatar.userData.head = head;
+}
+
+// modelled props, Emily's body and Santa's figure for the photograph
+loadProps(scene, level).then(res => {
+  if (res.emily) child.attachModel(res.emily);
+  if (res.santa) {
+    const r = res.santa.scene; r.traverse(o => { if (o.isMesh) o.castShadow = Math.max(...new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3()).toArray()) >= 0.12; });
+    const head = r.getObjectByName('head');
+    const box = new THREE.Box3().setFromObject(r); const s = 1.8 / (box.max.y - box.min.y);
+    r.scale.setScalar(s);
+    if (head && !r.getObjectByName('skin')) { const face = new THREE.Mesh(new THREE.SphereGeometry(0.15, 20, 14), new THREE.MeshLambertMaterial({ map: santaFaceTex })); face.scale.setScalar(1); head.add(face); }
+    ['lidL', 'lidR'].forEach(n => { r.traverse(o => { if (o.name.startsWith(n)) o.visible = false; }); });
+    avatar.children.forEach(ch => { ch.visible = false; }); avatar.add(r);
+  }
+});
+
+// ---------- game state ----------
+const G = {
+  state: 'title', t: 0, playT: 0, tree: false, stocking: false, letterRead: false, checkpoint: null,
+  spotted: 0, holdT: 0, eHeld: false, ePrev: false, noiseHud: 0, said: {}, caughtT: 0, photoURL: null, inNursery: false,
+  heartT: 0, crackT: 0, breathT: 0, endStep: 0, phase: 'street', roofT: 0, hoofT: 12, lookYaw: 0, lookPitch: 0,
+};
+const radioQueue = []; let radioBusy = 0;
+function radio(text, ms = 3600) { radioQueue.push([text, ms]); }
+function once(key, fn) { if (!G.said[key]) { G.said[key] = true; fn(); } }
+
+function objectives() {
+  if (G.phase !== 'inside') { hud.objectives([{ text: '28番地の家へ行き、梯子で屋根にのぼる', done: G.phase === 'roof' }, { text: '煙突から中へ入る', done: false }]); return; }
+  hud.objectives([
+    { text: 'ツリーの下にプレゼント', done: G.tree },
+    { text: '二階・子ども部屋の靴下', done: G.stocking },
+    { text: '暖炉から煙突で帰る', done: false },
+  ]);
+}
+
+function resetWorld(fromCheckpoint) {
+  const cp = fromCheckpoint && G.checkpoint;
+  if (!cp) { G.tree = false; G.stocking = false; G.letterRead = false; }
+  refs.presentTree.visible = G.tree; refs.stockingPresent.visible = G.stocking; refs.letter.visible = !G.letterRead;
+  if (cp) player.place(cp.x, cp.z, cp.yaw, cp.y || 0); else player.place(level.spawn.x, level.spawn.z, level.spawn.yaw);
+  player.crouch = true; player.eye = 0.8;
+  child.reset(cp ? 9 : 14); if (G.hide) leaveHide(true); G.patrolT = G.tree && !G.patrolDone ? 18 : -1;
+  G.holdT = 0; objectives();
+}
+
+// ---------- input ----------
+const canvas = hud.canvas;
+function lock() { if (!DEBUG && canvas.requestPointerLock) { try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) { /* ignore */ } } }
+addEventListener('keydown', (e) => {
+  player.keys[e.code] = true;
+  if (e.code === 'KeyE') G.eHeld = true;
+  if (e.code === 'Escape' && G.state === 'play' && DEBUG) pause(true);
+  if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
+});
+addEventListener('keyup', (e) => { player.keys[e.code] = false; if (e.code === 'KeyE') G.eHeld = false; });
+addEventListener('blur', () => { player.keys = {}; G.eHeld = false; });
+document.addEventListener('mousemove', (e) => {
+  const locked = document.pointerLockElement === canvas || (DEBUG && e.buttons);
+  if (G.state === 'roof' && locked) { G.lookYaw = Math.max(-1.2, Math.min(1.2, G.lookYaw - e.movementX * player.sens)); G.lookPitch = Math.max(-0.7, Math.min(0.7, G.lookPitch - e.movementY * player.sens)); return; }
+  if (G.state !== 'play') return;
+  if (locked) player.look(e.movementX || 0, e.movementY || 0);
+});
+document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement !== canvas && G.state === 'play') pause(true); });
+canvas.addEventListener('click', () => { if (G.state === 'roof') lock(); });
+canvas.addEventListener('click', () => { if (G.state === 'play') lock(); });
+
+function pause(on) {
+  if (on) { G.state = 'paused'; hud.show('pause'); hud.prompt(null); player.keys = {}; }
+  else { G.state = 'play'; hud.show('pause', false); lock(); }
+}
+hud.$('sens').value = player.sens; hud.$('sens').addEventListener('input', (e) => { player.sens = +e.target.value; });
+hud.$('vol').value = 0.8; hud.$('vol').addEventListener('input', (e) => A.setVolume(+e.target.value));
+hud.$('btnResume').addEventListener('click', () => pause(false));
+hud.$('btnRestart').addEventListener('click', () => location.reload());
+
+hud.$('btnStart').addEventListener('click', () => {
+  A.initAudio(); A.musicBox(0, 1);
+  hud.show('title', false); hud.show('hud');
+  G.phase = 'street'; player.place(START.x, START.z, START.yaw); player.crouch = false; player.eye = 1.55; objectives();
+  A.wind(true); A.carolStart();
+  [0, 2.6, 5.2].forEach(d => setTimeout(() => A.bell(0.9), 300 + d * 1000));
+  G.state = 'play'; G.playT = 0; lock();
+  setTimeout(() => {
+    radio('……真夜中の鐘だ。聞こえるか、新入り。ここはホワイトチャペル。');
+    radio('高架をくぐった先、<b>28番地</b>の家に梯子を立てておいた。屋根にのぼれ。', 4200);
+    radio('この辺りは物騒だ。寄り道するな。走るなよ、鈴の音はよく響く。', 4200);
+  }, 1200);
+});
+hud.$('btnLetter').addEventListener('click', () => { hud.show('letter', false); G.state = 'play'; lock(); if (G.afterLetter) { const f = G.afterLetter; G.afterLetter = null; f(); } });
+hud.$('btnRetry').addEventListener('click', () => {
+  hud.show('caught', false); hud.show('hud'); post.uniforms.color.value = 0; post.uniforms.danger.value = 0;
+  resetWorld(true); A.musicBox(0, 1); G.state = 'play'; lock();
+  radio('……もう一度だ。今度はしくじるな。');
+});
+hud.$('btnSave').addEventListener('click', () => {
+  if (!G.photoURL) return;
+  const a = document.createElement('a'); a.href = G.photoURL; a.download = 'silent-night-delivery-photo.png'; document.body.appendChild(a); a.click(); a.remove();
+});
+
+function showLetter(text, after) {
+  G.state = 'letter'; player.keys = {}; G.eHeld = false; if (document.exitPointerLock) document.exitPointerLock();
+  hud.$('letterText').innerHTML = text; hud.show('letter'); G.afterLetter = after;
+}
+
+// ---------- interaction ----------
+const ray = new THREE.Raycaster(); ray.far = 2.1;
+const LOCKED = {
+  cellar: '地下室の扉。鍵がかかっている。<br>……下から、オルゴールの音がする？',
+  front_out: '28番地。玄関には鍵がかかっている。<br>サンタは煙突から入るものだ。',
+  locked_front: '鍵がかかっている。出口は煙突だけだ。',
+  locked_back: '勝手口。鍵がかかっている。',
+  cellar: '地下室の扉。鍵がかかっている。<br>……下から、オルゴールの音がする？',
+  parents: '両親の寝室。中から寝息が聞こえる。<br>鍵がかかっている。',
+  pies: 'ミンスパイとシェリー酒。<br>「サンタさんへ」と書いてある。',
+  dolls: '同じ顔の人形が、みんなこっちを見ている。',
+  mirror: '赤いローブの新人サンタが映っている。<br>顔色が悪い。',
+};
+function interact(dt) {
+  ray.setFromCamera(new THREE.Vector2(0, 0), camera);
+  const hit = ray.intersectObjects(level.interact, false)[0];
+  const a = hit ? hit.object.userData.action : null;
+  const press = G.eHeld && !G.ePrev; G.ePrev = G.eHeld;
+  let prompt = null, hold = null;
+  if (a === 'tree' && !G.tree) { prompt = '<kbd>E</kbd>長押し：ツリーの下にプレゼントを置く'; hold = 'tree'; }
+  else if (a === 'ladder') { prompt = '<kbd>E</kbd>梯子をのぼって屋根へ'; if (press) startRoof(); }
+  else if (a === 'stocking' && !G.stocking) {
+    if (!G.letterRead) { prompt = '<kbd>E</kbd>靴下の手紙を読む'; if (press) { G.letterRead = true; refs.letter.visible = false; showLetter('サンタさんへ\nあたらしい　おにんぎょうが\nほしいです<small>エミリー</small>'); } }
+    else { prompt = '<kbd>E</kbd>長押し：靴下にプレゼントを入れる'; hold = 'stocking'; }
+  } else if (a === 'hide') {
+    const h = hit.object.userData.hide; prompt = `<kbd>E</kbd>${h.label}に隠れる`; if (press) enterHide(h);
+  } else if (a === 'pies') {
+    const left = refs.pies.filter(p => p.visible).length;
+    prompt = left ? '<kbd>E</kbd>ミンスパイを食べる' : 'ミンスパイの皿（空）';
+    if (press && left) { refs.pies.find(p => p.visible).visible = false; A.munch(); radio(['……おい。それは「サンタさんへ」だ。……まあ、お前もサンタか。', 'うまいか。……二つ目は食うな。', '全部食ったのか。明日、あの子が皿を見て喜ぶといいな。'][3 - left], 3600); }
+  } else if (a === 'milk') {
+    prompt = refs.milk.visible ? '<kbd>E</kbd>牛乳を飲む' : null;
+    if (press && refs.milk.visible) { refs.milk.visible = false; A.munch(); radio('それは子どもの朝の牛乳だ。……サンタの評判が下がるぞ。', 3400); }
+  } else if (a === 'bigdoll') {
+    prompt = '<kbd>E</kbd>大きな人形'; if (press) hud.toast(['エミリーと同じ顔をしている。', 'さっきと顔の向きが違う気がする。', '……目が合った。'][Math.min(2, (G.dollVisits || 1) - 1)], 3000);
+  } else if (a === 'fireplace') {
+    if (G.tree && G.stocking) { prompt = '<kbd>E</kbd>煙突をのぼって帰る'; if (press) finish(); }
+    else { prompt = '<kbd>E</kbd>暖炉'; if (press) hud.toast('まだ配り終わっていない。'); }
+  } else if (a && LOCKED[a]) { prompt = `<kbd>E</kbd>${hit.object.userData.label}`; if (press) hud.toast(LOCKED[a], 3400); }
+  hud.prompt(prompt);
+  if (hold && G.eHeld) {
+    G.holdT += dt; hud.ring(G.holdT / 1.2);
+    if (G.holdT >= 1.2) {
+      G.holdT = 0; hud.ring(0); A.place();
+      if (hold === 'tree') {
+        G.tree = true; refs.presentTree.visible = true; G.patrolT = 18;
+        G.checkpoint = { x: player.pos.x, z: player.pos.z, yaw: player.yaw };
+        radio('よし。次は二階だ。'); radio('階段は<b>三段目と七段目</b>がきしむ。覚えておけ。', 4200);
+      } else {
+        G.stocking = true; refs.stockingPresent.visible = true;
+        G.checkpoint = { x: player.pos.x, z: player.pos.z, yaw: player.yaw, y: FL2 };
+        radio('上出来だ。暖炉へ戻れ。来た道を帰るんだ。');
+      }
+      objectives();
+    }
+  } else { G.holdT = 0; hud.ring(0); }
+  handPresent.visible = !(G.tree && G.stocking);
+}
+
+// ---------- light where the player stands ----------
+function lightMul() {
+  if (player.hidden) return 0;
+  const { x, z, y } = player.pos;
+  const room = roomAt(x, z, y);
+  if (y > 1.4) return (room === 'landing' ? 0.85 : 1) * (player.crouch ? 0.6 : 1);
+  if (room !== 'parlour') return (room === 'hall' || room === 'study' ? 0.7 : 0.9) * (player.crouch ? 0.6 : 1);
+  let m = 1;
+  if (Math.hypot(x - refs.tx, z - refs.tz) < 2.1) m = 1.5;                // candle-lit tree
+  else if (z < 1.3 && x > 0.8 && x < 2.8) m = 1.2;                        // gaslight through the bay window
+  else if (Math.hypot(x - 0.9, z - refs.fz) < 1.0) m = 1.1;               // embers
+  if (z > 4.78 && x < 3.5) m = 0.5;                                      // behind the settee
+  return m * (player.crouch ? 0.6 : 1);
+}
+
+// ---------- caught → photo ----------
+const photoCam = new THREE.PerspectiveCamera(48, RES_W / RES_H, 0.05, 30);
+const flashLight = new THREE.PointLight(0xfff4e0, 0, 9, 1.4); scene.add(flashLight);
+function caught() {
+  G.state = 'caught_anim'; G.caughtT = 0; G.spotted++;
+  player.keys = {}; hud.prompt(null); hud.ring(0);
+  A.stopMusic(); A.childCry();
+  hud.$('flashLine').textContent = 'サンタさんだ！'; hud.show('flashText');
+  post.uniforms.color.value = 0.6;
+}
+function takePhoto() {
+  const head = child.headPos();
+  const eye = player.eyePos();
+  photoCam.position.set(head.x, head.y + 0.1, head.z);
+  avatar.position.set(player.pos.x, player.pos.y - (player.crouch ? 0.55 : 0), player.pos.z);
+  avatar.lookAt(head.x, avatar.position.y, head.z);
+  // frame Santa from the waist up; step the camera back if she was right under his nose
+  const tgt = new THREE.Vector3(avatar.position.x, avatar.position.y + 1.3, avatar.position.z);
+  const dir = photoCam.position.clone().sub(tgt); dir.y = 0; const dd = dir.length();
+  if (dd < 1.9) { dir.setLength(1.9); photoCam.position.set(tgt.x + dir.x, photoCam.position.y, tgt.z + dir.z); }
+  photoCam.lookAt(tgt);
+  avatar.visible = true; hand.visible = false;
+  flashLight.position.copy(photoCam.position); flashLight.intensity = 2.2; const hd = child.up ? child.head.parent : child.head; const hv = hd.visible; hd.visible = false;  // keep her own head out of her photograph
+  post.uniforms.photo.value = 1; post.uniforms.flash.value = 0.02; post.uniforms.color.value = 0;
+  post.render(scene, photoCam);
+  const src = post.renderer.domElement;
+  const c = document.createElement('canvas'); c.width = 480; c.height = 360;
+  const g = c.getContext('2d'); const cw = RES_H * 4 / 3; g.drawImage(src, (RES_W - cw) / 2, 0, cw, RES_H, 0, 0, 480, 360);
+  G.photoURL = c.toDataURL('image/png');
+  avatar.visible = false; hand.visible = true; flashLight.intensity = 0; post.uniforms.photo.value = 0; hd.visible = hv;
+}
+
+
+// ---------- the roof and the chimney ----------
+const ROOF_PATH = [
+  { x: 3.3, y: 7.45, z: -0.6, yaw: Math.PI, pitch: 0.05, t: 0 },
+  { x: 3.0, y: roofY(0.6) + 1.5, z: 0.6, yaw: Math.PI - 0.3, pitch: 0.12, t: 1.4 },
+  { x: 1.8, y: roofY(1.5) + 1.45, z: 1.5, yaw: 2.2, pitch: 0.05, t: 3.6 },
+  { x: 1.75, y: roofY(2.3) + 1.45, z: 2.3, yaw: Math.PI / 2 + 0.25, pitch: 0.28, t: 5.8 },
+];
+function startRoof() {
+  A.carolVolume(0.15);
+  G.state = 'roof'; G.phase = 'roof'; G.roofT = -0.7; G.lookYaw = 0; G.lookPitch = 0; G.stepT = 0;
+  player.keys = {}; hud.prompt(null); objectives(); A.creak(0.6);
+  radioQueue.length = 0;
+  radio('梯子は気に入ったか。屋根の上は滑るぞ。', 3000);
+  setTimeout(() => radio('見ろ。ロンドン中の煙突だ。今夜はぜんぶ回る。', 3400), 2600);
+}
+function roofCamera(dt) {
+  G.roofT += dt; hud.prompt(null);
+  const k = G.roofT;
+  post.uniforms.fade.value = k < 0 ? Math.min(1, (k + 0.7) / 0.35) : Math.max(0, 1 - k / 0.5);
+  const P = ROOF_PATH; let i = 0; while (i < P.length - 2 && k > P[i + 1].t) i++;
+  const a = P[i], b = P[i + 1]; const u = Math.max(0, Math.min(1, (k - a.t) / (b.t - a.t))); const e = u * u * (3 - 2 * u);
+  const lerp = (p, q) => p + (q - p) * e;
+  const bob = k > 0 && k < P[P.length - 1].t ? Math.sin(k * 7) * 0.025 : 0;
+  camera.position.set(lerp(a.x, b.x), lerp(a.y, b.y) + bob, lerp(a.z, b.z));
+  camera.rotation.set(lerp(a.pitch, b.pitch) + G.lookPitch, lerp(a.yaw, b.yaw) + G.lookYaw, 0, 'YXZ');
+  G.stepT -= dt; if (k > 0.2 && k < P[P.length - 1].t && G.stepT < 0) { G.stepT = 0.45; A.slateStep(); }
+  const atChimney = k >= P[P.length - 1].t;
+  if (atChimney) {
+    once('chimney', () => radio('そこだ。28番地の煙突。暖炉の火は落としてある。……降りろ。', 4000));
+    hud.prompt('<kbd>E</kbd>煙突に入る');
+    if (G.eHeld && !G.ePrev) { G.state = 'descend'; G.descT = 0; hud.prompt(null); A.scrape(); A.wind(false); }
+  }
+  G.ePrev = G.eHeld;
+}
+function descend(dt) {
+  G.descT += dt;
+  const d = G.descT;
+  if (d < 0.8) { const k = Math.min(1, dt * 4); camera.position.x += (CHIMNEY.x + 0.1 - camera.position.x) * k; camera.position.y += (roofY(CHIMNEY.z) + 3.2 - camera.position.y) * k; camera.position.z += (CHIMNEY.z - camera.position.z) * k; camera.rotation.x += (-1.45 - camera.rotation.x) * k; }
+  post.uniforms.fade.value = Math.min(1, d / 0.6);
+  if (d > 2.2 && !G.inside) {
+    G.inside = true; G.phase = 'inside'; scene.fog = fogIn; post.uniforms.mist.value = 0; puddles.mesh.visible = false; ext.snow.visible = false; A.carolStop();
+    resetWorld(false); objectives(); G.state = 'play'; radioQueue.length = 0;
+    radio('……抜けたな。ここからが本番だ。', 3000);
+    radio('いいか。絶対に、子どもに<b>見られるな</b>。');
+    radio('プレゼントは二つ。ツリーの下と、二階の子ども部屋の靴下だ。', 4200);
+    radio('明るい所ほど見つかりやすい。しゃがめ（C）。足音も消える。', 4200);
+    radio('走るなよ。ローブの鈴が鳴る。');
+  }
+}
+
+// ---------- ending ----------
+function finish() {
+  G.state = 'ending'; G.endT = 0; player.keys = {}; hud.prompt(null);
+  if (document.exitPointerLock) document.exitPointerLock();
+  A.stopMusic();
+}
+function endingCard(step) {
+  const el = hud.$('endInner');
+  if (step === 1) {
+    el.innerHTML = `<div class="mute">煙突をのぼって、屋根の上へ。袋の底に、入れた覚えのない手紙が一枚。</div>
+      <div class="letter">ことしは<br>サンタさんが　ほしい<small>エミリー</small></div>
+      <div class="sub" style="position:static;transform:none"><span class="who">先輩</span>……おい、新入り。その手紙はなんだ。</div>
+      ${hud.btn('次へ', 'Continue', 'primary', 'btnEnd1')}`;
+    hud.show('ending'); hud.show('hud', false);
+    hud.$('btnEnd1').addEventListener('click', () => endingCard(2));
+  } else {
+    const m = Math.floor(G.playT / 60), s = Math.floor(G.playT % 60);
+    el.innerHTML = `<div class="frame">${hud.orn.corners}
+      <div class="eyebrow">Whitechapel &nbsp;·&nbsp; MDCCCLXXXVIII</div>
+      <div class="big en">Delivery the First</div>
+      <div class="big" style="font-size:clamp(22px,3vw,32px)">配達完了</div>
+      ${hud.orn.divider}
+      <dl class="stats"><dt>かかった時間</dt><dd>${m}′ ${String(s).padStart(2, '0')}″</dd><dt>見つかった回数</dt><dd>${G.spotted}</dd><dt>食べたミンスパイ</dt><dd>${3 - refs.pies.filter(p => p.visible).length} / 3</dd></dl>
+      ${hud.orn.divider}
+      <div style="max-width:440px;line-height:1.85">この先、<b>起きて待っている子</b>と、<b>サンタを集める家</b>が待っています。<br>完全版（3軒）は 12月20日、itch.io で公開予定です。</div>
+      <div class="row">${hud.btn('もう一度遊ぶ', 'Play Again', 'primary', 'btnAgain')}</div>
+      <div class="mute" style="font-size:11px;max-width:520px;line-height:1.6">3D models: “Victorian Lounge Sofa” by Jamie McFarlane ・ “Victorian Armchair” by Graham ・ “Grandfather Clock” by Lyskilde ・ “Antique Wooden Wardrobe” by Kuutti Siitonen ・ “Victorian Bed” by Abdullah Mohammed ・ “Victorian Dining Chair” by Jamie McFarlane — CC BY 4.0, via Sketchfab. Other models made for this game in Blender.</div></div>`;
+    hud.$('btnAgain').addEventListener('click', () => location.reload());
+  }
+}
+
+// ---------- hiding (wardrobe, clock case, curtain, pantry, toy chest) ----------
+const HIDE_QUIP = { curtain: 'カーテンの裏か。……足が見えてるぞ。', clock: '柱時計の中か。古典的だな。', wardrobe: '衣装だんすか。定番だな。息を殺せ。', pantry: '食料棚か。腹が減っても食うなよ。', chest: 'おもちゃ箱……お前、意外と入るんだな。' };
+function enterHide(h) {
+  G.hide = h; G.hideIn = { x: player.pos.x, z: player.pos.z, y: player.pos.y }; player.hidden = true; player.keys = {};
+  player.yaw = h.yaw; player.pitch = 0; hud.show('hideFrame'); A.creak(0.3);
+  once('hide_' + h.id, () => radio(HIDE_QUIP[h.id], 3000));
+}
+function leaveHide(silent) {
+  const h = G.hide; G.hide = null; player.hidden = false; hud.show('hideFrame', false);
+  if (!silent && h) { player.place(h.exit.x, h.exit.z, h.yaw, h.y > 1.4 || h.y > 1.0 ? FL2 : 0); A.creak(0.3); }
+}
+function hideView() {
+  const h = G.hide;
+  camera.position.set(h.x, h.y + (h.id === 'chest' ? 0.95 : 1.35), h.z);
+  hud.prompt('<kbd>E</kbd>出る');
+  if (G.eHeld && !G.ePrev) leaveHide(false);
+  G.ePrev = G.eHeld;
+}
+
+// ---------- callbacks from the child ----------
+const SLEEP_TALK = ['むにゃ……サンタさん……つかまえた……', '……くつした……いちばん……おおきいの……', '……いっしょに……あそぼ……ずっと……', '……あたらしい……おにんぎょう……'];
+child.onTalk = () => { if (G.phase === 'inside' && roomAt(player.pos.x, player.pos.z, player.pos.y) === 'parlour') hud.say('エミリー（寝言）', SLEEP_TALK[Math.floor(Math.random() * SLEEP_TALK.length)], 3000, true); };
+child.onGetUp = () => { A.creak(0.8); radio(G.said.getup ? '起きたぞ！ 隠れろ！' : 'まずい、起きたぞ！ どこかに隠れろ！ 衣装だんすでも、ベッドの下でもいい！', 3600); G.said.getup = true; };
+child.onBack = () => { radio(['……戻ったな。心臓に悪い。', '寝たか。……今のうちだ。', 'よし、ソファに戻った。'][child.stirs % 3], 2800); };
+child.onStir = () => { A.murmur(); if (child.stirs === 1) radio('……待て。動くな。寝返りだ。', 3000); };
+
+// ---------- loop ----------
+let last = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; G.t += dt;
+  const t = G.t;
+  // flicker
+  const n = (k) => Math.sin(t * k) * 0.5 + Math.sin(t * k * 2.37 + 1.3) * 0.3 + Math.sin(t * k * 5.1) * 0.2;
+  lights.fire.intensity = 6 + n(7) * 1.6; lights.tree.intensity = 5 + n(9) * 0.6; lights.nursery.intensity = 2.4 + n(6) * 0.4;
+  refs.embers.material.color.setHSL(0.05, 1, 0.45 + n(5) * 0.06);
+  { // phase culling: house geometry and its lights only while inside / descending
+    const inHouse = G.phase === 'inside' || G.state === 'descend';
+    level.root.visible = inHouse;
+    for (const k in lights) { const l = lights[k]; if (k === 'amb' || !l.isLight) continue; if (l.userData.i0 === undefined) l.userData.i0 = l.intensity; if (!inHouse) l.intensity = 0; else if (k !== 'fire' && k !== 'tree' && k !== 'nursery') l.intensity = l.userData.i0; }
+  }
+  refs.candleFlames.forEach((f, i) => { f.scale.y = 1 + Math.sin(t * 13 + i) * 0.3; });
+
+  if (G.state === 'play') {
+    G.playT += dt;
+    player.update(dt, true);
+    for (const e of player.events) {
+      if (e.kind === 'bells') { A.bells(1); once('bells', () => radio('鈴を鳴らすな、馬鹿者！', 2600)); }
+      else if (e.kind === 'creak') A.creak(e.loud * 1.6);
+      else { A.step(e.kind); if (G.phase !== 'inside' && e.kind !== 'stair' && puddleAt(e.x ?? player.pos.x, e.z ?? player.pos.z) > 0.5) A.splash(e.kind === 'crouch' ? 0.4 : e.kind === 'run' ? 1.2 : 0.8); }
+      if (G.phase === 'inside') { if (e.y > 1.4 && Math.hypot(e.x - 6.75, e.z - 1.85) < 2.5) e.loud *= 0.4; child.hear(e); } G.noiseHud = Math.max(G.noiseHud, e.loud * (e.kind === 'creak' ? 1.5 : 2.2));
+    }
+    G.noiseHud = Math.max(0, G.noiseHud - dt * 1.2); hud.noise(G.noiseHud);
+    if (!G.hide) interact(dt);
+    if (child.update(dt, G.phase === 'inside' ? player : null, lightMul(), t) && G.phase === 'inside') caught();
+    if (G.phase === 'street') {
+      G.hoofT -= dt; if (G.hoofT < 0) { G.hoofT = 22 + Math.random() * 15; A.hooves(); }
+      // muffled singing from the public house
+      const dp = Math.hypot(player.pos.x - ext.pub.x, player.pos.z - ext.pub.z);
+      A.carolVolume(Math.max(0.03, Math.min(0.55, 0.7 - dp / 16)));
+      // the man in the top hat at the end of the lane: gone when you look for him again
+      const S = ext.stranger;
+      if (S.visible && player.pos.x > 10.5) {
+        S.visible = false; A.stranger();
+        once('stranger', () => radio('……今の男、見たか？　いや、いい。仕事に戻れ。', 3400));
+      }
+    }
+    hud.eye(child.gauge, (child.state === 'awake' && player.pos.y < 1.4) || child.up);
+    post.uniforms.danger.value = Math.min(1, child.gauge);
+    // nursery dolls turn their heads
+    const room = roomAt(player.pos.x, player.pos.z, player.pos.y);
+    if (room === 'nursery') once('nursery', () => radio('子ども部屋だ。靴下は暖炉の上だな。', 3000));
+    const inN = room === 'playroom';
+    if (inN) once('playroom', () => radio('……人形が多いな。全部こっちを見てないか？', 3200));
+    // the big doll in the chair: a different pose every time you come back
+    if (inN && !G.inPlay) { G.dollVisits = (G.dollVisits || 0) + 1; refs.bigHead.rotation.set([0, 0.4, -0.3, 0.2][G.dollVisits % 4], Math.PI + [0, 0.9, -0.8, 2.6][G.dollVisits % 4], [0, 0.5, -0.4, 0][G.dollVisits % 4]); }
+    G.inPlay = inN;
+    // Emily's scripted walk: some time after the first present she goes upstairs to check her stocking
+    if (G.patrolT > 0 && child.state === 'sleep') { G.patrolT -= dt; if (G.patrolT <= 0) { G.patrolDone = true; child.patrol('n_stock'); } }
+    if (G.hide) hideView(dt);
+    refs.dollHeads.forEach((h, i) => {
+      const target = inN ? Math.atan2(player.pos.x - h.position.x, player.pos.z - h.position.z) : Math.PI / 2;
+      h.rotation.y += (target - h.rotation.y) * Math.min(1, dt * (0.6 + i * 0.15));
+    });
+    // ambience
+    const inParlour = room === 'parlour';
+    G.crackT -= dt; if (G.crackT < 0) { G.crackT = 0.08 + Math.random() * 0.4; A.crackle(inParlour ? 1 : 0.25); }
+    G.breathT -= dt; if (G.breathT < 0) { G.breathT = 3.4; const d = Math.hypot(player.pos.x - 6.75, player.pos.z - 1.85); if (player.pos.y > 1.4 && d < 4.5) { A.snore(Math.max(0.15, 1 - d / 4.5)); if (d < 2.5) once('snore', () => radio('……親父さんのいびき、でかいな。この辺りなら足音も紛れる。', 3600)); } }
+    const tense = G.phase !== 'inside' ? 0 : child.gauge > 0.02 ? 1 : child.up ? 0.75 : (child.state === 'awake' && inParlour ? 0.6 : 0);
+    G.heartT -= dt; if (G.heartT < 0) { G.heartT = tense > 0.9 ? 0.45 : 0.8; A.heartbeat(tense); }
+    // radio queue
+    radioBusy -= dt;
+    if (radioBusy <= 0 && radioQueue.length) { const [txt, ms] = radioQueue.shift(); hud.say('先輩', txt, ms); A.radioBlip(); A.tubeVoice(txt.length); radioBusy = ms / 1000 + 0.3; }
+    // fade the photo flash back
+    post.uniforms.flash.value = Math.max(0, post.uniforms.flash.value - dt * 2);
+  } else if (G.state === 'roof') {
+    roofCamera(dt);
+    radioBusy -= dt;
+    if (radioBusy <= 0 && radioQueue.length) { const [txt, ms] = radioQueue.shift(); hud.say('先輩', txt, ms); A.radioBlip(); A.tubeVoice(txt.length); radioBusy = ms / 1000 + 0.3; }
+  } else if (G.state === 'descend') {
+    descend(dt);
+  } else if (G.state === 'caught_anim') {
+    G.caughtT += dt;
+    // turn to face her
+    const h = child.headPos(), e = player.eyePos();
+    const yaw = Math.atan2(-(h.x - e.x), -(h.z - e.z)), pitch = Math.atan2(h.y - e.y, Math.hypot(h.x - e.x, h.z - e.z));
+    player.yaw += (yaw - player.yaw) * Math.min(1, dt * 6); player.pitch += (pitch - player.pitch) * Math.min(1, dt * 6);
+    player.update(dt, false);
+    if (child.up) child.faceTo(e.x, e.z);
+    else { child.targetYaw = Math.atan2(-(e.x - h.x), -(e.z - h.z)); child.yaw += (child.targetYaw - child.yaw) * Math.min(1, dt * 6); child.head.rotation.set(0.15, child.yaw, 0, 'YXZ'); }
+    if (G.caughtT > 0.95 && !G.photoTaken) { G.photoTaken = true; A.shutter(); takePhoto(); post.uniforms.flash.value = 1; }
+    post.uniforms.flash.value = Math.max(0, post.uniforms.flash.value - dt * 1.4);
+    if (G.caughtT > 1.9) {
+      G.photoTaken = false; G.state = 'caught'; hud.show('flashText', false); hud.show('hud', false);
+      hud.$('photoImg').src = G.photoURL; hud.$('photoCap').textContent = 'Father Christmas, found. — 24th Dec. 1888';
+      hud.$('caughtLine').textContent = 'みつけた';
+      hud.$('retryNote').textContent = G.checkpoint ? 'チェックポイント（最後に置いたプレゼント）からやり直します' : '暖炉からやり直します';
+      hud.show('caught'); A.jingle(1);
+      if (document.exitPointerLock) document.exitPointerLock();
+    }
+  } else if (G.state === 'ending') {
+    G.endT += dt; post.uniforms.fade.value = Math.min(1, G.endT / 1.2);
+    player.update(dt, false);
+    if (G.endT > 1.4 && !G.endShown) { G.endShown = true; endingCard(1); }
+  }
+
+  hand.visible = !['title', 'roof', 'descend'].includes(G.state) && !avatar.visible;
+  moon.intensity = G.phase === 'inside' ? 0 : (G.phase === 'roof' ? 3.2 : 2.4);
+  skyFill.intensity = G.phase === 'inside' ? 0 : 1.2;
+  post.uniforms.exposure.value += ((G.phase === 'inside' ? 1.28 : 1.5) - post.uniforms.exposure.value) * Math.min(1, dt * 3);
+  if (G.state === 'title') {
+    // slow drift down the foggy street behind the title card
+    camera.position.set(-19.6 + Math.sin(t * 0.08) * 0.4, 1.65, -2.3);
+    camera.rotation.set(0.06, -Math.PI / 2 + Math.sin(t * 0.12) * 0.08, 0, 'YXZ');
+    child.update(dt, null, 1, t);
+  }
+  if (G.phase !== 'inside' && ext.snow.visible) ext.snow.update(dt, camera.position.x, camera.position.y, camera.position.z, t);
+  if (G.state === 'play' && G.phase === 'inside') post.uniforms.fade.value = Math.max(0, post.uniforms.fade.value - dt * 1.5);
+  post.uniforms.time.value = t; puddles.update(t, scene.fog);
+  post.render(scene, camera);
+}
+requestAnimationFrame(frame);
+
+if (DEBUG) {
+  window.__snd = {
+    G, player, child, level, camera, renderer: post.renderer, scene,
+    start() { hud.$('btnStart').click(); },
+    tp(x, z, yaw = 0, y) { player.place(x, z, yaw, y ?? (player.pos.y)); },
+    caught, finish, startRoof, enterHide, hides: level.hides, inside() { G.state = 'descend'; G.descT = 2.1; },
+    done() { G.tree = G.stocking = G.letterRead = true; refs.presentTree.visible = refs.stockingPresent.visible = true; objectives(); },
+  };
+}

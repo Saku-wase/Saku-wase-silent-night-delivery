@@ -1,0 +1,11 @@
+node_modules/
+dist/
+*.zip
+detail_loop/shots/
+/*.png
+/*.jpg
+model_screens/
+ui_screens/
+critique_whitechapel/
+public/models/*.json
+__pycache__/
