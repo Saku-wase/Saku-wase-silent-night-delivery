@@ -470,7 +470,7 @@ const SLEEP_TALK = ['むにゃ……サンタさん……つかまえた……',
 child.onTalk = () => { if (G.phase === 'inside' && roomAt(player.pos.x, player.pos.z, player.pos.y) === 'parlour') hud.say('エミリー（寝言）', SLEEP_TALK[Math.floor(Math.random() * SLEEP_TALK.length)], 3000, true); };
 child.onGetUp = () => { A.creak(0.8); radio(G.said.getup ? '起きたぞ！ 隠れろ！' : 'まずい、起きたぞ！ どこかに隠れろ！ 衣装だんすでも、ベッドの下でもいい！', 3600); G.said.getup = true; };
 child.onBack = () => { radio(['……戻ったな。心臓に悪い。', '寝たか。……今のうちだ。', 'よし、ソファに戻った。'][child.stirs % 3], 2800); };
-child.onStir = () => { A.murmur(); if (child.stirs === 1) radio('……待て。動くな。寝返りだ。', 3000); };
+child.onStir = () => { if (child.stirs === 1) radio('……待て。動くな。寝返りだ。', 3000); };
 
 // ---------- loop ----------
 let last = performance.now();
@@ -588,6 +588,7 @@ function frame(now) {
   }
   if (G.phase !== 'inside' && ext.snow.visible) ext.snow.update(dt, camera.position.x, camera.position.y, camera.position.z, t);
   if (G.state === 'play' && G.phase === 'inside') post.uniforms.fade.value = Math.max(0, post.uniforms.fade.value - dt * 1.5);
+  A.voiceUpdate(dt, child, player, camera, G.phase === 'inside' && (G.state === 'play' || G.state === 'caught_anim'));
   post.uniforms.time.value = t; puddles.update(t, scene.fog);
   post.render(scene, camera);
 }
@@ -595,7 +596,7 @@ requestAnimationFrame(frame);
 
 if (DEBUG) {
   window.__snd = {
-    G, player, child, vm, level, camera, renderer: post.renderer, scene,
+    voiceDebug: A.voiceDebug, voiceTrigger: A.voiceTrigger, voiceRender: A.voiceRender, G, player, child, vm, level, camera, renderer: post.renderer, scene,
     start() { hud.$('btnStart').click(); },
     tp(x, z, yaw = 0, y) { player.place(x, z, yaw, y ?? (player.pos.y)); },
     caught, finish, startRoof, startClimb, enterHide, hides: level.hides, inside() { G.state = 'descend'; G.descT = 2.1; },

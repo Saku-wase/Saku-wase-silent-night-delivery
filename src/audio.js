@@ -1,4 +1,6 @@
 // Every sound is synthesised with Web Audio: no recordings, no licences to check.
+import { Vector3 } from 'three';
+import { NAV_NODES, NAV_EDGES, roomAt, stairAt, FL2 } from './level.js';
 let ctx = null, master = null, musicBus = null, sfxBus = null, noiseBuf = null;
 let volume = 0.8;
 
@@ -10,6 +12,7 @@ export function initAudio() {
   sfxBus = ctx.createGain(); sfxBus.gain.value = 1; sfxBus.connect(master);
   noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
   const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  initVoiceBus();
 }
 export function setVolume(v) { volume = v; if (master) master.gain.value = v; }
 const now = () => ctx.currentTime;
@@ -85,12 +88,8 @@ export function murmur() {
   noise(t, 0.5, 'lowpass', 500, 0.5, 0.03, sfxBus, 0.1);
 }
 export function childCry() {
-  // "Santa!" — a delighted rising squeal
-  if (!ctx) return; const t = now();
-  [[0, 520, 760], [0.22, 700, 980]].forEach(([dt, a, b]) => {
-    const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.setValueAtTime(a, t + dt); o.frequency.exponentialRampToValueAtTime(b, t + dt + 0.18);
-    const g = ctx.createGain(); env(g, t + dt, 0.02, 0.14, 0.22); o.connect(g); g.connect(sfxBus); o.start(t + dt); o.stop(t + dt + 0.3);
-  });
+  // "Santa!" — a delighted excited shriek, from where she stands
+  if (!ctx) return; voiceShriek();
 }
 export function place() { if (!ctx) return; const t = now(); noise(t, 0.12, 'lowpass', 600, 1, 0.12); tone(t + 0.05, 880, 0.3, 'sine', 0.04); tone(t + 0.12, 1320, 0.4, 'sine', 0.03); }
 export function heartbeat(vol) {
@@ -227,3 +226,239 @@ export function snore(vol = 1) {
   noise(t + 1.6, 1.0, 'bandpass', 500, 0.8, 0.03 * vol, sfxBus, 0.5);
 }
 export function munch() { if (!ctx) return; const t = now(); for (let i = 0; i < 4; i++) noise(t + i * 0.14, 0.05, 'bandpass', 1400 + Math.random() * 600, 2, 0.12); }
+
+// ======================================================================================
+// Emily's voice: formant-synthesised non-verbal girl vocalisations, propagated through the house.
+//  - same room: HRTF panner at her true head position
+//  - other room: the sound arrives from the last doorway / stair head on the nav-graph path to the player,
+//    attenuated by path length, muffled by a lowpass that closes with every door and floor crossed,
+//    plus a faint heavily-muffled "through the wall" leak from her true position.
+// ======================================================================================
+let vIn = null, vAnalyser = null;
+const VP = {};   // direct / portal chains
+function initVoiceBus() {
+  vIn = ctx.createGain(); vIn.gain.value = 1;
+  vAnalyser = ctx.createScriptProcessor(2048, 1, 1); vIn.connect(vAnalyser);   // debug level meter (dry voice bus peak)
+  const sink = ctx.createGain(); sink.gain.value = 0; vAnalyser.connect(sink); sink.connect(ctx.destination);
+  vAnalyser.onaudioprocess = (e) => { const b = e.inputBuffer.getChannelData(0); let pk = 0; for (let i = 0; i < b.length; i++) pk = Math.max(pk, Math.abs(b[i])); V.peak = Math.max(V.peak, pk); };
+  const chain = (name, rolloff) => {
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 18000; lp.Q.value = 0.5;
+    const g = ctx.createGain(); g.gain.value = 0;
+    const p = ctx.createPanner(); p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = 1; p.maxDistance = 100; p.rolloffFactor = rolloff;
+    vIn.connect(lp); lp.connect(g); g.connect(p); p.connect(master);
+    VP[name] = { lp, g, p };
+  };
+  chain('direct', 1.2);   // her true position (same room, or the wall leak)
+  chain('portal', 0);     // the doorway; distance attenuation is applied by hand from the path length
+}
+
+// ---- formant synthesis ----
+// vowel: [F1, F2, F3, g1, g2, g3]  (child-sized vocal tract)
+const VOW = {
+  mm: [260, 1150, 2500, 1, 0.12, 0.05], n: [250, 1700, 2600, 1, 0.14, 0.06], a: [950, 1750, 3200, 1, 0.6, 0.3], u: [380, 950, 2700, 1, 0.3, 0.1],
+  i: [350, 3000, 3600, 1, 0.5, 0.3], o: [600, 1000, 2800, 1, 0.4, 0.1], e: [700, 2100, 3100, 1, 0.5, 0.3],
+};
+let glot = null;
+function glottal() {
+  if (glot) return glot;
+  const re = new Float32Array(40), im = new Float32Array(40);
+  for (let n = 1; n < 40; n++) im[n] = 1 / Math.pow(n, 1.6);   // soft source spectrum (~ -10 dB/oct)
+  return (glot = ctx.createPeriodicWave(re, im));
+}
+const curveAt = (pts, u) => { for (let i = 1; i < pts.length; i++) if (u <= pts[i][0]) { const [u0, v0] = pts[i - 1], [u1, v1] = pts[i]; return v0 + (v1 - v0) * (u - u0) / Math.max(1e-6, u1 - u0); } return pts[pts.length - 1][1]; };
+// o: { dur, f:[[u,hz]..], v:[from,to], amp, breath, voiced, vib, jit, atk }
+function utter(t, o) {
+  const dur = o.dur, amp = o.amp, atk = o.atk ?? 0.04, vib = o.vib ?? 0.018, jit = o.jit ?? 0.012, breath = o.breath ?? 0.15, voiced = o.voiced ?? 1;
+  const [v0, v1] = o.v.map(k => VOW[k]);
+  const mix = ctx.createGain(); mix.gain.value = 1;
+  const stops = [];
+  if (voiced > 0) {
+    const osc = ctx.createOscillator(); osc.setPeriodicWave(glottal());
+    const vph = Math.random() * 6, vr = 5 + Math.random();
+    const steps = Math.max(2, Math.ceil(dur / 0.02));
+    for (let i = 0; i <= steps; i++) {
+      const u = i / steps, tt = t + u * dur;
+      const f = curveAt(o.f, u) * (1 + (Math.random() - 0.5) * 2 * jit) * (1 + vib * Math.sin(vph + 2 * Math.PI * vr * u * dur) * Math.min(1, u * dur / 0.2));
+      if (i === 0) osc.frequency.setValueAtTime(f, tt); else osc.frequency.linearRampToValueAtTime(f, tt);
+    }
+    const vg = ctx.createGain(); vg.gain.value = voiced; osc.connect(vg); vg.connect(mix); osc.start(t); osc.stop(t + dur + 0.05); stops.push(osc);
+  }
+  if (breath > 0) {   // aspiration noise
+    const ns = ctx.createBufferSource(); ns.buffer = noiseBuf; ns.loop = true;
+    const ng = ctx.createGain(); ng.gain.value = breath * (voiced > 0 ? 0.5 : 1.6); ns.connect(ng); ng.connect(mix); ns.start(t, Math.random()); ns.stop(t + dur + 0.05);
+  }
+  const out = ctx.createGain(); out.gain.setValueAtTime(0.0001, t);
+  out.gain.linearRampToValueAtTime(amp, t + Math.min(atk, dur * 0.5));
+  out.gain.setValueAtTime(amp, t + dur * 0.6);
+  out.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  for (let k = 0; k < 3; k++) {
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = [7, 9, 10][k];
+    bp.frequency.setValueAtTime(v0[k], t); bp.frequency.linearRampToValueAtTime(v1[k], t + dur * 0.85);
+    const fg = ctx.createGain(); fg.gain.setValueAtTime(v0[3 + k], t); fg.gain.linearRampToValueAtTime(v1[3 + k], t + dur * 0.85);
+    mix.connect(bp); bp.connect(fg); fg.connect(out);
+  }
+  out.connect(vIn);
+}
+function consonant(t, kind, amp = 0.05) {
+  const [type, fr, q, d] = kind === 's' ? ['highpass', 5200, 0.7, 0.09] : ['bandpass', 3400, 2.5, 0.02];
+  const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true;
+  const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = fr; f.Q.value = q;
+  const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(amp, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  s.connect(f); f.connect(g); g.connect(vIn); s.start(t, Math.random()); s.stop(t + d + 0.02);
+}
+
+// ---- phrases ----
+function vBreath() {   // soft sleeping breath: in, then a longer out
+  const t = now(), a = 0.11 + Math.random() * 0.04;
+  utter(t, { dur: 1.0, f: [[0, 300], [1, 300]], v: ['u', 'a'], amp: a, voiced: 0, breath: 1, atk: 0.45 });
+  utter(t + 1.25, { dur: 1.5, f: [[0, 300], [1, 300]], v: ['a', 'mm'], amp: a * 1.2, voiced: 0, breath: 1, atk: 0.5 });
+}
+function vMumble() {
+  const t = now(), f = 270 + Math.random() * 40;
+  utter(t, { dur: 0.4, f: [[0, f], [1, f * 1.08]], v: ['mm', 'mm'], amp: 0.16, breath: 0.2 });
+  utter(t + 0.46, { dur: 0.6, f: [[0, f * 1.08], [0.5, f * 1.15], [1, f * 0.85]], v: ['mm', 'o'], amp: 0.15, breath: 0.25, vib: 0.03 });
+}
+function vHum() {   // a few notes of the music-box tune (Silent Night: G A G E), hummed through the nose
+  const t = now();
+  [[67, 0.55], [69, 0.2], [67, 0.45], [64, 0.95]].reduce((tt, [n, d]) => {
+    const f = N(n); utter(tt, { dur: d * 0.9 + 0.15, f: [[0, f * 0.98], [0.2, f], [1, f * 0.99]], v: ['mm', 'mm'], amp: 0.32, breath: 0.18, vib: 0.03, atk: 0.08 });
+    return tt + d + 0.12;
+  }, t);
+}
+function vWhimper() {   // "nn…" sigh as she turns over
+  const t = now();
+  utter(t, { dur: 0.95, f: [[0, 330], [0.3, 430], [1, 290]], v: ['n', 'mm'], amp: 0.7, breath: 0.35, vib: 0.03, atk: 0.12 });
+  utter(t + 0.9, { dur: 0.7, f: [[0, 300], [1, 300]], v: ['a', 'mm'], amp: 0.16, voiced: 0, breath: 1, atk: 0.2 });
+}
+function vCall() {   // "San-ta…?"  two syllables, rising
+  const t = now(), b = 1 + (Math.random() - 0.5) * 0.08;
+  consonant(t, 's', 0.03);
+  utter(t + 0.05, { dur: 0.26, f: [[0, 400 * b], [1, 420 * b]], v: ['e', 'a'], amp: 0.45, breath: 0.12, atk: 0.03 });
+  consonant(t + 0.36, 't', 0.05);
+  utter(t + 0.38, { dur: 0.5, f: [[0, 430 * b], [0.55, 560 * b], [1, 640 * b]], v: ['a', 'a'], amp: 0.48, breath: 0.12, vib: 0.025, atk: 0.03 });
+}
+function vGiggle() {
+  const t = now(), n = 4 + Math.floor(Math.random() * 3), f = 560 + Math.random() * 60;
+  for (let i = 0; i < n; i++) utter(t + i * 0.12, { dur: 0.085, f: [[0, f * (1 - i * 0.03)], [1, f * (0.93 - i * 0.03)]], v: ['i', 'a'], amp: 0.2 * (1 - i * 0.08), breath: 0.6, atk: 0.012, vib: 0 });
+}
+function vGasp() {
+  const t = now();
+  utter(t, { dur: 0.22, f: [[0, 400], [1, 400]], v: ['a', 'a'], amp: 0.12, voiced: 0, breath: 1, atk: 0.1 });
+  utter(t + 0.2, { dur: 0.18, f: [[0, 520], [1, 680]], v: ['a', 'o'], amp: 0.3, breath: 0.2, atk: 0.02 });
+}
+function voiceShriek() {   // "SAN-ta!" — delighted
+  if (!ctx) return; const t = now();
+  consonant(t, 's', 0.06);
+  utter(t + 0.05, { dur: 0.3, f: [[0, 620], [1, 820]], v: ['e', 'a'], amp: 0.5, breath: 0.1, vib: 0.03, atk: 0.02 });
+  consonant(t + 0.36, 't', 0.08);
+  utter(t + 0.38, { dur: 0.85, f: [[0, 900], [0.25, 1180], [0.7, 1120], [1, 860]], v: ['a', 'i'], amp: 0.55, breath: 0.08, vib: 0.04, jit: 0.02, atk: 0.02 });
+}
+
+// ---- scheduler ----
+const V = { prev: null, sleepT: 6, breathT: 2, callT: 3, sig: '', peak: 0, dbg: null, nodeT: 0, pathCache: null };
+const rand = (a, b) => a + Math.random() * (b - a);
+export function voiceTrigger(kind) { if (!ctx) return; ({ breath: vBreath, mumble: vMumble, hum: vHum, whimper: vWhimper, call: vCall, giggle: vGiggle, gasp: vGasp, shriek: voiceShriek })[kind](); }
+
+// ---- navigation (same graph Emily walks) ----
+const NV = {}; NAV_NODES.forEach(([k, x, z, f]) => { NV[k] = { k, x, z, y: f ? FL2 : 0, adj: [], room: roomAt(x, z, f ? FL2 : 0) }; });
+NAV_EDGES.forEach(([a, b]) => { NV[a].adj.push(NV[b]); NV[b].adj.push(NV[a]); });
+const d3 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z) + Math.abs(a.y - b.y);
+function nearestNode(x, z, y) {
+  let best = null, bd = 1e9; const st = stairAt(x, z);
+  for (const n of Object.values(NV)) { const d = Math.hypot(n.x - x, n.z - z) + Math.abs(n.y - y) * (st ? 1 : 3); if (d < bd) { bd = d; best = n; } }
+  return best;
+}
+function navPath(from, to) {
+  const dd = new Map([[from, 0]]), prev = new Map(), open = [from];
+  while (open.length) {
+    open.sort((a, b) => dd.get(a) - dd.get(b)); const u = open.shift(); if (u === to) break;
+    for (const v of u.adj) { const nd = dd.get(u) + d3(u, v); if (!dd.has(v) || nd < dd.get(v)) { dd.set(v, nd); prev.set(v, u); open.push(v); } }
+  }
+  const path = []; let u = to; while (u) { path.unshift(u); u = prev.get(u); } return path[0] === from ? path : [from, to];
+}
+const isPortalName = (k) => /door|stop|^k_bs$|^h_sbot$/.test(k);
+const invGain = (d, rolloff = 1.2) => 1 / (1 + rolloff * (Math.max(1, d) - 1));
+const EYE = 1.5;
+
+// Pure computation of how Emily's voice reaches the listener. her/pl: {x,y,z}.
+export function voiceRoute(her, pl) {
+  const rh = roomAt(her.x, her.z, her.fy), rp = roomAt(pl.x, pl.z, pl.fy);   // fy = feet height (room / floor tests)
+  const out = { herRoom: rh, playerRoom: rp, same: rh === rp, silent: rh === 'outside' || rp === 'outside', doors: 0, floorChange: false, pathLen: 0, portal: null, portalName: null,
+    directGain: 0, portalGain: 0, cutoff: 18000, directCutoff: 18000 };
+  const dist = Math.hypot(her.x - pl.x, her.y - pl.y, her.z - pl.z);
+  if (out.silent) return out;
+  if (out.same) { out.pathLen = dist; out.directGain = 1; return out; }
+  // different rooms: route through the doors
+  const A = nearestNode(her.x, her.z, her.fy), B = nearestNode(pl.x, pl.z, pl.fy);
+  const nodes = navPath(A, B);
+  const pts = [{ x: her.x, y: her.fy, z: her.z, room: rh, name: null }, ...nodes.map(n => ({ x: n.x, y: n.y, z: n.z, room: n.room === 'outside' ? null : n.room, name: n.k })), { x: pl.x, y: pl.fy, z: pl.z, room: rp, name: null }];
+  let last = rh; pts.forEach(p => { if (!p.room) p.room = last; last = p.room; });
+  let len = 0; for (let i = 1; i < pts.length; i++) len += d3(pts[i - 1], pts[i]);
+  let doors = 0; for (let i = 1; i < pts.length; i++) if (pts[i].room !== pts[i - 1].room) doors++;
+  out.doors = Math.max(1, doors); out.pathLen = len; out.floorChange = (her.fy > 1.45) !== (pl.fy > 1.45);
+  let i = pts.length - 1; while (i > 0 && pts[i - 1].room === rp) i--;   // pts[i] = first point in the player's room; pts[i-1] = last outside
+  const cand = [pts[i], pts[i - 1]].filter(p => p && p.name && isPortalName(p.name));
+  const portal = cand[0] || (pts[i - 1] && pts[i - 1].name ? pts[i - 1] : pts[i]);
+  out.portal = { x: portal.x, y: portal.y + EYE, z: portal.z }; out.portalName = portal.name;
+  out.portalGain = invGain(len) * Math.pow(0.8, out.doors) * (out.floorChange ? 0.7 : 1);
+  // the portal panner has no distance rolloff, so the path-length attenuation above is the whole story
+  const n = out.doors;
+  out.cutoff = out.floorChange ? 800 * Math.pow(0.9, Math.max(0, n - 1)) : n === 1 ? 2500 : n === 2 ? 1200 : Math.max(500, 1200 * Math.pow(0.75, n - 2));
+  out.directGain = Math.pow(10, -18 / 20); out.directCutoff = 400;   // faint "through the wall" leak
+  return out;
+}
+
+const _fwd = new Vector3(), _up = new Vector3();
+const setP = (param, v, tc = 0.06) => param.setTargetAtTime(v, ctx.currentTime, tc);
+export function voiceDebug(resetPeak) {
+  const d = V.dbg; if (!d) return null; if (resetPeak) V.peak = 0;
+  return { ...d, directPannerGain: d.directGain * invGain(d.directDist), peak: V.peak };
+}
+// called every frame. head = Emily's head world position, listener = camera, active = she may speak (inside the house, in play)
+export function voiceUpdate(dt, child, player, camera, active) {
+  const her = child.headPos(), pl = camera.getWorldPosition(new Vector3());
+  her.fy = child.pos.y; pl.fy = player.pos.y;
+  const r = voiceRoute(her, pl);
+  r.directDist = Math.hypot(her.x - pl.x, her.y - pl.y, her.z - pl.z);
+  if (!active) { r.silent = true; r.directGain = r.portalGain = 0; }
+  V.dbg = r;
+  if (!ctx) return;
+  // listener = camera
+  const L = ctx.listener; camera.getWorldDirection(_fwd); _up.set(0, 1, 0).applyQuaternion(camera.quaternion);
+  if (L.positionX) { L.positionX.value = pl.x; L.positionY.value = pl.y; L.positionZ.value = pl.z; L.forwardX.value = _fwd.x; L.forwardY.value = _fwd.y; L.forwardZ.value = _fwd.z; L.upX.value = _up.x; L.upY.value = _up.y; L.upZ.value = _up.z; }
+  else { L.setPosition(pl.x, pl.y, pl.z); L.setOrientation(_fwd.x, _fwd.y, _fwd.z, _up.x, _up.y, _up.z); }
+  const D = VP.direct, P = VP.portal;
+  D.p.positionX.value = her.x; D.p.positionY.value = her.y; D.p.positionZ.value = her.z;
+  const tgt = r.same ? her : (r.portal || her);
+  P.p.positionX.value = tgt.x; P.p.positionY.value = tgt.y; P.p.positionZ.value = tgt.z;
+  setP(D.g.gain, r.silent ? 0 : r.directGain); setP(D.lp.frequency, r.same ? 18000 : r.directCutoff);
+  setP(P.g.gain, r.silent || r.same ? 0 : r.portalGain); setP(P.lp.frequency, r.cutoff);
+
+  // what she says
+  const s = child.state;
+  if (s !== V.prev) {
+    if (s === 'stir' && active) voiceTrigger('whimper');
+    if (s === 'alert' && active) voiceTrigger('gasp');
+    if (s === 'getup') V.callT = 1.2;
+    if (s === 'sleep') { V.sleepT = rand(5, 9); V.breathT = 1.5; }
+    V.prev = s;
+  }
+  if (!active) return;
+  if (s === 'sleep') {
+    V.breathT -= dt; if (V.breathT < 0) { V.breathT = rand(3.6, 4.6); voiceTrigger('breath'); }
+    V.sleepT -= dt; if (V.sleepT < 0) { V.sleepT = rand(8, 15); voiceTrigger(Math.random() < 0.5 ? 'hum' : 'mumble'); }
+  } else if (s === 'walk' || s === 'look' || s === 'getup' || s === 'awake') {
+    V.callT -= dt; if (V.callT < 0) { V.callT = rand(5, 9); voiceTrigger('call'); if (Math.random() < 0.6) setTimeout(() => voiceTrigger('giggle'), 1500 + Math.random() * 1500); }
+  }
+}
+
+// debug: render one phrase offline (dry, no spatialisation) and return its peak / rms
+export async function voiceRender(kind) {
+  const live = [ctx, master, noiseBuf, vIn, vAnalyser, VP.direct, VP.portal];
+  const sr = 44100, oc = new OfflineAudioContext(1, sr * 4, sr);
+  ctx = oc; master = oc.createGain(); master.connect(oc.destination);
+  noiseBuf = oc.createBuffer(1, sr * 2, sr); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  vIn = oc.createGain(); vIn.connect(master);
+  try { voiceTrigger(kind); const buf = await oc.startRendering(); const x = buf.getChannelData(0); let pk = 0, ss = 0; for (const v of x) { pk = Math.max(pk, Math.abs(v)); ss += v * v; } return { peak: +pk.toFixed(3), rms: +Math.sqrt(ss / x.length).toFixed(4) }; }
+  finally { [ctx, master, noiseBuf, vIn, vAnalyser, VP.direct, VP.portal] = live; }
+}
