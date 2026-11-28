@@ -25,9 +25,9 @@ void main(){
   {float br=hash(px)*6.28;
   for(int j=0;j<3;j++){float rr=(j==0?2.:(j==1?5.:9.))*kk;float wt=(j==0?.5:(j==1?.33:.17));
     for(int i=0;i<8;i++){float a=br+float(i)*.7854;vec2 o=vec2(cos(a),sin(a))*rr/res;
-      vec3 s=pow(max(texture2D(tDiffuse,vUv+o).rgb,0.),vec3(1./2.2));bl+=max(s-.45,0.)*wt;}}}
+      vec3 s=pow(max(texture2D(tDiffuse,vUv+o).rgb,0.),vec3(1./2.2));bl+=max(s-.40,0.)*wt;}}}
   bl*=vec3(1.1,.92,.75)*.125;
-  c+=bl*.14*8.;
+  c+=bl*.24*8.;
   float l=dot(c,vec3(.3,.59,.11));
   {
     float d0=texture2D(tDepth,vUv).r;
@@ -58,14 +58,15 @@ void main(){
     float od=.3*L*hs*(.55+.9*nz);
     float fm=(1.-exp(-od))*mist;
     float warm=0.;for(int i=0;i<6;i++){vec3 dl=pm-lampPos[i];warm+=exp(-dot(dl,dl)/(5.5+0.)) ;}
-    vec3 mc=mix(vec3(.15,.18,.26),vec3(.62,.44,.24),clamp(warm,0.,1.)*.32)*(.85+.3*nz);
+    vec3 mc=mix(vec3(.15,.18,.26),vec3(.62,.44,.24),clamp(warm,0.,1.)*.6)*(.85+.3*nz);
     c=mix(c,mc,clamp(fm,0.,.8));
-    {float sl=min(L,28.);float stp=sl/10.;float sh=0.;float jt=bayer(px);
-      for(int s=0;s<10;s++){vec3 p=cp+rd*(float(s)+jt)*stp;
-        vec2 nq=p.xz*.28+vec2(time*.05,time*.02);float nz2=.5+.5*sin(nq.x*1.7+sin(nq.y*1.3+time*.1)*1.6)*sin(nq.y*2.1-nq.x*.6+time*.07);
-        float dens=exp(-.9*max(p.y,0.))*(.55+.9*nz2);
-        for(int i=0;i<6;i++){vec3 d=p-lampPos[i];float dl=length(d)+1e-4;float cone=smoothstep(-.15,.55,-d.y/dl);sh+=cone/(1.+dot(d,d)*1.1)*dens;}}
-      c+=vec3(1.,.66,.34)*min(sh*stp*.055*mist,.35);}
+    {float sl=min(L,30.);float sh=0.;const float K=1.1;float sk=sqrt(K);
+      float nz2=nz;
+      for(int i=0;i<6;i++){vec3 o=lampPos[i]-cp;float t0=dot(o,rd);float h2=max(dot(o,o)-t0*t0,0.);float a=sqrt(1.+K*h2);
+        float I=(atan(sk*(sl-t0)/a)+atan(sk*t0/a))/(sk*a);
+        vec3 q=cp+rd*clamp(t0,0.,sl);vec3 dq=q-lampPos[i];float cone=smoothstep(-.2,.5,-dq.y/(length(dq)+1e-4));
+        sh+=I*cone*(.35+exp(-.9*max(q.y,0.)))*(.55+.9*nz2);}
+      c+=vec3(1.,.66,.34)*min(sh*.08*mist,.3);}
     l=dot(c,vec3(.3,.59,.11));
   }
   vec3 tint=mix(vec3(.74,.84,1.),vec3(1.12,.95,.72),smoothstep(.06,.42,l));

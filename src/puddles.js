@@ -65,7 +65,7 @@ const Shader = {
     float h21(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
     void main(){
       float m=puddleMask();
-      if(m<.01) discard;
+      if(m<.002) discard;
       vec2 p=vW.xz;
       // ripples: slow swell + rain drip rings
       vec2 d=vec2(sin(p.x*9.+time*1.7)+sin(p.y*11.-time*1.3), sin(p.x*7.-time*1.1)+sin(p.y*13.+time*1.9))*.0035;
@@ -83,17 +83,18 @@ const Shader = {
       vec3 base=vec3(.004,.006,.012);
       vec3 sky=fogColor*(.08+.3*fr);   // misty sky mirrored in still water
       float deep=m*m;   // only the middle of a puddle is a mirror; the rim is just wet, darker stone
-      vec3 col=mix(base,refl*vec3(1.3,1.4,1.6)+sky,k*.55*deep)+ring*vec3(.05,.06,.08);
-      // C3: dark silt ring just inside the edge, pale dried crust just outside it
+      vec3 col=mix(base,refl*vec3(1.3,1.4,1.6)+sky,k*.55*deep)+ring*deep*vec3(.035,.04,.055);
+      // C1: dark silt ring just inside the edge, soft low-frequency silt stain just outside it
       float a=smoothstep(0.,.18,m)*(1.-smoothstep(.18,.45,m));
-      col*=1.-.35*a;
-      float cn=.5+.5*sin(vW.x*37.+vW.z*23.)*sin(vW.z*41.-vW.x*17.);
-      float crust=(1.-smoothstep(.01,.2,m))*step(.2,cn-.2+.5*h21(floor(vW.xz*60.)));
-      col=mix(col,col+vec3(.13,.12,.1)*.5,crust);
+      col*=1.-.25*a;
+      vec2 q=vW.xz*3.; vec2 qi=floor(q), qf=fract(q); qf=qf*qf*(3.-2.*qf);
+      float sn=mix(mix(h21(qi),h21(qi+vec2(1.,0.)),qf.x),mix(h21(qi+vec2(0.,1.)),h21(qi+vec2(1.,1.)),qf.x),qf.y);
+      float s=(1.-smoothstep(.02,.22,m))*smoothstep(.0,.03,m+.03)*(.4+.6*sn);
+      col*=1.-.18*s;
       float fg=1.-exp(-pow(vDepth*fogDensity,2.));
       col=mix(col,fogColor,fg);
       float al=m*m*(3.-2.*m)*.8;
-      al=max(al,crust*.5);
+      al=max(al,.25*s);
       gl_FragColor=vec4(col,al);
       #include <colorspace_fragment>
     }`,

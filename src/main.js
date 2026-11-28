@@ -85,7 +85,7 @@ const handPresent = new THREE.Group(); hand.add(handPresent); handPresent.positi
 const vm = createViewmodel(camera, handPresent);
 scene.add(vm.climbRoot);
 vm.load().catch(e => console.warn('viewmodel: using the procedural hand', e));
-const glove = new THREE.PointLight(0xffa060, 0.2, 0.8, 2); camera.add(glove); glove.position.set(0.1, 0.1, -0.3);
+const glove = new THREE.PointLight(0xffa060, 0.09, 0.6, 2); camera.add(glove); glove.position.set(0.1, 0.1, -0.3);
 
 // Santa as seen in the photo
 const avatar = new THREE.Group(); scene.add(avatar); avatar.visible = false;
@@ -100,6 +100,7 @@ const avatar = new THREE.Group(); scene.add(avatar); avatar.visible = false;
   avatar.userData.head = head;
 }
 
+const interior = new THREE.Group(); interior.name = 'interior'; scene.add(interior);
 // modelled props, Emily's body and Santa's figure for the photograph
 loadProps(scene, level).then(res => {
   if (res.emily) child.attachModel(res.emily);
@@ -111,6 +112,13 @@ loadProps(scene, level).then(res => {
     if (head && !r.getObjectByName('skin')) { const face = new THREE.Mesh(new THREE.SphereGeometry(0.15, 20, 14), new THREE.MeshLambertMaterial({ map: santaFaceTex })); face.scale.setScalar(1); head.add(face); }
     ['lidL', 'lidR'].forEach(n => { r.traverse(o => { if (o.name.startsWith(n)) o.visible = false; }); });
     avatar.children.forEach(ch => { ch.visible = false; }); avatar.add(r);
+  }
+  // A1: gather everything inside the house box under one identity group so a single flag culls it (child body is positioned later, so it is matched by its candle light)
+  const skip = new Set([camera, avatar, vm.climbRoot, stranger2, interior]);
+  for (const o of [...scene.children]) {
+    if (o.isLight || skip.has(o)) continue;
+    if (o !== level.root && !(!o.visible && o.getObjectByProperty('isPointLight', true))) { const b = new THREE.Box3().setFromObject(o); if (b.isEmpty() || b.min.x < 0.05 || b.max.x > 11.5 || b.min.z < 0.3 || b.max.z > 11.5 || b.max.y >= 6.5) continue; }
+    interior.attach(o);
   }
 });
 
@@ -409,7 +417,7 @@ function descend(dt) {
   if (d < 0.8) { const k = Math.min(1, dt * 4); camera.position.x += (CHIMNEY.x + 0.1 - camera.position.x) * k; camera.position.y += (roofY(CHIMNEY.z) + 3.2 - camera.position.y) * k; camera.position.z += (CHIMNEY.z - camera.position.z) * k; camera.rotation.x += (-1.45 - camera.rotation.x) * k; }
   post.uniforms.fade.value = Math.min(1, d / 0.6);
   if (d > 2.2 && !G.inside) {
-    G.inside = true; G.phase = 'inside'; scene.fog = fogIn; post.uniforms.mist.value = 0; GI.uGiOn.value = 1; lights.amb.intensity = 0.7; puddles.mesh.visible = false; ext.snow.visible = false; A.carolStop();
+    G.inside = true; G.phase = 'inside'; scene.fog = fogIn; post.uniforms.mist.value = 0; GI.uGiOn.value = 1; lights.amb.intensity = 0.9; lights.study.intensity = 5.0; lights.study.userData.i0 = 5.0; interior.visible = true; puddles.mesh.visible = false; ext.snow.visible = false; A.carolStop();
     resetWorld(false); objectives(); G.state = 'play'; radioQueue.length = 0; vm.stop();
     radio('……抜けたな。ここからが本番だ。', 3000);
     radio('いいか。絶対に、子どもに<b>見られるな</b>。');
@@ -486,11 +494,11 @@ function frame(now) {
   const t = G.t;
   // flicker
   const n = (k) => Math.sin(t * k) * 0.5 + Math.sin(t * k * 2.37 + 1.3) * 0.3 + Math.sin(t * k * 5.1) * 0.2;
-  lights.fire.intensity = 6 + n(7) * 1.6; lights.tree.intensity = 5 + n(9) * 0.6; lights.nursery.intensity = 2.4 + n(6) * 0.4;
+  lights.fire.intensity = 7.5 + n(7) * 1.6; lights.tree.intensity = 6 + n(9) * 0.6; lights.nursery.intensity = 2.4 + n(6) * 0.4;
   refs.embers.material.color.setHSL(0.05, 1, 0.45 + n(5) * 0.06);
   { // phase culling: house geometry and its lights only while inside / descending
     const inHouse = G.phase === 'inside' || G.state === 'descend';
-    level.root.visible = inHouse;
+    interior.visible = inHouse || (player.pos.x > -0.5 && player.pos.x < 11.5 && player.pos.z > -1.0 && player.pos.z < 11.5);  // A1: interior culled while outside
     for (const k in lights) { const l = lights[k]; if (k === 'amb' || !l.isLight) continue; if (l.userData.i0 === undefined) l.userData.i0 = l.intensity; if (!inHouse) l.intensity = 0; else if (k !== 'fire' && k !== 'tree' && k !== 'nursery') l.intensity = l.userData.i0; }
   }
   refs.candleFlames.forEach((f, i) => { f.scale.y = 1 + Math.sin(t * 13 + i) * 0.3; });

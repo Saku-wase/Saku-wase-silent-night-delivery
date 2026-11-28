@@ -477,8 +477,8 @@ float rvn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh2(
     lanterns.forEach(([x, side, light], i) => {
       const wz = side > 0 ? Fz : LANE_Z + 0.75, out = side > 0 ? -0.55 : 0.55, y = 3.1;
       m4.compose(new THREE.Vector3(x, y, wz + out), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), side > 0 ? Math.PI : 0), new THREE.Vector3(1, 1, 1)); ironI.setMatrixAt(i, m4); glI.setMatrixAt(i, m4); maI.setMatrixAt(i, m4);
-      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.5, fog: false }));
-      s.position.set(x, y, wz + out); s.scale.set(0.62, 0.62, 1); s.layers.enable(2); scene.add(s);
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.6, fog: false }));
+      s.position.set(x, y, wz + out); s.scale.set(0.8, 0.8, 1); s.layers.enable(2); scene.add(s);
       const lz = wz + out, dir = lz > -2.3 ? -1 : 1, rz = lz + dir * 0.85, ry = roadH(Math.min(1.25, Math.abs(rz + 2.3))) + 0.006;   // reflection streak lies on the road, long axis toward the road centre
       m4.compose(new THREE.Vector3(x, ry, rz), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1)); if (light) reflI.setMatrixAt(nRef++, m4);
       if (light) { const l = new THREE.PointLight(0xffb060, 8, 12, 1.4); l.position.set(x, y - 0.1, wz + out); scene.add(l); lamps.push(l); }

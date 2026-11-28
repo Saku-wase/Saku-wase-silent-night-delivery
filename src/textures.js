@@ -207,7 +207,7 @@ export const hallPaper = () => tex(S, S, (g) => {             // muted ochre str
 });
 export const limewash = () => tex(S, S, (g) => {
   g.fillStyle = '#6a6652'; g.fillRect(0, 0, S, S);
-  for (let i = 0; i < 1400; i++) { g.fillStyle = `rgba(${rnd() < .5 ? '255,250,230' : '0,0,0'},${(rnd() * 0.05).toFixed(3)})`; g.beginPath(); g.arc(rnd() * S, rnd() * S, 6 + rnd() * 30, 0, 7); g.fill(); }
+  for (let i = 0; i < 350; i++) { g.fillStyle = `rgba(${rnd() < .5 ? '255,250,230' : '0,0,0'},${(rnd() * 0.025).toFixed(3)})`; g.beginPath(); g.arc(rnd() * S, rnd() * S, 12 + rnd() * 60, 0, 7); g.fill(); }   // low-contrast, large-scale: speck delta <= ~4/255
 });
 // 9 cm pine boards: one repeat = 0.72 m (8 boards across) in both directions
 export const boardsTex = () => tex(S, S, (g) => {

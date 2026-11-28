@@ -48,3 +48,8 @@ Regressions: PAWNBROKER/CHANDLER signs blank (lane.js ~L220 flush), dollhouse hu
 Scores: 1=6.5 2=7.0 3=7.0 4=7.0 5=7.0 (Opus) | 6=7.5 7=7.0 8=7.5 (Sonnet) → mean 7.06 (r4 6.63). Max rounds reached → loop stopped.
 Draw calls 396/181/331/397, ≤490k tris, 9.8MB, itch zip 7.7MB.
 Open: silhouette 6.5 (first-person mitten/box), dining grate reads pink ladder, kitchen too dark, hall door crushed, arch vault flat after grade, CHANDLER lettering cut by brackets, gift box overlaps glove. Future work: score_r5_opus.md.
+
+### Graphics pass G1 (blueprint_g1.md; A gi.js+shafts, B lane skyline/signs/life, C street ground, D kitchen/hall/present)
+Scores: 1=7.0 2=7.0 3=7.5 4=7.0 5=7.0 (Opus) | 6=7.5 7=7.0 8=7.0 (Sonnet) → mean 7.13 (r5 7.06).
+Draw calls ext_lane 459, ext_far 228, parlour 332, kitchen 398; ext_lane ~587k tris.
+Regressions: parlour warm highlights lost, study flatter, lamp shafts not visible, chalky puddle rims, floating masses in ext_up, present floats/ribbon glows, perf up.

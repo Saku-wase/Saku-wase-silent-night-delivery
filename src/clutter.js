@@ -86,19 +86,22 @@ export function buildClutter(scene) {
     const parts = [new THREE.TubeGeometry(curve, 20, 0.006, 5)], cg = [];
     [0.14, 0.27, 0.4, 0.54, 0.68, 0.82].forEach((t, i) => {
       const kind = i % 5, [cw, ch] = clothSizes[kind], p = curve.getPoint(t);
-      const g = new THREE.PlaneGeometry(cw, ch, 4, 6), pos = g.attributes.position, uv = g.attributes.uv, col = new Float32Array(pos.count * 3), tint = clothTint[i];
+      const g = new THREE.PlaneGeometry(cw, ch, 3, 4), pos = g.attributes.position, uv = g.attributes.uv, col = new Float32Array(pos.count * 3), tint = clothTint[i];
       for (let v = 0; v < pos.count; v++) {
         const y = pos.getY(v), x = pos.getX(v), f = (y + ch / 2) / ch;   // f: 0 hem .. 1 top
-        pos.setZ(v, Math.sin(x * 14 + i) * 0.02 * (1 - f * 0.6) + 0.04 * Math.sin((x / cw + 0.5) * Math.PI) + 0.05 * (1 - f));
+        pos.setZ(v, Math.sin(x * 14 + i) * 0.02 * (1 - f * 0.6) + 0.04 * Math.sin((x / cw + 0.5) * Math.PI) + 0.05 * (1 - f) + 0.04 * Math.sin((x / cw) * Math.PI * 1.6 + i) + 0.04 * (1 - f) * (1 - f));
         const k = (0.55 + 0.45 * f) * 0.6 * (0.9 + 0.1 * Math.sin(y * 9 + i)); col.set([tint[0] * k * 0.96, tint[1] * k * 0.96, tint[2] * k * 0.96], v * 3);
         uv.setXY(v, (kind * 102 + uv.getX(v) * 102) / 512 * 1, uv.getY(v) * (kind === 2 ? 200 / 256 : 1) + (kind === 2 ? 50 / 256 : 0));
       }
       g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.translate(p.x, p.y - ch / 2 + 0.02, p.z);
-      cg.push(g.toNonIndexed());
+      const fg = g.toNonIndexed(); cg.push(fg);
+      const bg = fg.clone(); for (const nm of ['position', 'uv', 'color']) { const a = bg.attributes[nm], n = a.itemSize; for (let t = 0; t < a.count; t += 3) for (let c = 0; c < n; c++) { const t1 = a.array[(t + 1) * n + c]; a.array[(t + 1) * n + c] = a.array[(t + 2) * n + c]; a.array[(t + 2) * n + c] = t1; } }
+      for (let v = 0; v < bg.attributes.position.count; v++) { bg.attributes.position.setZ(v, bg.attributes.position.getZ(v) - 0.004); for (let c = 0; c < 3; c++) bg.attributes.color.array[v * 3 + c] *= 0.6; }
+      cg.push(bg);
       [-0.45, 0.45].forEach((s) => { const pg = new THREE.BoxGeometry(0.012, 0.06, 0.02); pg.translate(p.x + s * cw * 0.5, p.y - 0.01, p.z); parts.push(pg); });
     });
     swing.add(new THREE.Mesh(merge(parts), ropeM));
-    const cm = new THREE.Mesh(mergeGeometries(cg), L({ map: cloth, vertexColors: true, alphaTest: 0.5, side: THREE.DoubleSide }));
+    const cm = new THREE.Mesh(mergeGeometries(cg), L({ map: cloth, vertexColors: true, alphaTest: 0.5, side: THREE.FrontSide }));
     cm.onBeforeRender = () => { swing.rotation.x = 0.026 * Math.sin(performance.now() * 0.0011 + phase); };
     swing.add(cm);
   };
@@ -126,13 +129,15 @@ export function buildClutter(scene) {
   // C4: four dung trails along the wheel tracks, pats tapering out, with straw trodden in
   const trailStraw = [];
   [[-2.0, -12, 1], [-2.6, 20, -1], [-2.0, 1, 1], [-2.6, 9, -1]].forEach(([tz, tx, dir]) => {
-    const n = 8 + Math.floor(rr(0, 7)); let x = tx;
+    const n = 10 + Math.floor(rr(0, 8)); let x = tx;
     for (let i = 0; i < n; i++) {
-      const f = 1 - i / n, sz = 0.04 + 0.06 * f * rr(0.7, 1.1), z = tz + rr(-0.12, 0.12) * (1 + (1 - f));
-      dung.push(M4(x, groundY(z) + sz * 0.3, z, 0, rr(0, 6), 0, sz * rr(1, 1.4), sz * 0.4, sz * rr(0.9, 1.3)));
-      dungC.push(new THREE.Color().setHSL(0.08, 0.35, rr(0.12, 0.17), THREE.SRGBColorSpace));
-      if (i % 2 === 0) trailStraw.push(M4(x + rr(-0.2, 0.2), groundY(z) + 0.022, z + rr(-0.08, 0.08), 0, rr(0, 6), 0, rr(0.5, 0.8), 1, rr(0.5, 0.8)));
-      x += dir * rr(0.35, 0.9);
+      const f = 1 - i / n, base = 0.04 + 0.06 * f * rr(0.7, 1.1), z = tz + rr(-0.15, 0.15) * (1 + (1 - f)), sc = base * rr(0.6, 1.4);
+      if (rr(0, 1) >= 0.3 && rr(0, 1) < 0.35 + 0.65 * f) {
+        dung.push(M4(x, groundY(z) + sc * 0.3, z, 0, rr(0, 6.28), 0, sc * rr(0.7, 1.3), sc * 0.4, sc * rr(0.7, 1.3)));
+        dungC.push(new THREE.Color().setHSL(0.08, 0.35, rr(0.12, 0.17), THREE.SRGBColorSpace));
+        if (i % 3 === 0) trailStraw.push(M4(x + rr(-0.2, 0.2), groundY(z) + 0.022, z + rr(-0.08, 0.08), 0, rr(0, 6), 0, rr(0.5, 0.8), 1, rr(0.5, 0.8)));
+      }
+      x += dir * 0.6 * rr(0.6, 1.4) * (0.6 + 0.4 * rr(0.5, 2));
     }
   });
   const wet = hard.map(([hx, hz]) => M4(hx, groundY(hz) + 0.003, hz, -Math.PI / 2, 0, 0, 0.3, 0.3, 1));

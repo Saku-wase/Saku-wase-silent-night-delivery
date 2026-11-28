@@ -7,7 +7,7 @@ import { clone as skClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 
 const BASE = './models/';
-const TINT = { glove_knit: 0x6fb06a, santa_wool: 0xb88080 };   // pull the colours back from the warm room light
+const TINT = { glove_knit: 0x6fb06a, santa_wool: 0xb88080, santa_fur: 0xd8cfc0 };   // pull the colours back from the warm room light
 const D = Math.PI / 180;
 const FINGERS = ['idx', 'mid', 'rng', 'pnk'];
 const BONES = ['forearm', 'hand', ...FINGERS.flatMap(f => [1, 2, 3].map(k => f + k)), 'thm1', 'thm2', 'thm3'];
@@ -111,6 +111,9 @@ async function fetchModel(n) {
   const s = atob(j.glb), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u.buffer;
 }
 
+function darkenPresent(p) {   // D3: the lit present was the brightest thing in hand
+  p.traverse(o => { if (!o.isMesh || !o.material || !o.material.color) return; o.material = o.material.clone(); o.material.color.set(o.material.map ? 0xb8b8b8 : 0x8a6a2a); });
+}
 export function createViewmodel(camera, present) {
   const vm = {
     ready: false, root: new THREE.Group(), locked: false, carry: true, forceP: null,
@@ -138,6 +141,7 @@ export function createViewmodel(camera, present) {
     root.traverse(o => {
       if (o.isBone) bones[o.name] = o;
       if (o.isSkinnedMesh) {
+        o.userData.glove = (Array.isArray(o.material) ? o.material : [o.material]).some(m => m.name === 'glove_knit');
         o.frustumCulled = false; o.castShadow = o.receiveShadow = false;
         const ms = (Array.isArray(o.material) ? o.material : [o.material]).map(m => { const n = new THREE.MeshLambertMaterial({ map: m.map, color: TINT[m.name] ? new THREE.Color(TINT[m.name]) : m.color }); if (m.map) { n.emissive = new THREE.Color(0xffffff); n.emissiveMap = m.map; n.emissiveIntensity = 0.07; } return n; });
         o.material = Array.isArray(o.material) ? ms : ms[0];
@@ -159,11 +163,15 @@ export function createViewmodel(camera, present) {
       vm.climbRoot.add(wrap); climbArms.push({ wrap, rig: r, bones: cb, g: 1 });
     }
     gloveSk.length = 0; root.traverse(o => { if (o.isSkinnedMesh) gloveSk.push(o); });
+    // D4: pull glove skin near the cuff ring in x0.9 toward the wrist axis (no green poking through the sleeve), cuff off-white
+    for (const m of gloveSk) { if (!m.userData.glove) continue;
+      const ps = m.geometry.attributes.position; for (let i = 0; i < ps.count; i++) if (Math.abs(ps.getY(i) + 0.052) < 0.03) ps.setXYZ(i, ps.getX(i) * 0.9, ps.getY(i), ps.getZ(i) * 0.9);
+      ps.needsUpdate = true; }   // D4
     palm = bones.palm; palm.add(holder);
-    if (present) { holder.add(present); present.visible = true; present.scale.setScalar(0.42); present.position.set(0, 0, 0); present.rotation.set(0, 0, 0); placePresentAtPalm(rootInv); }
+    if (present) { holder.add(present); present.visible = true; present.scale.setScalar(0.34); darkenPresent(present); present.position.set(0, 0, 0); present.rotation.set(0, 0, 0); placePresentAtPalm(rootInv); }
     vm.ready = true; vm.root.visible = true; return vm;
   };
-  const holdPos = new THREE.Vector3(0.012, -0.056, 0.0);    // rig frame: the palm faces -y, the box rests on it
+  const holdPos = new THREE.Vector3(0.012, -0.056, -0.02);    // rig frame: the palm faces -y, the box rests on it
   function placePresentAtPalm(rootInv) {
     const pw = new THREE.Matrix4().multiplyMatrices(rootInv, palm.matrixWorld);
     const want = new THREE.Matrix4().compose(holdPos, new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.5, 0)), new THREE.Vector3(1, 1, 1));

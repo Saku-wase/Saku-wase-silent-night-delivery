@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 
 export const GI = {
-  uGi: { value: null }, uGiOn: { value: 0 }, uGiMin: { value: new THREE.Vector3(0, -0.85, 0) }, uGiSize: { value: new THREE.Vector3(11, 5.8, 11) }, uGiScale: { value: 6 },
+  uGi: { value: null }, uGiOn: { value: 0 }, uGiMin: { value: new THREE.Vector3(0, -0.85, 0) }, uGiSize: { value: new THREE.Vector3(11, 5.8, 11) }, uGiScale: { value: 6 }, uGiFl2: { value: 2.9 },
 };
 let installed = false;
 
@@ -10,9 +10,9 @@ let installed = false;
 export function installGi() {
   if (installed) return; installed = true;
   const C = THREE.ShaderChunk;
-  C.common += '\nprecision highp sampler3D;varying vec3 vGiW;\nuniform sampler3D uGi;uniform float uGiOn;uniform vec3 uGiMin;uniform vec3 uGiSize;uniform float uGiScale;\n';
+  C.common += '\nprecision highp sampler3D;varying vec3 vGiW;\nuniform sampler3D uGi;uniform float uGiOn;uniform vec3 uGiMin;uniform vec3 uGiSize;uniform float uGiScale;uniform float uGiFl2;\n';
   C.worldpos_vertex += '\n{vec4 gw=vec4(transformed,1.);\n#ifdef USE_INSTANCING\ngw=instanceMatrix*gw;\n#endif\nvGiW=(modelMatrix*gw).xyz;}\n';
-  C.lights_fragment_maps += '\nif(uGiOn>.5){vec3 wN=inverseTransformDirection(normal,viewMatrix);vec3 g=clamp((vGiW-uGiMin)/uGiSize,0.,1.);irradiance+=texture(uGi,g).rgb*mix(.75,1.,wN.y*.5+.5)*uGiScale;}\n';
+  C.lights_fragment_maps += '\nif(uGiOn>.5){vec3 wN=inverseTransformDirection(normal,viewMatrix);vec3 g=clamp((vGiW-uGiMin)/uGiSize,0.,1.);g.y=(step(uGiFl2-.05,vGiW.y)+.5)*.5;vec4 gt=texture(uGi,g);irradiance+=gt.rgb*gt.a*mix(.75,1.,wN.y*.5+.5)*uGiScale;}\n';
   // share the (single) uniform objects instead of cloning the 3D texture per material
   for (const k of ['lambert', 'phong', 'standard', 'physical']) Object.assign(THREE.ShaderLib[k].uniforms, GI);
   const clone = THREE.UniformsUtils.clone;
@@ -31,7 +31,8 @@ function segHitsBox(a, b, bx) { // slab test, a->b
 }
 
 export function bakeIrradiance(level, ROOMS, roomAt, FL2) {
-  const N = 22, CELL = 0.5, LY = [0.6, FL2 + 0.6], CLAMP = 0.09;
+  const N = 22, CELL = 0.5, LY = [0.6, FL2 + 0.6], CLAMP = 0.09, MUL = { parlour: 1.2, study: 1.1 };
+  GI.uGiFl2.value = FL2;
   const walls = level.colliders.filter(c => c.y1 > 1.5 && Math.min(c.x1 - c.x0, c.z1 - c.z0) < 0.4);
   const lamps = [];
   for (const k in level.lights) { if (k === 'amb') continue; const l = level.lights[k]; if (l.isPointLight) lamps.push({ p: l.position.clone(), c: l.color.clone(), i: l.userData.i0 ?? l.intensity }); }
@@ -68,8 +69,10 @@ export function bakeIrradiance(level, ROOMS, roomAt, FL2) {
   }
   const half = new Uint16Array(N * N * 2 * 4);
   for (let i = 0; i < N * N * 2; i++) {
-    for (let k = 0; k < 3; k++) half[i * 4 + k] = THREE.DataUtils.toHalfFloat(Math.min(data[i * 3 + k], CLAMP));
-    half[i * 4 + 3] = THREE.DataUtils.toHalfFloat(1);
+    let r = data[i * 3], g = data[i * 3 + 1], b = data[i * 3 + 2];
+    const Y = 0.2126 * r + 0.7152 * g + 0.0722 * b; if (Y > CLAMP) { const k = CLAMP / Y; r *= k; g *= k; b *= k; }  // luminance clamp keeps hue
+    half[i * 4] = THREE.DataUtils.toHalfFloat(r); half[i * 4 + 1] = THREE.DataUtils.toHalfFloat(g); half[i * 4 + 2] = THREE.DataUtils.toHalfFloat(b);
+    half[i * 4 + 3] = THREE.DataUtils.toHalfFloat(MUL[room[i]] ?? 1);
   }
   const tex = new THREE.Data3DTexture(half, N, N, 2);
   tex.format = THREE.RGBAFormat; tex.type = THREE.HalfFloatType; tex.minFilter = tex.magFilter = THREE.LinearFilter;

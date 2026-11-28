@@ -77,7 +77,9 @@ export const policeNotice = tex(32, 44, (g) => {
   g.fillText('POLICE', 16, 8); g.fillText('NOTICE', 16, 15); g.font = '4px Georgia, serif';
   for (let y = 21; y < 40; y += 4) g.fillRect(5, y, 22 - (y % 8), 1);
   g.fillStyle = '#7a1a1a'; g.fillRect(4, 40, 24, 1);
+  g.fillStyle = 'rgba(40,28,14,.5)'; g.fillRect(0, 0, 32, 1); g.fillRect(0, 43, 32, 1); g.fillRect(0, 0, 1, 44); g.fillRect(31, 0, 1, 44);   // darker paste margin
 });
+const noticePlane = () => { const g = new THREE.PlaneGeometry(0.45, 0.62, 2, 2), ps = g.attributes.position; for (let i = 0; i < ps.count; i++) if (ps.getX(i) > 0.1 && ps.getY(i) > 0.1) ps.setZ(i, 0.02); else if ((ps.getX(i) > 0.1 && ps.getY(i) > -0.1) || (ps.getY(i) > 0.1 && ps.getX(i) > -0.1)) ps.setZ(i, 0.006); g.computeVertexNormals(); return g; };   // curled top-right corner
 
 function billsTex() {   // layered torn bills, one 256x256 atlas
   return tex(256, 256, (g) => {
@@ -223,18 +225,21 @@ export function buildLane(scene, colliders) {
     // ground floor: plaster slab, pilasters, stallriser, glazing, door with fanlight, cornice fascia
     put(plaster, soot(metricBox(wd, 3.0, 0.4), { bottom: 1.2, top: 0.4 }), 0, 1.5, 0.2);
     for (const sx of [-1, 1]) rb(oak, 0.22, 2.7, 0.14, sx * (wd / 2 - 0.11), 1.4, front0 + 0.04);
-    const ww = wd * 0.55, wx = -wd * 0.16;
+    const lw = Math.min(0.95, (wd * 0.55 - 0.16) / 2), ww = 2 * lw + 0.16, wx = -wd * 0.16;   // two lights either side of a 0.16 m oak pier
     rb(oak, 0.2, 2.5, 0.12, wd * 0.115 + 0.1, 1.3, front0 + 0.04);
-    const gy0 = 0.7, gh0 = 1.25, gcy = gy0 + gh0 / 2;
-    rb(oak, ww + 0.1, 0.7, 0.1, wx, 0.35, front0 + 0.05);
-    for (let k = 0; k < 2; k++) { const px = wx + (k - 0.5) * ww * 0.48; rb(oak, ww * 0.42, 0.5, 0.04, px, 0.35, front0 + 0.11); bx(dark, ww * 0.34, 0.4, 0.02, px, 0.35, front0 + 0.135); }
+    const gy0 = 0.8, gh0 = 1.2, gcy = gy0 + gh0 / 2;
+    rb(oakPl, ww + 0.1, 0.8, 0.1, wx, 0.4, front0 + 0.05);
+    rb(oak, 0.16, gh0 + 0.1, 0.1, wx, gcy, front0 + 0.06);
+    for (const sd of [-1, 1]) {
+      const lx = wx + sd * (lw / 2 + 0.08);
+      rb(oakPl, lw * 0.9, 0.62, 0.04, lx, 0.4, front0 + 0.11); bx(dress, lw * 0.62, 0.38, 0.02, lx, 0.4, front0 + 0.125);
+      put(goodsMat(goods), new THREE.PlaneGeometry(lw, gh0), lx, gcy, front0 + 0.03);
+      shopGlass(lw, gh0, lx, gcy, front0 + 0.04);
+      for (let k = 0; k <= 3; k++) bx(oak, k === 0 || k === 3 ? 0.05 : 0.02, gh0, 0.03, lx - lw / 2 + 0.025 + k * (lw - 0.05) / 3, gcy, front0 + 0.05);
+      for (const yy of [gy0, gy0 + gh0 - 0.35, gy0 + gh0]) bx(oak, lw, 0.025, 0.03, lx, yy, front0 + 0.05);
+      put(glowM, new THREE.PlaneGeometry(0.5, 0.5), lx, gy0 + gh0 - 0.25, front0 + 0.06);
+    }
     rb(oak, ww + 0.14, 0.06, 0.14, wx, gy0 + 0.03, front0 + 0.07);   // sill 6 cm proud
-    put(goodsMat(goods), new THREE.PlaneGeometry(ww, gh0), wx, gcy, front0 + 0.03);
-    shopGlass(ww, gh0, wx, gcy, front0 + 0.04);
-    for (const sx of [-1, 1]) bx(dark, 0.1, gh0, 0.12, wx + sx * (ww / 2 - 0.05), gcy, front0 + 0.0);   // reveal returns
-    put(glowM, new THREE.PlaneGeometry(0.7, 0.7), wx, gy0 + gh0 - 0.25, front0 + 0.06);
-    for (let k = 0; k <= 6; k++) bx(oak, k === 0 || k === 6 ? 0.05 : 0.02, gh0, 0.03, wx - ww / 2 + 0.025 + k * (ww - 0.05) / 6, gcy, front0 + 0.05);
-    for (const yy of [gy0, gy0 + gh0 - 0.35, gy0 + gh0]) bx(oak, ww, 0.025, 0.03, wx, yy, front0 + 0.05);
     const dx = wd * 0.3;
     bx(dark, 0.9, 2.0, 0.05, dx, 1.0, front0 - 0.05);
     rb(oak, 0.06, 2.1, 0.1, dx - 0.5, 1.05, front0 + 0.0); rb(oak, 0.06, 2.1, 0.1, dx + 0.5, 1.05, front0 + 0.0); rb(oak, 1.06, 0.07, 0.1, dx, 2.1, front0 + 0.0);
@@ -282,7 +287,7 @@ export function buildLane(scene, colliders) {
     }
     // gable: slate prism roof, plaster gable infill with framing, scalloped bargeboards, lathe finial
     const gh = Math.min(3.2, wd * 0.75), W = wd + 0.5;
-    { const sx = i % 2 ? 1 : -1; stackPots(stockBrick, sx * (wd / 2 - 0.4), 0.6, 8.0, 8.05 + gh * 0.55 + 0.9, 0.75, 0.9, 2 + (i % 2), true); }   // party-wall stack, alternating sides
+    { const sx = i % 2 ? 1 : -1, y0s = brickShop ? 9.66 : 7.75; stackPots(stockBrick, sx * (wd / 2 - 0.4), -1.6, y0s, Math.max(8.05 + gh * 0.55 + 0.9, y0s + 2.0), 0.75, 0.9, 2 + (i % 2), true); }   // party-wall stack, alternating sides
     if (brickShop) {   // parapet + cornice instead of a gable
       { const rp = new THREE.Shape(); rp.moveTo(-3.5, -0.55); rp.lineTo(1.2, -0.55); rp.lineTo(1.2, 0); rp.lineTo(-1.15, 2.2); rp.lineTo(-3.5, 0); rp.lineTo(-3.5, -0.55);
         put(slate, alongX(rp, wd * 0.98), 0, 8.6, 0);   // slate roof pitched back behind the parapet
@@ -430,11 +435,11 @@ export function buildLane(scene, colliders) {
     // police bills pasted at eye level
     if ([1, 2, 4, 6].includes(i)) {
       // on the shop door, never on the glass
-      const p = new THREE.Mesh(new THREE.PlaneGeometry(0.45, 0.62), noticeM); add(p, x + wd / 2 + wd * 0.3, 1.45, zf + 0.39);
+      const p = new THREE.Mesh(noticePlane(), noticeM); add(p, x + wd / 2 + wd * 0.3, 1.45, zf + 0.39);
       // bills go on the stone tenement next door
       if (i === 2 || i === 4) { const b = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.55), billM); b.rotation.z = 0.05; add(b, x + wd + 0.7, 1.45, zf + 0.31); }
     }
-    if (i === 3) { const pn = new THREE.Mesh(new THREE.PlaneGeometry(0.45, 0.62), noticeM); scene.add(pn); pn.position.set(3.0, 1.5, -4.27); const bl = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.55), billM); bl.rotation.z = -0.04; scene.add(bl); bl.position.set(2.45, 1.4, -4.27); }
+    if (i === 3) { const pn = new THREE.Mesh(noticePlane(), noticeM); scene.add(pn); pn.position.set(3.0, 1.5, -4.27); const bl = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.55), billM); bl.rotation.z = -0.04; scene.add(bl); bl.position.set(2.45, 1.4, -4.27); }
     x += wd;
   });
 
@@ -472,7 +477,7 @@ export function buildLane(scene, colliders) {
   colliders.push({ x0: -21.4, x1: -16.8, z0: -14, z1: zf - 0.0, y0: 0, y1: 20 });
   colliders.push({ x0: -21.4, x1: -16.8, z0: 0.0, z1: 10, y0: 0, y1: 20 });
   colliders.push({ x0: -24, x1: -21.2, z0: -14, z1: 10, y0: 0, y1: 20 });          // behind the start
-  [[-0.8, -HALF + 0.12], [1.0, HALF - 0.12]].forEach(([dx, dz], k) => { const p = new THREE.Mesh(new THREE.PlaneGeometry(0.45, 0.62), noticeM); p.rotation.y = k ? Math.PI : 0; add(p, dx, 1.55, dz, archG); });
+  [[-0.8, -HALF + 0.12], [1.0, HALF - 0.12]].forEach(([dx, dz], k) => { const p = new THREE.Mesh(noticePlane(), noticeM); p.rotation.y = k ? Math.PI : 0; add(p, dx, 1.55, dz, archG); });
   const archLamp = new THREE.PointLight(0xffc070, 4.2, 9, 1.6); archLamp.name = 'archLamp'; add(archLamp, 0.5, 3.2, 0, archG);
   base = archG.matrix; put(B({ color: 0xffd28a }), new THREE.BoxGeometry(0.18, 0.24, 0.18), 0.5, 3.6, -HALF + 0.3);
 
