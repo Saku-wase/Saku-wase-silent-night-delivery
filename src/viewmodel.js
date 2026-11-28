@@ -3,6 +3,7 @@
 // Motions: place/stock (driven by hold progress), hide in/out, climb, and locomotion layers (breath, walk, crouch, landing).
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { clone as skClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 
 const BASE = './models/';
@@ -41,6 +42,9 @@ const POSES = {
   // ---- climbing: reach up, close the hand, pull down (the side alternates)
   cReach: pose({ pos: [0.0, 0.2, -0.22], rot: [28, -2, -4], w: [14, 0, 0], f: [[6, 8, 6], [8, 10, 6], [10, 12, 8], [12, 14, 8]], th: [0, 0, 0, 0] }),
   cGrab: pose({ pos: [0.0, 0.2, -0.24], rot: [30, -2, -4], w: [16, 0, 0], f: GRIP, th: [24, 26, 22, 14] }),
+  // world-anchored two-arm climb: wrist neutral (the arm is aimed at the rung), fingers open -> closed round the rung
+  wOpen: pose({ f: [[8, 10, 8], [10, 12, 8], [12, 14, 10], [14, 16, 10]], th: [2, 2, 2, 2] }),
+  wShut: pose({ f: GRIP, th: [24, 26, 22, 14] }),
   cPull: pose({ pos: [0.0, -0.1, -0.1], rot: [6, 0, 0], w: [4, 0, 0], f: GRIP, th: [24, 26, 22, 14] }),
 };
 // timelines: [u, pose, easing?]
@@ -59,6 +63,7 @@ const TL = {
 const DUR = { withdrawT: 0.55, withdrawS: 0.55, draw: 0.6, hidePush: 0.75, hideGrab: 0.8, hideOutPush: 0.65, hideOutGrab: 0.7, climb: 0.9 };
 
 // carry position of the rig in camera space (bottom right, slightly visible) and its resting orientation
+const CLIMB_SC = 1.0;
 const CARRY = { pos: new THREE.Vector3(0.17, -0.15, -0.46), scale: 1.2, euler: new THREE.Euler(0.5, 0.2, -2.3, "YXZ") };
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _v = new THREE.Vector3(), _e = new THREE.Euler();
 
@@ -122,6 +127,8 @@ export function createViewmodel(camera, present) {
   let anim = null;                      // {tl, t, dur, loop, lock, flip, done}
   let mode = 'hold';                    // hold | placing | withdraw | draw
   let kind = 'place', presentShown = true, presentHide = 0;
+  const climbArms = [], gripRig = new THREE.Vector3(), C = { on: false, lad: null, a: 0, hp: null, rel: -1, st: newState() };
+  vm.climbRoot = new THREE.Group();      // add to the scene: holds the world-anchored climbing arms
   let t = 0, bobPh = 0, kLoco = 0, crouchK = 0, prevY = null, vy = 0, prevVy = 0, dipPos = 0, dipVel = 0, hasMoved = false;
 
   vm.load = async () => {
@@ -143,6 +150,14 @@ export function createViewmodel(camera, present) {
       rest[n] = bones[n].quaternion.clone();
       restW[n] = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().multiplyMatrices(rootInv, bones[n].matrixWorld));
     }
+    // climb arms: two skinned clones of the same rig (the left is the right one mirrored by a parent with scale.x = -1)
+    gripRig.set(-0.008, -0.03, -0.045);                    // centre of the closed fist (rig frame): where the rung passes
+    for (let a = 0; a < 2; a++) {
+      const wrap = new THREE.Group(), r = new THREE.Group(), cr = skClone(root), cb = {};
+      cr.traverse(o => { if (o.isBone) cb[o.name] = o; });
+      r.scale.setScalar(CLIMB_SC); r.add(cr); wrap.add(r); wrap.scale.x = a ? -1 : 1; wrap.visible = false;
+      vm.climbRoot.add(wrap); climbArms.push({ wrap, rig: r, bones: cb, g: 1 });
+    }
     palm = bones.palm; palm.add(holder);
     if (present) { holder.add(present); present.visible = true; present.scale.setScalar(0.42); present.position.set(0, 0, 0); present.rotation.set(0, 0, 0); placePresentAtPalm(rootInv); }
     vm.ready = true; vm.root.visible = true; return vm;
@@ -163,7 +178,13 @@ export function createViewmodel(camera, present) {
   };
   // climb driven by ladder progress n (rungs, fractional): one rung = one grab, sides alternate; holds its pose when n stops changing
   vm.setClimb = (n) => { if (anim && anim.manual) anim.n = n; };
+  // world-anchored climb: lad = {x, z0, ax:[y,z], n:[y,z]} (ladder frame), a = axis coordinate of the shoulders (follows the climb HEIGHT only)
+  vm.climbBegin = (lad, a) => { C.on = true; C.lad = lad; C.a = a; C.hp = null; C.rel = -1; };
+  vm.climbing = () => C.on;
+  vm.climbHeight = (a) => { C.a = a; };
+  vm.climbRelease = () => { if (C.on && C.rel < 0) C.rel = 0; };
   vm.stop = () => {
+    if (C.on) { C.on = false; C.rel = -1; for (const A of climbArms) A.wrap.visible = false; }
     if (!anim || !anim.hide) return;
     anim = null; presentHide = 0;
     if (vm.carry) { mode = 'draw'; presentShown = true; anim = { tl: TL.draw, t: 0, dur: DUR.draw, loop: false, lock: false, flip: 1, name: 'draw', done: () => { mode = 'hold'; anim = null; } }; }
@@ -175,13 +196,58 @@ export function createViewmodel(camera, present) {
     anim = { tl: TL[k === 'tree' ? 'withdrawT' : 'withdrawS'], t: 0, dur: DUR.withdrawT, loop: false, lock: false, flip: 1, name: 'withdraw', done: () => { if (vm.carry) { mode = 'draw'; presentShown = true; anim = { tl: TL.draw, t: 0, dur: DUR.draw, loop: false, lock: false, flip: 1, name: 'draw', done: () => { mode = 'hold'; anim = null; } }; } else { mode = 'hold'; anim = null; } } };
     vm.placeP = 0;
   };
-  vm.reset = (carry) => { mode = 'hold'; anim = null; vm.placeP = 0; vm.drive = null; vm.carry = carry; presentShown = carry; presentHide = 0; };
+  vm.reset = (carry) => { C.on = false; for (const A of climbArms) A.wrap.visible = false; mode = 'hold'; anim = null; vm.placeP = 0; vm.drive = null; vm.carry = carry; presentShown = carry; presentHide = 0; };
 
   const tlOf = (k) => TL[k === 'tree' ? 'place' : 'stock'];
   // ------------------------------------------------------------ frame
+  const RS = 0.3, _m = new THREE.Matrix4(), _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3(), _gp = new THREE.Vector3(), _sh = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
+  const ladPt = (o, a, nOff, xOff, drop) => o.set(xOff, a * C.lad.ax[0] + C.lad.n[0] * nOff - drop, C.lad.z0 + a * C.lad.ax[1] + C.lad.n[1] * nOff);
+  function updateClimb(dt) {
+    const lad = C.lad, h = C.a / RS;
+    if (C.hp === null) C.hp = Math.round(h);
+    const moving = Math.abs(h - (C.hPrev ?? h)) > 1e-5; C.hPrev = h;
+    if (C.rel >= 0) C.rel += dt / 0.7;
+    const target = moving || C.rel >= 0 ? h : Math.round(h);
+    C.hp += (target - C.hp) * Math.min(1, dt * (moving ? 14 : 7));
+    const i = Math.floor(C.hp), u = C.hp - i, mover = (i + 1) & 1;
+    const relK = C.rel >= 0 ? ease(clamp01(C.rel)) : 0, drop = relK * 1.6;
+    for (let k = 0; k < 2; k++) {
+      const A = climbArms[k]; if (!A) continue;
+      let ra, nOff = 0, g = 1;
+      if (k === mover) {
+        const e = ease(clamp01((u - 0.1) / 0.7));
+        ra = RS * (i + 2 * e); nOff = 0.07 * Math.sin(Math.PI * e);
+        g = u < 0.1 ? 1 : u < 0.3 ? 1 - (u - 0.1) / 0.2 : u < 0.8 ? 0 : (u - 0.8) / 0.18;
+      } else ra = RS * (i + 1);
+      if (C.rel >= 0) g = Math.min(g, 1 - clamp01(C.rel * 4));
+      A.g += (clamp01(g) - A.g) * Math.min(1, dt * 30);
+      const xl = -0.085;                                                  // arm-local frame (the left arm is mirrored by its parent)
+      A.wrap.position.set(lad.x, 0, 0);
+      const gw = ladPt(_gp, ra, nOff, 0, drop); gw.x = xl;              // grip point on the rung (x relative to the ladder centre)
+      // shoulder anchor: 0.2 m under the camera, 0.18 m to the side -- follows the climb height only, never the look direction
+      const shoulder = ladPt(_sh, C.a - 0.2, 0.38, 0, drop * 0.5); shoulder.x = -0.18;
+      shoulder.x -= 0.16; shoulder.y -= 0.22;                            // the elbow hangs out and down from the shoulder anchor: aim the forearm from there
+      _z.copy(shoulder).sub(gw).normalize();                              // rig +z points back towards the shoulder (fingers point -z)
+      _y.copy(_up).addScaledVector(_z, -_up.dot(_z)).normalize();         // palm (-y) faces down onto the rung
+      _x.crossVectors(_y, _z);
+      _m.makeBasis(_x, _y, _z); A.rig.quaternion.setFromRotationMatrix(_m);
+      A.rig.position.copy(gw).addScaledVector(_x, -gripRig.x * CLIMB_SC).addScaledVector(_y, -gripRig.y * CLIMB_SC).addScaledVector(_z, -gripRig.z * CLIMB_SC);
+      const o = BAKED.wOpen, c = BAKED.wShut, st = C.st;
+      for (const n of BONES) st.b[n].slerpQuaternions(o.b[n], c.b[n], A.g);
+      for (const n of BONES) {
+        if (n === 'forearm') continue;
+        _q2.copy(restW[n]).invert().multiply(st.b[n]).multiply(restW[n]);
+        A.bones[n].quaternion.copy(rest[n]).multiply(_q2);
+      }
+      A.wrap.visible = relK < 1;
+    }
+    if (C.rel >= 1) for (const A of climbArms) A.wrap.visible = false;
+  }
   vm.update = (dt, c) => {
     if (!vm.ready) return;
     t += dt;
+    vm.root.visible = !C.on;
+    if (C.on) updateClimb(dt);
     // 1. what the arm is doing
     let cur = null, u = 0;
     if (mode === 'hold' && !anim) {

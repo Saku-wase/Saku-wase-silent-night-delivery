@@ -79,6 +79,7 @@ const handPresent = new THREE.Group(); hand.add(handPresent); handPresent.positi
 }
 // rigged arm (public/models/fparms.glb, src/viewmodel.js) replaces the procedural glove above once it has loaded; that one stays as the fallback
 const vm = createViewmodel(camera, handPresent);
+scene.add(vm.climbRoot);
 vm.load().catch(e => console.warn('viewmodel: using the procedural hand', e));
 const glove = new THREE.PointLight(0xffa060, 0.12, 0.8, 2); camera.add(glove); glove.position.set(0.1, 0.1, -0.3);
 
@@ -326,6 +327,7 @@ function startClimb() {
   G.lookYaw = 0; G.lookPitch = 0; G.climbFrom = { p: camera.position.clone(), yaw: camera.rotation.y, pitch: camera.rotation.x };
   player.keys = {}; hud.prompt(null); objectives(); A.creak(0.4);
   vm.play('climb', { manual: true, hidePresent: true }); vm.setClimb(CLIMB_S0 / RUNG); G.climbing = true;
+  vm.climbBegin({ x: LAD.x, z0: -1.55, ax: L_AX, n: L_N }, CLIMB_S0 + 1.25);
   radioQueue.length = 0;
   if (stranger2) stranger2.visible = true;
 }
@@ -346,7 +348,7 @@ function climbCamera(dt) {
   const dir = up && !down ? 1 : down && !up ? -1 : 0;
   G.climbMoving = dir;
   G.climbS = Math.max(CLIMB_S0, Math.min(CLIMB_S1, G.climbS + dir * CLIMB_V * (dir < 0 ? 0.7 : 1) * dt));
-  vm.setClimb(G.climbS / RUNG);
+  vm.setClimb(G.climbS / RUNG); vm.climbHeight(G.climbS + 1.25);
   const r = Math.floor(G.climbS / RUNG);
   if (r !== G.rung) { G.rung = r; A.creak(0.12); }
   if (G.climbS > CLIMB_S1 * 0.5) once('climbCreak', () => { A.creak(1.0); radio('下を見るな。', 3000); });
@@ -365,7 +367,7 @@ function climbCamera(dt) {
   if (pitch < -0.6) once('climbLook', () => radio('……見るなと言っただろう。', 3200));
   post.uniforms.fade.value = 0;
   hud.prompt('<kbd>W</kbd> のぼる　<kbd>S</kbd> おりる');
-  if (G.climbS >= CLIMB_S1 - 1e-4) { G.climbOver = 0; G.climbEnd = { p: camera.position.clone(), yaw: camera.rotation.y, pitch: camera.rotation.x }; hud.prompt(null); A.creak(0.5); }
+  if (G.climbS >= CLIMB_S1 - 1e-4) { vm.climbRelease(); G.climbOver = 0; G.climbEnd = { p: camera.position.clone(), yaw: camera.rotation.y, pitch: camera.rotation.x }; hud.prompt(null); A.creak(0.5); }
 }
 function startRoof() {
   A.carolVolume(0.15);
@@ -575,7 +577,7 @@ function frame(now) {
 
   if (G.hide || G.state !== 'play') vm.setDrive(null, 0);
   vm.update(dt, { speed: G.state === 'play' ? player.speed : 0, crouch: player.crouch, y: player.pos.y });
-  vm.root.visible = vm.ready && G.state !== 'title' && !avatar.visible;
+  vm.root.visible = vm.ready && !vm.climbing() && G.state !== 'title' && !avatar.visible;
   hand.visible = !vm.ready && !['title', 'roof', 'climb', 'descend'].includes(G.state) && !avatar.visible;
   moon.intensity = G.phase === 'inside' ? 0 : (G.phase === 'roof' ? 3.2 : 2.4);
   skyFill.intensity = G.phase === 'inside' ? 0 : 1.2;
