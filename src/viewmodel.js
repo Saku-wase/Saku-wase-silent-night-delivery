@@ -159,8 +159,10 @@ export function createViewmodel(camera, present) {
 
   // ------------------------------------------------------------ public control
   vm.play = (name, opts = {}) => {
-    anim = { tl: TL[name], t: 0, dur: DUR[name] || 1, loop: !!opts.loop, lock: opts.lock !== false, hide: !!opts.hidePresent, flip: 1, name, done: opts.done };
+    anim = { tl: TL[name], t: 0, dur: DUR[name] || 1, loop: !!opts.loop, lock: opts.lock !== false, hide: !!opts.hidePresent, flip: 1, name, done: opts.done, manual: !!opts.manual, n: 0 };
   };
+  // climb driven by ladder progress n (rungs, fractional): one rung = one grab, sides alternate; holds its pose when n stops changing
+  vm.setClimb = (n) => { if (anim && anim.manual) anim.n = n; };
   vm.stop = () => {
     if (!anim || !anim.hide) return;
     anim = null; presentHide = 0;
@@ -192,14 +194,17 @@ export function createViewmodel(camera, present) {
       if (vm.placeP > 0.001) { cur = tlOf(kind); u = vm.placeP; }
     }
     if (anim) {
-      anim.t += dt; let tt = anim.t / anim.dur; u = tt; cur = anim.tl;
-      if (anim.loop) { const cyc = Math.floor(tt); u = tt - cyc; anim.flip = cyc % 2 ? -1 : 1; }
+      let tt;
+      if (anim.manual) { tt = Math.max(0, anim.n); anim.flip = Math.floor(tt) % 2 ? -1 : 1; u = tt - Math.floor(tt); cur = anim.tl; }
+      else { anim.t += dt; tt = anim.t / anim.dur; u = tt; cur = anim.tl; }
+      if (anim.manual) {}
+      else if (anim.loop) { const cyc = Math.floor(tt); u = tt - cyc; anim.flip = cyc % 2 ? -1 : 1; }
       else if (tt >= 1) { const d = anim.done; anim = null; if (d) d(); u = 1; }
     }
     presentHide = anim && anim.hide ? 1 : 0;
     vm.locked = !!(anim && anim.lock);
     if (cur) evalTL(S, cur, u); else evalTL(S, TL.place, 0);
-    const flip = anim && anim.loop ? anim.flip : 1;
+    const flip = anim && (anim.loop || anim.manual) ? anim.flip : 1;
     // 2. locomotion layers (additive)
     const speed = c.speed || 0, k = Math.min(1.8, speed / 2.2);
     kLoco += (k - kLoco) * Math.min(1, dt * 6);

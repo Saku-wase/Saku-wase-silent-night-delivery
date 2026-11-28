@@ -151,12 +151,13 @@ addEventListener('keyup', (e) => { player.keys[e.code] = false; if (e.code === '
 addEventListener('blur', () => { player.keys = {}; G.eHeld = false; });
 document.addEventListener('mousemove', (e) => {
   const locked = document.pointerLockElement === canvas || (DEBUG && e.buttons);
+  if (G.state === 'climb' && locked) { G.lookYaw = Math.max(-1.22, Math.min(1.22, G.lookYaw - e.movementX * player.sens)); G.lookPitch = Math.max(-1.2, Math.min(0.5, G.lookPitch - e.movementY * player.sens)); return; }
   if (G.state === 'roof' && locked) { G.lookYaw = Math.max(-1.2, Math.min(1.2, G.lookYaw - e.movementX * player.sens)); G.lookPitch = Math.max(-0.7, Math.min(0.7, G.lookPitch - e.movementY * player.sens)); return; }
   if (G.state !== 'play') return;
   if (locked) player.look(e.movementX || 0, e.movementY || 0);
 });
 document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement !== canvas && G.state === 'play') pause(true); });
-canvas.addEventListener('click', () => { if (G.state === 'roof') lock(); });
+canvas.addEventListener('click', () => { if (G.state === 'roof' || G.state === 'climb') lock(); });
 canvas.addEventListener('click', () => { if (G.state === 'play') lock(); });
 
 function pause(on) {
@@ -217,7 +218,7 @@ function interact(dt) {
   const press = G.eHeld && !G.ePrev; G.ePrev = G.eHeld;
   let prompt = null, hold = null;
   if (a === 'tree' && !G.tree) { prompt = '<kbd>E</kbd>長押し：ツリーの下にプレゼントを置く'; hold = 'tree'; }
-  else if (a === 'ladder') { prompt = '<kbd>E</kbd>梯子をのぼって屋根へ'; if (press) startRoof(); }
+  else if (a === 'ladder') { prompt = '<kbd>E</kbd>梯子をのぼって屋根へ'; if (press) startClimb(); }
   else if (a === 'stocking' && !G.stocking) {
     if (!G.letterRead) { prompt = '<kbd>E</kbd>靴下の手紙を読む'; if (press) { G.letterRead = true; refs.letter.visible = false; showLetter('サンタさんへ\nあたらしい　おにんぎょうが\nほしいです<small>エミリー</small>'); } }
     else { prompt = '<kbd>E</kbd>長押し：靴下にプレゼントを入れる'; hold = 'stocking'; }
@@ -313,11 +314,66 @@ const ROOF_PATH = [
   { x: 1.8, y: roofY(1.5) + 1.45, z: 1.5, yaw: 2.2, pitch: 0.05, t: 3.6 },
   { x: 1.75, y: roofY(2.3) + 1.45, z: 2.3, yaw: Math.PI / 2 + 0.25, pitch: 0.28, t: 5.8 },
 ];
+const LAD = ext.ladder, L_TOP = { y: 6.3, z: -0.45 }, L_LEN = Math.hypot(L_TOP.y, L_TOP.z - (-1.55)), L_ANG = Math.atan2(L_TOP.z + 1.55, L_TOP.y);
+const L_AX = [Math.cos(L_ANG), Math.sin(L_ANG)], L_N = [Math.sin(L_ANG), -Math.cos(L_ANG)];   // (y,z) of the ladder axis and the normal away from the wall
+const RUNG = 0.28, CLIMB_S0 = 0.3, CLIMB_S1 = L_LEN - 0.9, CLIMB_V = 0.6;
+// the top-hatted stranger, stood in the street below the ladder (only while climbing)
+const stranger2 = ext.stranger ? ext.stranger.clone() : null;
+if (stranger2) { stranger2.position.set(LAD.x + 1.2, 0, -7.5); stranger2.rotation.y = 0; stranger2.visible = false; scene.add(stranger2); }
+function startClimb() {
+  A.carolVolume(0.15);
+  G.state = 'climb'; G.phase = 'street'; G.climbS = CLIMB_S0; G.rung = Math.floor(CLIMB_S0 / RUNG); G.climbBlend = 0; G.climbOver = -1; G.climbMoving = 0;
+  G.lookYaw = 0; G.lookPitch = 0; G.climbFrom = { p: camera.position.clone(), yaw: camera.rotation.y, pitch: camera.rotation.x };
+  player.keys = {}; hud.prompt(null); objectives(); A.creak(0.4);
+  vm.play('climb', { manual: true, hidePresent: true }); vm.setClimb(CLIMB_S0 / RUNG); G.climbing = true;
+  radioQueue.length = 0;
+  if (stranger2) stranger2.visible = true;
+}
+function climbPose(s) {
+  const e = s + 1.25;
+  return new THREE.Vector3(LAD.x, e * L_AX[0] + L_N[0] * 0.38, -1.55 + e * L_AX[1] + L_N[1] * 0.38);
+}
+function climbCamera(dt) {
+  const k = player.keys;
+  if (G.climbOver >= 0) {                                     // over the eaves: eased arc onto the roof
+    G.climbOver += dt; const u = Math.min(1, G.climbOver / 1.0), e = u * u * (3 - 2 * u), a = G.climbEnd, b = ROOF_PATH[0];
+    camera.position.set(a.p.x + (b.x - a.p.x) * e, a.p.y + (b.y - a.p.y) * e + Math.sin(u * Math.PI) * 0.3, a.p.z + (b.z - a.p.z) * e);
+    camera.rotation.set(a.pitch + (b.pitch - a.pitch) * e, a.yaw + (b.yaw - a.yaw) * e, 0, 'YXZ');
+    if (u >= 1) startRoof();
+    return;
+  }
+  const up = !!(k.KeyW || k.ArrowUp), down = !!(k.KeyS || k.ArrowDown);
+  const dir = up && !down ? 1 : down && !up ? -1 : 0;
+  G.climbMoving = dir;
+  G.climbS = Math.max(CLIMB_S0, Math.min(CLIMB_S1, G.climbS + dir * CLIMB_V * (dir < 0 ? 0.7 : 1) * dt));
+  vm.setClimb(G.climbS / RUNG);
+  const r = Math.floor(G.climbS / RUNG);
+  if (r !== G.rung) { G.rung = r; A.creak(0.12); }
+  if (G.climbS > CLIMB_S1 * 0.5) once('climbCreak', () => { A.creak(1.0); radio('下を見るな。', 3000); });
+  const camP = climbPose(G.climbS);
+  const sway = Math.sin(G.climbS / RUNG * Math.PI);
+  camP.x += sway * 0.02 * (r % 2 ? -1 : 1);
+  const basePitch = 0.12;
+  let pitch = basePitch + G.lookPitch, yaw = Math.PI + G.lookYaw;
+  if (G.climbBlend < 1) {                                      // settle onto the ladder from where the player stood
+    G.climbBlend = Math.min(1, G.climbBlend + dt / 0.5); const e = G.climbBlend * G.climbBlend * (3 - 2 * G.climbBlend), f = G.climbFrom;
+    let dy = Math.PI - f.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+    camP.lerpVectors(f.p, camP, e); yaw = f.yaw + dy * e + G.lookYaw; pitch = f.pitch + (basePitch - f.pitch) * e + G.lookPitch;
+  }
+  camera.position.copy(camP);
+  camera.rotation.set(pitch, yaw, sway * 0.012 * (r % 2 ? -1 : 1), 'YXZ');
+  if (pitch < -0.6) once('climbLook', () => radio('……見るなと言っただろう。', 3200));
+  post.uniforms.fade.value = 0;
+  hud.prompt('<kbd>W</kbd> のぼる　<kbd>S</kbd> おりる');
+  if (G.climbS >= CLIMB_S1 - 1e-4) { G.climbOver = 0; G.climbEnd = { p: camera.position.clone(), yaw: camera.rotation.y, pitch: camera.rotation.x }; hud.prompt(null); A.creak(0.5); }
+}
 function startRoof() {
   A.carolVolume(0.15);
-  G.state = 'roof'; G.phase = 'roof'; G.roofT = -0.7; G.lookYaw = 0; G.lookPitch = 0; G.stepT = 0;
-  player.keys = {}; hud.prompt(null); objectives(); A.creak(0.6);
-  vm.play('climb', { loop: true, hidePresent: true }); G.climbing = true;
+  G.state = 'roof'; G.phase = 'roof'; G.roofT = 0; G.lookYaw = 0; G.lookPitch = 0; G.stepT = 0;
+  player.keys = {}; hud.prompt(null); objectives();
+  if (G.climbing) { G.climbing = false; vm.stop(); }
+  if (stranger2) stranger2.visible = false;
+  post.uniforms.fade.value = 0;
   radioQueue.length = 0;
   radio('梯子は気に入ったか。屋根の上は滑るぞ。', 3000);
   setTimeout(() => radio('見ろ。ロンドン中の煙突だ。今夜はぜんぶ回る。', 3400), 2600);
@@ -325,14 +381,13 @@ function startRoof() {
 function roofCamera(dt) {
   G.roofT += dt; hud.prompt(null);
   const k = G.roofT;
-  post.uniforms.fade.value = k < 0 ? Math.min(1, (k + 0.7) / 0.35) : Math.max(0, 1 - k / 0.5);
+  post.uniforms.fade.value = 0;
   const P = ROOF_PATH; let i = 0; while (i < P.length - 2 && k > P[i + 1].t) i++;
   const a = P[i], b = P[i + 1]; const u = Math.max(0, Math.min(1, (k - a.t) / (b.t - a.t))); const e = u * u * (3 - 2 * u);
   const lerp = (p, q) => p + (q - p) * e;
   const bob = k > 0 && k < P[P.length - 1].t ? Math.sin(k * 7) * 0.025 : 0;
   camera.position.set(lerp(a.x, b.x), lerp(a.y, b.y) + bob, lerp(a.z, b.z));
   camera.rotation.set(lerp(a.pitch, b.pitch) + G.lookPitch, lerp(a.yaw, b.yaw) + G.lookYaw, 0, 'YXZ');
-  if (G.climbing && k >= P[1].t) { G.climbing = false; vm.stop(); }   // off the ladder: stop the climbing hands
   G.stepT -= dt; if (k > 0.2 && k < P[P.length - 1].t && G.stepT < 0) { G.stepT = 0.45; A.slateStep(); }
   const atChimney = k >= P[P.length - 1].t;
   if (atChimney) {
@@ -487,8 +542,8 @@ function frame(now) {
     if (radioBusy <= 0 && radioQueue.length) { const [txt, ms] = radioQueue.shift(); hud.say('先輩', txt, ms); A.radioBlip(); A.tubeVoice(txt.length); radioBusy = ms / 1000 + 0.3; }
     // fade the photo flash back
     post.uniforms.flash.value = Math.max(0, post.uniforms.flash.value - dt * 2);
-  } else if (G.state === 'roof') {
-    roofCamera(dt);
+  } else if (G.state === 'climb' || G.state === 'roof') {
+    if (G.state === 'climb') climbCamera(dt); else roofCamera(dt);
     radioBusy -= dt;
     if (radioBusy <= 0 && radioQueue.length) { const [txt, ms] = radioQueue.shift(); hud.say('先輩', txt, ms); A.radioBlip(); A.tubeVoice(txt.length); radioBusy = ms / 1000 + 0.3; }
   } else if (G.state === 'descend') {
@@ -521,7 +576,7 @@ function frame(now) {
   if (G.hide || G.state !== 'play') vm.setDrive(null, 0);
   vm.update(dt, { speed: G.state === 'play' ? player.speed : 0, crouch: player.crouch, y: player.pos.y });
   vm.root.visible = vm.ready && G.state !== 'title' && !avatar.visible;
-  hand.visible = !vm.ready && !['title', 'roof', 'descend'].includes(G.state) && !avatar.visible;
+  hand.visible = !vm.ready && !['title', 'roof', 'climb', 'descend'].includes(G.state) && !avatar.visible;
   moon.intensity = G.phase === 'inside' ? 0 : (G.phase === 'roof' ? 3.2 : 2.4);
   skyFill.intensity = G.phase === 'inside' ? 0 : 1.2;
   post.uniforms.exposure.value += ((G.phase === 'inside' ? 1.28 : 1.5) - post.uniforms.exposure.value) * Math.min(1, dt * 3);
@@ -543,7 +598,7 @@ if (DEBUG) {
     G, player, child, vm, level, camera, renderer: post.renderer, scene,
     start() { hud.$('btnStart').click(); },
     tp(x, z, yaw = 0, y) { player.place(x, z, yaw, y ?? (player.pos.y)); },
-    caught, finish, startRoof, enterHide, hides: level.hides, inside() { G.state = 'descend'; G.descT = 2.1; },
+    caught, finish, startRoof, startClimb, enterHide, hides: level.hides, inside() { G.state = 'descend'; G.descT = 2.1; },
     done() { G.tree = G.stocking = G.letterRead = true; refs.presentTree.visible = refs.stockingPresent.visible = true; objectives(); },
   };
 }
