@@ -36,7 +36,7 @@ export function createPlayer(camera, colliders) {
 
   p.update = (dt, enabled) => {
     p.events.length = 0;
-    if (p.hidden) enabled = false;
+    if (p.hidden || p.locked) enabled = false;
     const k = p.keys;
     const wantCrouch = !!(k.KeyC || k.ControlLeft || k.ControlRight);
     if (wantCrouch) p.crouch = true; else if (p.crouch && p.canStand()) p.crouch = false;

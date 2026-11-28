@@ -1,0 +1,244 @@
+// First-person arm: rigged glove + Santa sleeve (public/models/fparms.glb, built by tools/blender_fparms.py).
+// Bones are posed procedurally: named poses (quaternions per bone) are slerped along small timelines.
+// Motions: place/stock (driven by hold progress), hide in/out, climb, and locomotion layers (breath, walk, crouch, landing).
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+
+const BASE = './models/';
+const TINT = { glove_knit: 0x6fb06a, santa_wool: 0xb88080 };   // pull the colours back from the warm room light
+const D = Math.PI / 180;
+const FINGERS = ['idx', 'mid', 'rng', 'pnk'];
+const BONES = ['forearm', 'hand', ...FINGERS.flatMap(f => [1, 2, 3].map(k => f + k)), 'thm1', 'thm2', 'thm3'];
+const AX = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) };
+const ease = (t) => t * t * (3 - 2 * t);
+const clamp01 = (t) => Math.max(0, Math.min(1, t));
+
+// ---------------------------------------------------------------- poses
+// pos/rot are offsets from the carry position in camera space (rot = pitch,yaw,roll degrees).
+// f: curl (deg) of the 3 joints per finger; sp: finger splay; th: thumb [flex1, flex2, flex3, adduct]; w: wrist pitch,yaw,roll (deg).
+const pose = (o) => Object.assign({ pos: [0, 0, 0], rot: [0, 0, 0], w: [0, 0, 0], sp: [0, 0, 0, 0], th: [8, 8, 6, 6], pres: [0, 0, 0],
+  f: [[22, 26, 18], [26, 30, 20], [30, 32, 22], [34, 34, 22]] }, o);
+const OPEN = [[-4, -3, -2], [-6, -4, -2], [-5, -3, -2], [-3, -2, -1]];
+const GRIP = [[62, 66, 40], [66, 70, 44], [66, 70, 44], [62, 66, 42]];
+const POSES = {
+  idle: pose({}),
+  // ---- place the present under the tree / put it in the stocking: reach, lower, open, still
+  reachT: pose({ pos: [-0.07, -0.05, -0.19], rot: [-10, 5, 0], w: [-8, 0, 0], f: [[16, 20, 14], [18, 22, 15], [22, 24, 16], [26, 26, 16]] }),
+  lowerT: pose({ pos: [-0.09, -0.14, -0.22], rot: [-24, 6, 10], w: [-14, 0, 6], f: [[12, 14, 10], [14, 16, 10], [16, 18, 12], [20, 20, 12]], th: [4, 4, 4, 2] }),
+  openT: pose({ pos: [-0.09, -0.145, -0.22], rot: [-24, 6, 14], w: [-14, 0, 8], f: OPEN, sp: [5, 1, -2, -6], th: [-6, -4, -2, -8] }),
+  reachS: pose({ pos: [-0.05, 0.03, -0.20], rot: [8, 4, 0], w: [6, 0, 0], f: [[16, 20, 14], [18, 22, 15], [22, 24, 16], [26, 26, 16]] }),
+  lowerS: pose({ pos: [-0.06, 0.0, -0.24], rot: [18, 4, 0], w: [10, 0, 0], f: [[12, 14, 10], [14, 16, 10], [16, 18, 12], [20, 20, 12]], th: [4, 4, 4, 2] }),
+  openS: pose({ pos: [-0.06, -0.005, -0.24], rot: [20, 4, 0], w: [10, 0, 0], f: OPEN, sp: [5, 1, -2, -6], th: [-6, -4, -2, -8] }),
+  empty: pose({ f: [[14, 16, 10], [16, 18, 12], [20, 20, 12], [24, 24, 14]], th: [4, 4, 4, 2] }),
+  dip: pose({ pos: [0.02, -0.12, 0.02], rot: [10, 0, -6], f: OPEN, th: [0, 0, 0, 0] }),
+  // ---- hiding: push a curtain aside / take hold of a door or lid
+  pushA: pose({ pos: [-0.04, 0.02, -0.12], rot: [4, 10, -10], f: OPEN, sp: [4, 0, -2, -4] }),
+  pushB: pose({ pos: [-0.17, 0.05, -0.24], rot: [6, 34, -22], w: [0, 14, 0], f: [[-4, -3, -2], [-4, -3, -2], [-3, -2, -1], [0, 0, 0]], sp: [3, 0, -1, -3] }),
+  grabA: pose({ pos: [-0.06, 0.06, -0.22], rot: [10, 8, -8], w: [8, 0, 0], f: [[24, 24, 14], [26, 26, 16], [28, 28, 16], [30, 30, 16]] }),
+  grabB: pose({ pos: [-0.07, 0.05, -0.26], rot: [8, 8, -8], w: [8, 0, 0], f: GRIP, th: [20, 24, 20, 16] }),
+  pullB: pose({ pos: [0.0, 0.0, -0.08], rot: [2, 4, -4], f: GRIP, th: [20, 24, 20, 16] }),
+  // ---- climbing: reach up, close the hand, pull down (the side alternates)
+  cReach: pose({ pos: [0.0, 0.2, -0.22], rot: [28, -2, -4], w: [14, 0, 0], f: [[6, 8, 6], [8, 10, 6], [10, 12, 8], [12, 14, 8]], th: [0, 0, 0, 0] }),
+  cGrab: pose({ pos: [0.0, 0.2, -0.24], rot: [30, -2, -4], w: [16, 0, 0], f: GRIP, th: [24, 26, 22, 14] }),
+  cPull: pose({ pos: [0.0, -0.1, -0.1], rot: [6, 0, 0], w: [4, 0, 0], f: GRIP, th: [24, 26, 22, 14] }),
+};
+// timelines: [u, pose, easing?]
+const TL = {
+  place: [[0, 'idle'], [0.3, 'reachT'], [0.65, 'lowerT'], [0.88, 'openT'], [1, 'openT']],
+  stock: [[0, 'idle'], [0.3, 'reachS'], [0.65, 'lowerS'], [0.88, 'openS'], [1, 'openS']],
+  withdrawT: [[0, 'openT'], [0.55, 'empty'], [1, 'empty']],
+  withdrawS: [[0, 'openS'], [0.55, 'empty'], [1, 'empty']],
+  draw: [[0, 'dip'], [0.45, 'dip'], [1, 'idle']],
+  hidePush: [[0, 'idle'], [0.3, 'pushA'], [0.62, 'pushB'], [0.8, 'pushB'], [1, 'idle']],
+  hideGrab: [[0, 'idle'], [0.4, 'grabA'], [0.55, 'grabB'], [0.85, 'pullB'], [1, 'idle']],
+  hideOutPush: [[0, 'idle'], [0.35, 'pushA'], [0.65, 'pushB'], [1, 'idle']],
+  hideOutGrab: [[0, 'idle'], [0.35, 'grabA'], [0.55, 'grabB'], [0.8, 'grabA'], [1, 'idle']],
+  climb: [[0, 'cPull'], [0.35, 'cReach'], [0.5, 'cGrab'], [1, 'cPull']],
+};
+const DUR = { withdrawT: 0.55, withdrawS: 0.55, draw: 0.6, hidePush: 0.75, hideGrab: 0.8, hideOutPush: 0.65, hideOutGrab: 0.7, climb: 0.9 };
+
+// carry position of the rig in camera space (bottom right, slightly visible) and its resting orientation
+const CARRY = { pos: new THREE.Vector3(0.17, -0.15, -0.46), scale: 1.2, euler: new THREE.Euler(0.5, 0.2, -2.3, "YXZ") };
+const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _v = new THREE.Vector3(), _e = new THREE.Euler();
+
+function boneQuat(out, p, name) {
+  // rotation expressed in the rig frame
+  out.identity();
+  const curl = (a) => _q.setFromAxisAngle(AX.x, -a * D);
+  if (name === 'hand') { _e.set(p.w[0] * D, p.w[1] * D, p.w[2] * D, 'YXZ'); return out.setFromEuler(_e); }
+  if (name === 'forearm') return out;
+  const fi = FINGERS.indexOf(name.slice(0, 3)), k = +name[3] - 1;
+  if (fi >= 0) {
+    out.copy(curl(p.f[fi][k]));
+    if (k === 0) out.premultiply(_q2.setFromAxisAngle(AX.y, p.sp[fi] * D));
+    return out;
+  }
+  if (name.startsWith('thm')) {
+    out.copy(curl(p.th[k]));
+    if (k === 0) out.premultiply(_q2.setFromAxisAngle(AX.y, -p.th[3] * D));
+    return out;
+  }
+  return out;
+}
+
+// pre-baked pose -> quaternions
+function bake(p) {
+  const b = {}; BONES.forEach(n => { b[n] = boneQuat(new THREE.Quaternion(), p, n); });
+  _e.set(p.rot[0] * D, p.rot[1] * D, p.rot[2] * D, 'YXZ');
+  return { pos: new THREE.Vector3(...p.pos), rot: new THREE.Quaternion().setFromEuler(_e), pres: new THREE.Vector3(...p.pres), b };
+}
+const BAKED = {}; for (const k in POSES) BAKED[k] = bake(POSES[k]);
+
+function evalTL(out, tl, u) {
+  u = clamp01(u); let i = 0; while (i < tl.length - 2 && u > tl[i + 1][0]) i++;
+  const A = tl[i], Bk = tl[i + 1]; const k = ease(clamp01((u - A[0]) / (Bk[0] - A[0] || 1)));
+  const a = BAKED[A[1]], b = BAKED[Bk[1]];
+  out.pos.lerpVectors(a.pos, b.pos, k); out.rot.slerpQuaternions(a.rot, b.rot, k); out.pres.lerpVectors(a.pres, b.pres, k);
+  for (const n of BONES) out.b[n].slerpQuaternions(a.b[n], b.b[n], k);
+  return out;
+}
+const newState = () => ({ pos: new THREE.Vector3(), rot: new THREE.Quaternion(), pres: new THREE.Vector3(), b: Object.fromEntries(BONES.map(n => [n, new THREE.Quaternion()])) });
+
+async function fetchModel(n) {
+  try { const r = await fetch(BASE + n + '.glb'); if (r.ok && !(r.headers.get('content-type') || '').includes('text/html')) return await r.arrayBuffer(); } catch (e) { /* fall through */ }
+  const j = await (await fetch(BASE + n + '.json')).json();
+  const s = atob(j.glb), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u.buffer;
+}
+
+export function createViewmodel(camera, present) {
+  const vm = {
+    ready: false, root: new THREE.Group(), locked: false, carry: true, forceP: null,
+    placeP: 0,            // smoothed place/stock progress (what the arm shows)
+    drive: null,          // {kind, p} from interact()
+  };
+  vm.root.visible = false; camera.add(vm.root);
+  const rig = new THREE.Group(); vm.root.add(rig);
+  rig.position.copy(CARRY.pos); rig.scale.setScalar(CARRY.scale);
+  const baseQ = new THREE.Quaternion().setFromEuler(CARRY.euler);
+  const holder = new THREE.Group();     // present, child of the palm bone; offset keeps it in camera space while drawn up
+  let bones = {}, rest = {}, restW = {}, palm = null;
+  const S = newState(), tmpS = newState();
+  let anim = null;                      // {tl, t, dur, loop, lock, flip, done}
+  let mode = 'hold';                    // hold | placing | withdraw | draw
+  let kind = 'place', presentShown = true, presentHide = 0;
+  let t = 0, bobPh = 0, kLoco = 0, crouchK = 0, prevY = null, vy = 0, prevVy = 0, dipPos = 0, dipVel = 0, hasMoved = false;
+
+  vm.load = async () => {
+    const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
+    const g = await loader.parseAsync(await fetchModel('fparms'), BASE);
+    const root = g.scene; rig.add(root); root.updateMatrixWorld(true);
+    root.traverse(o => {
+      if (o.isBone) bones[o.name] = o;
+      if (o.isSkinnedMesh) {
+        o.frustumCulled = false; o.castShadow = o.receiveShadow = false;
+        const ms = (Array.isArray(o.material) ? o.material : [o.material]).map(m => { const n = new THREE.MeshLambertMaterial({ map: m.map, color: TINT[m.name] ? new THREE.Color(TINT[m.name]) : m.color }); if (m.map) { n.emissive = new THREE.Color(0xffffff); n.emissiveMap = m.map; n.emissiveIntensity = 0.07; } return n; });
+        o.material = Array.isArray(o.material) ? ms : ms[0];
+      }
+    });
+    for (const n of [...BONES, 'palm']) if (!bones[n]) throw new Error('fparms: missing bone ' + n);
+    // rest orientations in the rig frame, so a rotation about a rig axis can be applied as a local bone rotation
+    const rootInv = new THREE.Matrix4().copy(root.matrixWorld).invert();
+    for (const n of BONES) {
+      rest[n] = bones[n].quaternion.clone();
+      restW[n] = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().multiplyMatrices(rootInv, bones[n].matrixWorld));
+    }
+    palm = bones.palm; palm.add(holder);
+    if (present) { holder.add(present); present.visible = true; present.scale.setScalar(0.42); present.position.set(0, 0, 0); present.rotation.set(0, 0, 0); placePresentAtPalm(rootInv); }
+    vm.ready = true; vm.root.visible = true; return vm;
+  };
+  const holdPos = new THREE.Vector3(0.012, -0.056, 0.0);    // rig frame: the palm faces -y, the box rests on it
+  function placePresentAtPalm(rootInv) {
+    const pw = new THREE.Matrix4().multiplyMatrices(rootInv, palm.matrixWorld);
+    const want = new THREE.Matrix4().compose(holdPos, new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.5, 0)), new THREE.Vector3(1, 1, 1));
+    const loc = new THREE.Matrix4().copy(pw).invert().multiply(want);
+    holder.matrixAutoUpdate = true; holder.position.setFromMatrixPosition(loc);
+    holder.quaternion.setFromRotationMatrix(loc); holder.userData.base = holder.position.clone();
+    palm.userData.restW = restW.hand;
+  }
+
+  // ------------------------------------------------------------ public control
+  vm.play = (name, opts = {}) => {
+    anim = { tl: TL[name], t: 0, dur: DUR[name] || 1, loop: !!opts.loop, lock: opts.lock !== false, hide: !!opts.hidePresent, flip: 1, name, done: opts.done };
+  };
+  vm.stop = () => {
+    if (!anim || !anim.hide) return;
+    anim = null; presentHide = 0;
+    if (vm.carry) { mode = 'draw'; presentShown = true; anim = { tl: TL.draw, t: 0, dur: DUR.draw, loop: false, lock: false, flip: 1, name: 'draw', done: () => { mode = 'hold'; anim = null; } }; }
+  };
+  vm.setDrive = (k, p) => { vm.drive = k ? { kind: k, p } : null; };
+  // called when a hold completes; more = another present is still in the bag
+  vm.completePlace = (k, more) => {
+    mode = 'withdraw'; presentShown = false; kind = k; vm.carry = more;
+    anim = { tl: TL[k === 'tree' ? 'withdrawT' : 'withdrawS'], t: 0, dur: DUR.withdrawT, loop: false, lock: false, flip: 1, name: 'withdraw', done: () => { if (vm.carry) { mode = 'draw'; presentShown = true; anim = { tl: TL.draw, t: 0, dur: DUR.draw, loop: false, lock: false, flip: 1, name: 'draw', done: () => { mode = 'hold'; anim = null; } }; } else { mode = 'hold'; anim = null; } } };
+    vm.placeP = 0;
+  };
+  vm.reset = (carry) => { mode = 'hold'; anim = null; vm.placeP = 0; vm.drive = null; vm.carry = carry; presentShown = carry; presentHide = 0; };
+
+  const tlOf = (k) => TL[k === 'tree' ? 'place' : 'stock'];
+  // ------------------------------------------------------------ frame
+  vm.update = (dt, c) => {
+    if (!vm.ready) return;
+    t += dt;
+    // 1. what the arm is doing
+    let cur = null, u = 0;
+    if (mode === 'hold' && !anim) {
+      const d = vm.forceP != null ? { kind: vm.forceKind || 'tree', p: vm.forceP } : vm.drive;
+      const target = d ? clamp01(d.p) : 0;
+      if (d) kind = d.kind;
+      if (vm.forceP != null) vm.placeP = target;
+      else if (target >= vm.placeP) vm.placeP = target;
+      else vm.placeP = Math.max(target, vm.placeP - dt / 0.8);     // released early: play it back
+      if (vm.placeP > 0.001) { cur = tlOf(kind); u = vm.placeP; }
+    }
+    if (anim) {
+      anim.t += dt; let tt = anim.t / anim.dur; u = tt; cur = anim.tl;
+      if (anim.loop) { const cyc = Math.floor(tt); u = tt - cyc; anim.flip = cyc % 2 ? -1 : 1; }
+      else if (tt >= 1) { const d = anim.done; anim = null; if (d) d(); u = 1; }
+    }
+    presentHide = anim && anim.hide ? 1 : 0;
+    vm.locked = !!(anim && anim.lock);
+    if (cur) evalTL(S, cur, u); else evalTL(S, TL.place, 0);
+    const flip = anim && anim.loop ? anim.flip : 1;
+    // 2. locomotion layers (additive)
+    const speed = c.speed || 0, k = Math.min(1.8, speed / 2.2);
+    kLoco += (k - kLoco) * Math.min(1, dt * 6);
+    bobPh += dt * speed * 3.2 * 0.5;
+    crouchK += ((c.crouch ? 1 : 0) - crouchK) * Math.min(1, dt * 8);
+    const y = c.y ?? 0; if (prevY === null) prevY = y; vy = (y - prevY) / Math.max(dt, 1e-3); prevY = y;
+    if (prevVy < -1.0 && vy > -0.35) dipVel -= Math.min(1.4, -prevVy * 0.45);   // landed / reached the foot of the stairs
+    prevVy = vy;
+    dipVel += (-160 * dipPos - 15 * dipVel) * dt; dipPos += dipVel * dt;
+    const br = Math.sin(t * 1.35), br2 = Math.sin(t * 0.83 + 1);
+    const wk = kLoco;
+    const pos = _v.copy(CARRY.pos).add(S.pos);
+    if (flip < 0) pos.x += -0.08;                                       // climbing alternates sides
+    pos.y += br * 0.0028 + br2 * 0.0012 - Math.abs(Math.sin(bobPh * 2)) * 0.011 * wk + dipPos * 0.5 + Math.max(-0.05, Math.min(0.05, -vy * 0.008));
+    pos.x += Math.sin(bobPh) * 0.012 * wk + br2 * 0.0016 - 0.03 * crouchK;
+    pos.y -= 0.035 * crouchK; pos.z += 0.03 * crouchK + Math.sin(bobPh * 2) * 0.004 * wk;
+    rig.position.copy(pos);
+    _e.set(br * 0.004 + Math.sin(bobPh * 2) * 0.012 * wk + 0.05 * crouchK, br2 * 0.003, Math.sin(bobPh) * 0.03 * wk, 'YXZ');
+    _q.setFromEuler(_e);
+    rig.quaternion.copy(S.rot).multiply(baseQ).multiply(_q);
+    if (flip < 0) rig.quaternion.premultiply(_q2.setFromAxisAngle(AX.y, 0.18));
+    // 3. bones
+    const breathe = (br * 0.5 + 0.5) * 2.5 + crouchK * 8;
+    for (const n of BONES) {
+      if (n === 'forearm') continue;
+      const q = S.b[n];
+      _q2.copy(restW[n]).invert().multiply(q);
+      _q2.multiply(restW[n]);
+      bones[n].quaternion.copy(rest[n]).multiply(_q2);
+    }
+    // breathing curl on the first joints, applied through the same frame trick
+    for (const f of FINGERS) { _q.setFromAxisAngle(AX.x, -breathe * D); _q2.copy(restW[f + '1']).invert().multiply(_q).multiply(restW[f + '1']); bones[f + '1'].quaternion.multiply(_q2); }
+    // 4. present
+    present.visible = mode !== 'withdraw' && vm.carry && presentShown && !presentHide;
+    if (mode === 'draw' && anim) {                                       // drawn up from the bag below the view
+      const k2 = ease(clamp01((anim.t / anim.dur - 0.25) / 0.75)); present.visible = vm.carry && k2 > 0.001;
+      holder.position.copy(holder.userData.base); const cq = palm.getWorldQuaternion(new THREE.Quaternion()), cc = camera.getWorldQuaternion(new THREE.Quaternion());
+      const off = new THREE.Vector3(0, -(1 - k2) * 0.4, 0).applyQuaternion(cq.invert().multiply(cc)); holder.position.add(off.divideScalar(CARRY.scale));
+    } else if (holder.userData.base) holder.position.copy(holder.userData.base);
+  };
+  return vm;
+}

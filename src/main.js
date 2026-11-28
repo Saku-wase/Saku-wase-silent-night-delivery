@@ -12,6 +12,7 @@ import { santaFaceTex } from './textures.js';
 import * as A from './audio.js';
 import { loadProps } from './models.js';
 import { createPuddles, puddleAt } from './puddles.js';
+import { createViewmodel } from './viewmodel.js';
 
 const DEBUG = /[?&]debug/.test(location.search);
 const hud = createHUD();
@@ -76,6 +77,9 @@ const handPresent = new THREE.Group(); hand.add(handPresent); handPresent.positi
   const sl = new THREE.Mesh(slG, lam(0xa82a2e));
   sl.rotation.x = Math.PI / 2; sl.position.set(0.04, -0.03, 0.14); hand.add(sl);
 }
+// rigged arm (public/models/fparms.glb, src/viewmodel.js) replaces the procedural glove above once it has loaded; that one stays as the fallback
+const vm = createViewmodel(camera, handPresent);
+vm.load().catch(e => console.warn('viewmodel: using the procedural hand', e));
 const glove = new THREE.PointLight(0xffa060, 0.12, 0.8, 2); camera.add(glove); glove.position.set(0.1, 0.1, -0.3);
 
 // Santa as seen in the photo
@@ -131,7 +135,7 @@ function resetWorld(fromCheckpoint) {
   if (cp) player.place(cp.x, cp.z, cp.yaw, cp.y || 0); else player.place(level.spawn.x, level.spawn.z, level.spawn.yaw);
   player.crouch = true; player.eye = 0.8;
   child.reset(cp ? 9 : 14); if (G.hide) leaveHide(true); G.patrolT = G.tree && !G.patrolDone ? 18 : -1;
-  G.holdT = 0; objectives();
+  G.holdT = 0; vm.reset(!(G.tree && G.stocking)); objectives();
 }
 
 // ---------- input ----------
@@ -246,10 +250,12 @@ function interact(dt) {
         G.checkpoint = { x: player.pos.x, z: player.pos.z, yaw: player.yaw, y: FL2 };
         radio('上出来だ。暖炉へ戻れ。来た道を帰るんだ。');
       }
+      vm.completePlace(hold, !(G.tree && G.stocking));
       objectives();
     }
   } else { G.holdT = 0; hud.ring(0); }
-  handPresent.visible = !(G.tree && G.stocking);
+  vm.setDrive(hold && G.eHeld ? hold : null, G.holdT / 1.2); vm.carry = !(G.tree && G.stocking);
+  if (!vm.ready) handPresent.visible = !(G.tree && G.stocking);
 }
 
 // ---------- light where the player stands ----------
@@ -288,7 +294,7 @@ function takePhoto() {
   const dir = photoCam.position.clone().sub(tgt); dir.y = 0; const dd = dir.length();
   if (dd < 1.9) { dir.setLength(1.9); photoCam.position.set(tgt.x + dir.x, photoCam.position.y, tgt.z + dir.z); }
   photoCam.lookAt(tgt);
-  avatar.visible = true; hand.visible = false;
+  avatar.visible = true; hand.visible = false; vm.root.visible = false;
   flashLight.position.copy(photoCam.position); flashLight.intensity = 2.2; const hd = child.up ? child.head.parent : child.head; const hv = hd.visible; hd.visible = false;  // keep her own head out of her photograph
   post.uniforms.photo.value = 1; post.uniforms.flash.value = 0.02; post.uniforms.color.value = 0;
   post.render(scene, photoCam);
@@ -296,7 +302,7 @@ function takePhoto() {
   const c = document.createElement('canvas'); c.width = 480; c.height = 360;
   const g = c.getContext('2d'); const cw = RES_H * 4 / 3; g.drawImage(src, (RES_W - cw) / 2, 0, cw, RES_H, 0, 0, 480, 360);
   G.photoURL = c.toDataURL('image/png');
-  avatar.visible = false; hand.visible = true; flashLight.intensity = 0; post.uniforms.photo.value = 0; hd.visible = hv;
+  avatar.visible = false; hand.visible = !vm.ready; vm.root.visible = vm.ready; flashLight.intensity = 0; post.uniforms.photo.value = 0; hd.visible = hv;
 }
 
 
@@ -311,6 +317,7 @@ function startRoof() {
   A.carolVolume(0.15);
   G.state = 'roof'; G.phase = 'roof'; G.roofT = -0.7; G.lookYaw = 0; G.lookPitch = 0; G.stepT = 0;
   player.keys = {}; hud.prompt(null); objectives(); A.creak(0.6);
+  vm.play('climb', { loop: true, hidePresent: true });
   radioQueue.length = 0;
   radio('梯子は気に入ったか。屋根の上は滑るぞ。', 3000);
   setTimeout(() => radio('見ろ。ロンドン中の煙突だ。今夜はぜんぶ回る。', 3400), 2600);
@@ -341,7 +348,7 @@ function descend(dt) {
   post.uniforms.fade.value = Math.min(1, d / 0.6);
   if (d > 2.2 && !G.inside) {
     G.inside = true; G.phase = 'inside'; scene.fog = fogIn; post.uniforms.mist.value = 0; puddles.mesh.visible = false; ext.snow.visible = false; A.carolStop();
-    resetWorld(false); objectives(); G.state = 'play'; radioQueue.length = 0;
+    resetWorld(false); objectives(); G.state = 'play'; radioQueue.length = 0; vm.stop();
     radio('……抜けたな。ここからが本番だ。', 3000);
     radio('いいか。絶対に、子どもに<b>見られるな</b>。');
     radio('プレゼントは二つ。ツリーの下と、二階の子ども部屋の靴下だ。', 4200);
@@ -353,6 +360,7 @@ function descend(dt) {
 // ---------- ending ----------
 function finish() {
   G.state = 'ending'; G.endT = 0; player.keys = {}; hud.prompt(null);
+  vm.play('climb', { loop: true, hidePresent: true });
   if (document.exitPointerLock) document.exitPointerLock();
   A.stopMusic();
 }
@@ -385,12 +393,13 @@ function endingCard(step) {
 const HIDE_QUIP = { curtain: 'カーテンの裏か。……足が見えてるぞ。', clock: '柱時計の中か。古典的だな。', wardrobe: '衣装だんすか。定番だな。息を殺せ。', pantry: '食料棚か。腹が減っても食うなよ。', chest: 'おもちゃ箱……お前、意外と入るんだな。' };
 function enterHide(h) {
   G.hide = h; G.hideIn = { x: player.pos.x, z: player.pos.z, y: player.pos.y }; player.hidden = true; player.keys = {};
+  vm.play(h.id === 'curtain' ? 'hidePush' : 'hideGrab');
   player.yaw = h.yaw; player.pitch = 0; hud.show('hideFrame'); A.creak(0.3);
   once('hide_' + h.id, () => radio(HIDE_QUIP[h.id], 3000));
 }
 function leaveHide(silent) {
   const h = G.hide; G.hide = null; player.hidden = false; hud.show('hideFrame', false);
-  if (!silent && h) { player.place(h.exit.x, h.exit.z, h.yaw, h.y > 1.4 || h.y > 1.0 ? FL2 : 0); A.creak(0.3); }
+  if (!silent && h) { vm.play(h.id === 'curtain' ? 'hideOutPush' : 'hideOutGrab'); player.place(h.exit.x, h.exit.z, h.yaw, h.y > 1.4 || h.y > 1.0 ? FL2 : 0); A.creak(0.3); }
 }
 function hideView() {
   const h = G.hide;
@@ -424,6 +433,7 @@ function frame(now) {
   }
   refs.candleFlames.forEach((f, i) => { f.scale.y = 1 + Math.sin(t * 13 + i) * 0.3; });
 
+  player.locked = vm.locked;
   if (G.state === 'play') {
     G.playT += dt;
     player.update(dt, true);
@@ -507,7 +517,10 @@ function frame(now) {
     if (G.endT > 1.4 && !G.endShown) { G.endShown = true; endingCard(1); }
   }
 
-  hand.visible = !['title', 'roof', 'descend'].includes(G.state) && !avatar.visible;
+  if (G.hide || G.state !== 'play') vm.setDrive(null, 0);
+  vm.update(dt, { speed: G.state === 'play' ? player.speed : 0, crouch: player.crouch, y: player.pos.y });
+  vm.root.visible = vm.ready && G.state !== 'title' && !avatar.visible;
+  hand.visible = !vm.ready && !['title', 'roof', 'descend'].includes(G.state) && !avatar.visible;
   moon.intensity = G.phase === 'inside' ? 0 : (G.phase === 'roof' ? 3.2 : 2.4);
   skyFill.intensity = G.phase === 'inside' ? 0 : 1.2;
   post.uniforms.exposure.value += ((G.phase === 'inside' ? 1.28 : 1.5) - post.uniforms.exposure.value) * Math.min(1, dt * 3);
@@ -526,7 +539,7 @@ requestAnimationFrame(frame);
 
 if (DEBUG) {
   window.__snd = {
-    G, player, child, level, camera, renderer: post.renderer, scene,
+    G, player, child, vm, level, camera, renderer: post.renderer, scene,
     start() { hud.$('btnStart').click(); },
     tp(x, z, yaw = 0, y) { player.place(x, z, yaw, y ?? (player.pos.y)); },
     caught, finish, startRoof, enterHide, hides: level.hides, inside() { G.state = 'descend'; G.descT = 2.1; },

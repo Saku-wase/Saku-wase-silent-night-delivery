@@ -33,3 +33,4 @@ Cinzel, Cormorant Garamond, Cormorant SC, Shippori Mincho B1, Klee One — SIL O
 - Texture `worn_cracked_plaster` — Poly Haven (CC0), https://polyhaven.com/a/worn_cracked_plaster
 - Texture `worn_tile_floor` — Poly Haven (CC0), https://polyhaven.com/a/worn_tile_floor
 - Texture `slate_floor` — Poly Haven (CC0), https://polyhaven.com/a/slate_floor
+- First-person hand base mesh: supplied by the project owner (femalehand.blend), modified
