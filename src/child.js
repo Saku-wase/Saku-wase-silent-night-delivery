@@ -105,7 +105,7 @@ export function createChild(scene, refs, occluders, nav) {
   // on a staircase the only ways off are its two ends
   const STAIR_ENDS = { grand: ['h_sbot', 'u_stop'], back: ['k_bs', 'b_bstop'] };
   function startNode() {
-    const st = stairAt(c.pos.x, c.pos.z);
+    const st = stairAt(c.pos.x, c.pos.z, c.pos.y);
     if (st) { const [a, b] = STAIR_ENDS[st.name].map(k => N[k]); const p = { x: c.pos.x, z: c.pos.z, y: c.pos.y }; return dist(p, a) < dist(p, b) ? a : b; }
     return nearest(c.pos.x, c.pos.z, c.pos.y);
   }

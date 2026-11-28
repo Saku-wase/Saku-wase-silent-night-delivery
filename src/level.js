@@ -19,9 +19,12 @@ export const STAIRS = [
 export const STAIR = STAIRS[0];
 export const CREAKY_BOARDS = [{ x: 1.95, z: 1.95, r: 0.38, y: 0 }, { x: 5.0, z: 6.6, r: 0.4, y: FL2 }];
 
-export function stairAt(x, z) { return STAIRS.find(s => x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1); }
+// y (optional): only count the stair if the feet are near its surface, so the space UNDER a staircase stays ground floor
+export function stairAt(x, z, y) {
+  return STAIRS.find(s => x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1 && (y === undefined || y > (z - s.z0) / (s.z1 - s.z0) * FL2 - 0.45));
+}
 export function floorAt(x, z, curY) {
-  const s = stairAt(x, z);
+  const s = stairAt(x, z, curY);
   if (s) return (z - s.z0) / (s.z1 - s.z0) * FL2;
   return curY > FL2 / 2 ? FL2 : 0;
 }

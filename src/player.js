@@ -60,7 +60,7 @@ export function createPlayer(camera, colliders) {
       const stride = p.crouch ? 0.55 : p.running ? 0.9 : 0.7;
       if (p.stepDist > stride) {
         p.stepDist = 0;
-        const onStairs = !!stairAt(p.pos.x, p.pos.z);
+        const onStairs = !!stairAt(p.pos.x, p.pos.z, p.pos.y);
         const kind = p.crouch ? 'crouch' : p.running ? 'run' : onStairs ? 'stair' : 'walk';
         p.events.push({ kind, loud: { crouch: 0.02, walk: 0.1, stair: 0.12, run: 0.32 }[kind] });
         if (p.running) p.events.push({ kind: 'bells', loud: 0.35 });
@@ -70,7 +70,7 @@ export function createPlayer(camera, colliders) {
     const fy = floorAt(p.pos.x, p.pos.z, p.pos.y);
     p.pos.y += (fy - p.pos.y) * Math.min(1, dt * 14);
     if (Math.abs(fy - p.pos.y) < 0.01) p.pos.y = fy;
-    const st = stairAt(p.pos.x, p.pos.z);
+    const st = stairAt(p.pos.x, p.pos.z, p.pos.y);
     const stepIdx = st ? st.name + Math.floor((p.pos.z - st.z0) / ((st.z1 - st.z0) / st.steps)) : -1;
     if (stepIdx !== p.lastStep) { if (st && st.creaky.includes(Math.floor((p.pos.z - st.z0) / ((st.z1 - st.z0) / st.steps)))) p.events.push({ kind: 'creak', loud: p.crouch ? 0.35 : 0.6 }); p.lastStep = stepIdx; }
     const onB = CREAKY_BOARDS.some(b => Math.abs(p.pos.y - b.y) < 0.5 && (p.pos.x - b.x) ** 2 + (p.pos.z - b.z) ** 2 < b.r ** 2);
