@@ -317,7 +317,7 @@ function startRoof() {
   A.carolVolume(0.15);
   G.state = 'roof'; G.phase = 'roof'; G.roofT = -0.7; G.lookYaw = 0; G.lookPitch = 0; G.stepT = 0;
   player.keys = {}; hud.prompt(null); objectives(); A.creak(0.6);
-  vm.play('climb', { loop: true, hidePresent: true });
+  vm.play('climb', { loop: true, hidePresent: true }); G.climbing = true;
   radioQueue.length = 0;
   radio('梯子は気に入ったか。屋根の上は滑るぞ。', 3000);
   setTimeout(() => radio('見ろ。ロンドン中の煙突だ。今夜はぜんぶ回る。', 3400), 2600);
@@ -332,6 +332,7 @@ function roofCamera(dt) {
   const bob = k > 0 && k < P[P.length - 1].t ? Math.sin(k * 7) * 0.025 : 0;
   camera.position.set(lerp(a.x, b.x), lerp(a.y, b.y) + bob, lerp(a.z, b.z));
   camera.rotation.set(lerp(a.pitch, b.pitch) + G.lookPitch, lerp(a.yaw, b.yaw) + G.lookYaw, 0, 'YXZ');
+  if (G.climbing && k >= P[1].t) { G.climbing = false; vm.stop(); }   // off the ladder: stop the climbing hands
   G.stepT -= dt; if (k > 0.2 && k < P[P.length - 1].t && G.stepT < 0) { G.stepT = 0.45; A.slateStep(); }
   const atChimney = k >= P[P.length - 1].t;
   if (atChimney) {
