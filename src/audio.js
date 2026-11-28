@@ -404,7 +404,11 @@ export function voiceRoute(her, pl) {
   // the portal panner has no distance rolloff, so the path-length attenuation above is the whole story
   const n = out.doors;
   out.cutoff = out.floorChange ? 800 * Math.pow(0.9, Math.max(0, n - 1)) : n === 1 ? 2500 : n === 2 ? 1200 : Math.max(500, 1200 * Math.pow(0.75, n - 2));
-  out.directGain = Math.pow(10, -18 / 20); out.directCutoff = 400;   // faint "through the wall" leak
+  // faint "through the wall" leak: weaker per extra wall, much weaker through a floor, and always well under the
+  // portal sound so the door direction stays the dominant cue
+  const leak = Math.pow(10, -18 / 20) * Math.pow(0.5, n - 1) * (out.floorChange ? 0.25 : 1);
+  out.directGain = Math.min(leak, 0.5 * out.portalGain / Math.max(1e-4, invGain(dist)));
+  out.directCutoff = out.floorChange ? 250 : 400;
   return out;
 }
 
