@@ -490,6 +490,13 @@ export function buildLevel(scene0) {
   [[7.85, 8.25], [8.05, 8.3], [8.45, 7.95]].forEach(([x, z]) => dmesh(new THREE.CylinderGeometry(0.04, 0.032, 0.07, 10), L({ color: 0xd8d2c4 }), x, 0.815, z));
   dmesh(new THREE.CylinderGeometry(0.045, 0.045, 0.008, 10), L({ color: 0x7a7a78 }), 7.75, 0.784, 8.15);
   dmesh(new THREE.CylinderGeometry(0.02, 0.02, 0.07, 8), L({ color: 0xd8cfae }), 8.15, 0.815, 7.65);
+  // D1: candle flame + halo on the table, ember fan on the floor before the range, moon-pool under the window
+  { const fl = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), B({ color: 0xffc070 })); fl.scale.y = 1.6; fl.position.set(8.15, 0.875, 7.65); scene.add(fl);
+    const hs = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex('255,170,90', 0.4), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.35, fog: false, color: 0x8a5020 })); hs.scale.set(0.4, 0.4, 1); hs.position.set(8.15, 0.89, 7.65); scene.add(hs);
+    const ef = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.0), new THREE.MeshBasicMaterial({ color: 0x8a3a10, map: haloTex('255,255,255', 1), blending: THREE.AdditiveBlending, transparent: true, opacity: 0.5, depthWrite: false, fog: false }));
+    ef.rotation.x = -Math.PI / 2; ef.position.set(7.9, 0.012, 9.85); ef.renderOrder = 3; scene.add(ef);
+    const kp = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.5), new THREE.MeshBasicMaterial({ map: moonPoolTex(), opacity: 0.3, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, fog: false }));
+    kp.rotation.x = -Math.PI / 2; kp.position.set(8.5, 0.007, D - 0.9); kp.renderOrder = 3; scene.add(kp); }
   // boots by the back door, coal scuttles, slate and chalk
   [[9.1, 10.7, 0.3], [9.3, 10.55, -0.4]].forEach(([x, z, r]) => { dmesh(new THREE.BoxGeometry(0.1, 0.15, 0.26), L({ color: 0x1c1410 }), x, 0.075, z, 0, r, 0); dmesh(new THREE.BoxGeometry(0.1, 0.07, 0.1), L({ color: 0x1c1410 }), x + Math.sin(r) * 0.13, 0.035, z + Math.cos(r) * 0.13, 0, r, 0); });
   const scut = (x, y, z) => { dmesh(new THREE.CylinderGeometry(0.11, 0.15, 0.3, 9), M.iron, x, y + 0.15, z); dmesh(new THREE.CylinderGeometry(0.1, 0.1, 0.04, 9), L({ color: 0x050505 }), x, y + 0.29, z); };
@@ -543,7 +550,7 @@ export function buildLevel(scene0) {
   for (let r = 0; r < 2; r++) for (let i = 0; i < 6; i++) {
     const k = r * 6 + i, z = 6.5 + i * 0.42 + (r ? 0.05 : 0), y = nf + (r ? 1.625 : 1.075), fallen = false, tilt = k === 3 ? 0.4 : k === 8 ? -0.4 : 0;
     const lean = tilt || (((k * 37) % 13) / 13 - 0.5) * 0.21;
-    tmpO.position.set(0.22, y + (fallen ? 0.05 : 0), z); tmpO.rotation.set(fallen ? -1.35 : 0, 0, fallen ? 0 : lean); tmpO.scale.setScalar(1 + (((k * 53) % 11) / 10 - 0.5) * 0.2); tmpO.updateMatrix();
+    tmpO.position.set(0.22, y + (fallen ? 0.05 : 0), z); tmpO.rotation.set(fallen ? -1.35 : (k === 3 ? 0.4 : 0), 0, fallen ? 0 : lean); tmpO.scale.setScalar(1 + (((k * 53) % 11) / 10 - 0.5) * 0.2); tmpO.updateMatrix();
     dollIM.setMatrixAt(k, tmpO.matrix); dollIM.setColorAt(k, dressTints[k % 3]);
     const h = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), L({ map: dollFace })); h.position.set(0, 0.245, 0).applyMatrix4(tmpO.matrix); h.rotation.y = Math.PI / 2; scene.add(h); dollHeads.push(h);
   }
@@ -559,6 +566,8 @@ export function buildLevel(scene0) {
   hit(0.7, 1.0, 0.7, 2.9, nf + 0.6, 9.85, 'bigdoll', '大きな人形');
   TAG = 'toychest'; const chest = box(1.0, 0.6, 0.55, L({ color: 0x5a3a24 }), 1.4, nf + 0.3, 10.6); TAG = null;
   hides.push({ id: 'chest', label: 'おもちゃ箱の中', x: 1.4, z: 10.6, y: nf - 0.55, yaw: 0, exit: { x: 1.4, z: 9.7 }, mesh: chest });
+  { const fd = new THREE.Group(); fd.position.set(1.55, nf + 0.1, 9.95); fd.rotation.set(Math.PI / 2, 0, 0.5, 'YXZ');   // D5: a doll lying face-down by the chest
+    fd.add(new THREE.Mesh(dollBodyG, L({ color: 0x8a5a4a }))); const fh = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), L({ map: dollFace })); fh.position.y = 0.245; fd.add(fh); scene.add(fd); }
   TAG = 'dollhouse'; box(0.5, 0.8, 0.9, invis, 0.42, nf + 0.4, 7.5); TAG = null;        // collider only; the doll's house is built procedurally below
   { // two merged meshes: plinth/roof (vertex colours) + a canvas facade box, facing +x; stands on the floor under the shelves
     const vc = (g, hex) => { g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv'); const c = new THREE.Color(hex), a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) { a[i] = c.r; a[i + 1] = c.g; a[i + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
@@ -601,10 +610,10 @@ export function buildLevel(scene0) {
   const pl = (color, i, dist, x, y, z, shadow) => { const l = new THREE.PointLight(color, i, dist, 1.25); l.position.set(x, y, z); if (shadow) { l.castShadow = true; l.shadow.mapSize.set(256, 256); l.shadow.bias = -0.0008; l.shadow.normalBias = 0.02; l.shadow.camera.near = 0.1; l.shadow.camera.far = dist; } scene0.add(l); return l; };
   lights.fire = pl(0xff7a30, 6, 7, 0.95, 0.45, fz, true);
   lights.tree = pl(0xffc870, 5, 7, tx - 0.45, 1.3, tz + 0.65, true);
-  lights.street = pl(0xffb060, 2.2, 5, 1.8, 1.7, 0.5, false);
-  lights.hall = pl(0xffa860, 2.6, 8, 5.4, 2.1, 1.6, false);
+  lights.street = pl(0xffb060, 2.2, 5, 1.8, 1.7, 0.7, false);
+  lights.hall = pl(0xffa860, 2.6, 10, 5.4, 2.1, 1.6, false);
   lights.dining = pl(0xffc070, 1.6, 4, 8.9, 1.3, 2.9, false);
-  lights.kitchen = pl(0xff7a30, 1.6, 5, 7.9, 0.5, 10.4, false);
+  lights.kitchen = pl(0xff8a40, 2.6, 6.5, 7.9, 0.95, 9.9, false);
   lights.study = pl(0xffb060, 2.4, 6, 2.4, 1.15, 8.6, false);
   lights.landing = pl(0xffa860, 3.0, 10, 5.5, nf + 1.9, 0.8, false);
   lights.nursery = pl(0xffb060, 2.4, 5, 3.5, nf + 0.9, 3.0, false);
@@ -650,9 +659,11 @@ export function buildLevel(scene0) {
     const bxg = (list, w, h, d, x, y, z, hex) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); list.push(vcg(g, hex)); };
     const dkM = L({ color: 0x2e1c10 });
     const dm = new THREE.Mesh(new THREE.BoxGeometry(0.9, 2.1, 0.05), [dkM, dkM, dkM, dkM, dkM, L({ map: hallDoorTex() })]); dm.position.set(5.5, 1.05, 10.97); dm.receiveShadow = true; scene.add(dm);
-    { const fl = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.25), new THREE.MeshBasicMaterial({ color: 0x3a3020, map: fanTex() })); fl.rotation.y = Math.PI; fl.position.set(5.5, 2.25, 10.93); scene.add(fl); }
+    { const fl = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.25), new THREE.MeshBasicMaterial({ color: 0x6a5a40 })); fl.rotation.y = Math.PI; fl.position.set(5.5, 2.25, 10.93); scene.add(fl);
+      const gl = new THREE.Mesh(new THREE.PlaneGeometry(0.03, 0.7), new THREE.MeshBasicMaterial({ color: 0x55607a })); gl.rotation.y = Math.PI; gl.position.set(5.5 + 0.2, 1.6, 10.935); gl.rotation.z = -0.12; scene.add(gl); }
     const ag = []; const zf = 10.955;
     bxg(ag, 0.08, 2.18, 0.04, 5.5 - 0.49, 1.09, zf, 0x3a2414); bxg(ag, 0.08, 2.18, 0.04, 5.5 + 0.49, 1.09, zf, 0x3a2414); bxg(ag, 1.06, 0.08, 0.04, 5.5, 2.17, zf, 0x3a2414);
+    for (const dx of [-0.2, 0, 0.2]) bxg(ag, 0.025, 0.25, 0.012, 5.5 + dx, 2.25, 10.922, 0x1a1410);
     { const k = new THREE.SphereGeometry(0.03, 8, 6); k.translate(5.5 + 0.34, 1.0, 10.915); ag.push(vcg(k, 0x9a7a30)); }
     vm(ag);
     // landing sash with holland blind

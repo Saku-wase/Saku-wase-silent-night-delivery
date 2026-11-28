@@ -36,7 +36,7 @@ export function puddleAt(x, z) {
   for (const [cx, cz, rx, rz, , rot] of SITES) {
     const c = Math.cos(rot), s = Math.sin(rot), dx = x - cx, dz = z - cz;
     const u = (dx * c + dz * s) / rx, v = (-dx * s + dz * c) / rz;
-    const n = 0.12 * Math.sin(u * 3.1 + v * 2.3 + cx) + 0.08 * Math.sin(u * 7.3 - v * 5.1 + cz * 3.);
+    const ph = cx + cz * 1.7, n = 0.2 * Math.sin(u * 3.1 + v * 2.3 + ph) + 0.08 * Math.sin(u * 7.3 - v * 5.1 + ph * 3.) + 0.05 * Math.sin(u * 13. + v * 11. + ph * 5.);
     m = Math.max(m, sm(-0.35, 0.55, 1 - Math.hypot(u, v) + n));
   }
   return m;
@@ -45,7 +45,7 @@ export function puddleAt(x, z) {
 const MASK = `
 varying vec3 vP;
 float puddleMask(){
-  float n=.12*sin(vP.x*3.1+vP.y*2.3+vP.z)+.08*sin(vP.x*7.3-vP.y*5.1+vP.z*3.);
+  float n=.2*sin(vP.x*3.1+vP.y*2.3+vP.z)+.08*sin(vP.x*7.3-vP.y*5.1+vP.z*3.)+.05*sin(vP.x*13.+vP.y*11.+vP.z*5.);
   return smoothstep(-.35,.55,1.-length(vP.xy)+n);
 }`;
 
@@ -84,9 +84,17 @@ const Shader = {
       vec3 sky=fogColor*(.08+.3*fr);   // misty sky mirrored in still water
       float deep=m*m;   // only the middle of a puddle is a mirror; the rim is just wet, darker stone
       vec3 col=mix(base,refl*vec3(1.3,1.4,1.6)+sky,k*.55*deep)+ring*vec3(.05,.06,.08);
+      // C3: dark silt ring just inside the edge, pale dried crust just outside it
+      float a=smoothstep(0.,.18,m)*(1.-smoothstep(.18,.45,m));
+      col*=1.-.35*a;
+      float cn=.5+.5*sin(vW.x*37.+vW.z*23.)*sin(vW.z*41.-vW.x*17.);
+      float crust=(1.-smoothstep(.01,.2,m))*step(.2,cn-.2+.5*h21(floor(vW.xz*60.)));
+      col=mix(col,col+vec3(.13,.12,.1)*.5,crust);
       float fg=1.-exp(-pow(vDepth*fogDensity,2.));
       col=mix(col,fogColor,fg);
-      gl_FragColor=vec4(col,m*m*(3.-2.*m)*.8);
+      float al=m*m*(3.-2.*m)*.8;
+      al=max(al,crust*.5);
+      gl_FragColor=vec4(col,al);
       #include <colorspace_fragment>
     }`,
 };

@@ -122,7 +122,7 @@ export function createViewmodel(camera, present) {
   rig.position.copy(CARRY.pos); rig.scale.setScalar(CARRY.scale);
   const baseQ = new THREE.Quaternion().setFromEuler(CARRY.euler);
   const holder = new THREE.Group();     // present, child of the palm bone; offset keeps it in camera space while drawn up
-  let bones = {}, rest = {}, restW = {}, palm = null;
+  let bones = {}, rest = {}, restW = {}, palm = null; const gloveSk = [];
   const S = newState(), tmpS = newState();
   let anim = null;                      // {tl, t, dur, loop, lock, flip, done}
   let mode = 'hold';                    // hold | placing | withdraw | draw
@@ -158,6 +158,7 @@ export function createViewmodel(camera, present) {
       r.scale.setScalar(CLIMB_SC); r.add(cr); wrap.add(r); wrap.scale.x = a ? -1 : 1; wrap.visible = false;
       vm.climbRoot.add(wrap); climbArms.push({ wrap, rig: r, bones: cb, g: 1 });
     }
+    gloveSk.length = 0; root.traverse(o => { if (o.isSkinnedMesh) gloveSk.push(o); });
     palm = bones.palm; palm.add(holder);
     if (present) { holder.add(present); present.visible = true; present.scale.setScalar(0.42); present.position.set(0, 0, 0); present.rotation.set(0, 0, 0); placePresentAtPalm(rootInv); }
     vm.ready = true; vm.root.visible = true; return vm;
@@ -168,7 +169,17 @@ export function createViewmodel(camera, present) {
     const want = new THREE.Matrix4().compose(holdPos, new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.5, 0)), new THREE.Vector3(1, 1, 1));
     const loc = new THREE.Matrix4().copy(pw).invert().multiply(want);
     holder.matrixAutoUpdate = true; holder.position.setFromMatrixPosition(loc);
-    holder.quaternion.setFromRotationMatrix(loc); holder.userData.base = holder.position.clone();
+    holder.quaternion.setFromRotationMatrix(loc);
+    // seat the present body on the palm underside (4 mm overlap, bow excluded): measure glove vertices near the palm and the body top in the rig frame
+    if (present && gloveSk.length) {
+      holder.updateMatrixWorld(true); const pp = new THREE.Vector3().setFromMatrixPosition(palm.matrixWorld).applyMatrix4(rootInv), v = new THREE.Vector3(); let under = 1e9, top = -1e9;
+      for (const m of gloveSk) { m.skeleton.update(); const ps = m.geometry.attributes.position; for (let i = 0; i < ps.count; i++) { v.fromBufferAttribute(ps, i); m.applyBoneTransform(i, v); v.applyMatrix4(m.matrixWorld).applyMatrix4(rootInv); if (Math.hypot(v.x - pp.x, v.z - pp.z) < 0.04) under = Math.min(under, v.y); } }
+      present.traverse(o => { if (!o.isMesh) return; o.geometry.boundingBox || o.geometry.computeBoundingBox(); const bb = o.geometry.boundingBox; let lo = 1e9, hi = -1e9;
+        for (let i = 0; i < 8; i++) { v.set(i & 1 ? bb.max.x : bb.min.x, i & 2 ? bb.max.y : bb.min.y, i & 4 ? bb.max.z : bb.min.z).applyMatrix4(o.matrixWorld).applyMatrix4(rootInv); lo = Math.min(lo, v.y); hi = Math.max(hi, v.y); }
+        if (hi - lo > 0.05) top = Math.max(top, hi); });
+      if (under < 1e8 && top > -1e8) { const dy = (under + 0.004) - top; if (Math.abs(dy) < 0.03) { holdPos.y += dy; placePresentAtPalm.n = (placePresentAtPalm.n || 0) + 1; if (placePresentAtPalm.n < 2) return placePresentAtPalm(rootInv); } }
+    }
+    holder.userData.base = holder.position.clone();
     palm.userData.restW = restW.hand;
   }
 

@@ -156,12 +156,17 @@ export function buildExterior(scene, colliders, interact) {
     rg.setAttribute('color', new THREE.BufferAttribute(rc, 3)); rg.computeVertexNormals(); metricUV(rg, 'y'); }
   const roadMat = pbr('square_cobblestone', { tile: 0.6, standard: true, rough: true, roughness: 0.55, vertexColors: true, normalScale: 1.6 }).clone();
   roadMat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRW=(modelMatrix*vec4(transformed,1.)).xyz;');
+    const FN = `varying vec3 vRW;
+float rh2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float rvn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh2(i),rh2(i+vec2(1,0)),f.x),mix(rh2(i+vec2(0,1)),rh2(i+vec2(1,1)),f.x),f.y);}`;
     sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\n' + FN)
       .replace('#include <color_fragment>', 'diffuseColor.rgb *= vec3(vColor.r, vColor.g, vColor.g * vColor.g / max(vColor.r, 0.02));')
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor *= mix(1.0, 0.45, vColor.b);')
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n { vec3 nj = texture2D(normalMap, vNormalMapUv).xyz * 2.0 - 1.0; diffuseColor.rgb *= mix(0.5, 1.0, smoothstep(0.86, 0.96, nj.z)); }');
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor *= mix(1.0, 0.45, vColor.b);\n { float jz = 1.0 - smoothstep(0.86, 0.96, texture2D(normalMap, vNormalMapUv).z * 2.0 - 1.0); float sk = 1.0 - smoothstep(0.12, 0.5, abs(vRW.z + 2.3)); roughnessFactor *= mix(1.0, 0.6, jz * sk); }')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n { vec3 nj = texture2D(normalMap, vNormalMapUv).xyz * 2.0 - 1.0; diffuseColor.rgb *= mix(0.5, 1.0, smoothstep(0.86, 0.96, nj.z));\n float jt = 1.0 - smoothstep(0.86, 0.96, nj.z); float sa = abs(vRW.z + 2.3); float nk = smoothstep(0.7, 1.2, sa) + (1.0 - smoothstep(0.1, 0.5, sa));\n float mw = clamp(jt * (0.5 + 0.5 * rvn(vRW.xz / 0.7)) * (1.0 + 0.8 * nk), 0.0, 1.0);\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.16, .11, .07) * .55, mw); }');
   };
-  roadMat.customProgramCacheKey = () => 'roadwet';
+  roadMat.customProgramCacheKey = () => 'roadwet2';
   const road = new THREE.Mesh(rg, roadMat);
   road.position.set(4, 0, -2.3); scene.add(road);
   // kennel follows the road's own height, 4 mm under it, so it never floats
@@ -169,6 +174,28 @@ export function buildExterior(scene, colliders, interact) {
   { const kp = kg.attributes.position; for (let i = 0; i < kp.count; i++) kp.setY(i, roadH(Math.abs(kp.getZ(i))) - 0.004); kg.computeVertexNormals(); }
   const kennel = new THREE.Mesh(kg, new THREE.MeshStandardMaterial({ color: 0x0a0806, roughness: 0.08, metalness: 0 }));
   kennel.position.set(4, 0, -2.3); scene.add(kennel);
+  // C2: wet streaks lying in the kennel and running from each downpipe foot to the kerb channel (one merged decal, one call)
+  { const st = canv(64, 512, (g, w, h) => {
+      g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 26; i++) { const x = w * (0.18 + 0.64 * rnd()), ww = 1.5 + rnd() * 5, y0 = rnd() * h, ln = 90 + rnd() * 380, gr = g.createLinearGradient(0, y0, 0, y0 + ln); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.2, `rgba(255,255,255,${0.35 + rnd() * 0.5})`); gr.addColorStop(0.8, `rgba(255,255,255,${0.3 + rnd() * 0.5})`); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(x - ww / 2, y0, ww, ln); }
+      const body = g.createLinearGradient(0, 0, w, 0); body.addColorStop(0, 'rgba(0,0,0,1)'); body.addColorStop(0.3, 'rgba(0,0,0,0)'); body.addColorStop(0.7, 'rgba(0,0,0,0)'); body.addColorStop(1, 'rgba(0,0,0,1)'); g.fillStyle = body; g.fillRect(0, 0, w, h);
+    });
+    st.colorSpace = THREE.NoColorSpace; st.wrapT = THREE.RepeatWrapping;
+    const gs = [];
+    { const g = new THREE.PlaneGeometry(0.56, 56, 6, 224); g.rotateX(-Math.PI / 2); g.rotateY(Math.PI / 2);   // long axis -> x
+      const p = g.attributes.position, uv = g.attributes.uv;
+      for (let i = 0; i < p.count; i++) { const zl = p.getZ(i), x = p.getX(i); p.setY(i, roadH(Math.abs(zl)) + 0.004 + 0.002 * (0)); p.setX(i, x + 4); p.setZ(i, zl - 2.3); uv.setXY(i, uv.getX(i), (x + 28) / 4.5); }
+      gs.push(g); }
+    const pipesX = [0.18, 10.82]; for (let i = -5; i <= 6; i++) if (i !== 0 && i !== 1) pipesX.push(i * W + 0.18);
+    pipesX.forEach((x, k) => {   // across the flags to the kerb, then along the channel
+      const g = new THREE.PlaneGeometry(0.34 + 0.1 * hash(x, 8), 0.8, 1, 1).rotateX(-Math.PI / 2); g.rotateY((hash(x, 9) - 0.5) * 0.25);
+      const uv = g.attributes.uv; for (let v = 0; v < uv.count; v++) uv.setY(v, 0.1 + 0.5 * uv.getY(v) + k * 0.13);
+      g.translate(x + 0.1, 0.128, -0.72); gs.push(g);
+      const c = new THREE.PlaneGeometry(0.4, 0.3, 1, 1).rotateX(-Math.PI / 2); const cu = c.attributes.uv; for (let v = 0; v < cu.count; v++) cu.setY(v, 0.2 + 0.4 * cu.getY(v) + k * 0.11);
+      c.translate(x + 0.1, roadH(1.0) + 0.004, -1.3); gs.push(c);
+    });
+    const km = new THREE.Mesh(mergeGeometries(gs.map(g => g.index ? g.toNonIndexed() : g)), new THREE.MeshStandardMaterial({ color: 0x0d0b09, roughness: 0.12, metalness: 0, transparent: true, alphaMap: st, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    km.renderOrder = 1; km.layers.enable(2); scene.add(km); }
 
   // granite kerbs: one instanced profile, 0.9-1.2 m stones, 6 mm gaps, tiny jitter
   { const kerbG = prof([[0.15, -0.03], [-0.15, -0.03], [-0.15, 0.14], [0.13, 0.14], [0.15, 0.12]], 1);
@@ -240,7 +267,11 @@ export function buildExterior(scene, colliders, interact) {
   }
   const roomsTex = canv(128, 86, (g, w, h) => { g.fillStyle = '#c9b88a'; g.fillRect(0, 0, w, h); g.strokeStyle = '#6a5a3a'; g.lineWidth = 2; g.strokeRect(4, 4, w - 8, h - 8); g.fillStyle = '#1e1810'; g.font = 'bold 22px Georgia'; g.textAlign = 'center'; g.fillText('ROOMS', w / 2, 36); g.fillText('TO LET', w / 2, 64); });
   const crackTex = canv(256, 256, (g, w, h) => {
-    g.fillStyle = 'rgba(32,28,20,.92)'; g.fillRect(150, 130, 80, 90); g.fillStyle = 'rgba(150,138,104,.9)'; for (let y = 138; y < 214; y += 9) g.fillRect(156, y, 60 - (y % 3) * 8, 2);
+    g.save(); g.translate(188, 176); g.rotate(-0.12); g.fillStyle = 'rgba(30,26,18,.9)'; g.beginPath(); g.moveTo(-42, -40); g.lineTo(-10, -48); g.lineTo(18, -38); g.lineTo(44, -44); g.lineTo(38, -6); g.lineTo(46, 22); g.lineTo(30, 46); g.lineTo(2, 38); g.lineTo(-26, 48); g.lineTo(-40, 20); g.lineTo(-34, -8); g.closePath(); g.fill();
+    g.fillStyle = 'rgba(176,164,128,.95)'; g.beginPath(); g.moveTo(-38, -36); g.lineTo(-8, -43); g.lineTo(16, -33); g.lineTo(40, -39); g.lineTo(33, -4); g.lineTo(41, 20); g.lineTo(27, 41); g.lineTo(2, 33); g.lineTo(-24, 43); g.lineTo(-36, 18); g.lineTo(-30, -8); g.closePath(); g.fill();
+    g.fillStyle = 'rgba(40,34,22,.75)'; for (let y = -30; y < 36; y += 6) g.fillRect(-28, y, 56 - ((y + 30) % 4) * 9, 2);
+    g.strokeStyle = 'rgba(70,60,40,.7)'; g.lineWidth = 1.2; for (let k = 0; k < 6; k++) { g.beginPath(); g.moveTo(-34 + rnd() * 68, -40 + rnd() * 20); g.lineTo(-34 + rnd() * 68, 10 + rnd() * 34); g.stroke(); }
+    g.restore();
     g.strokeStyle = '#0e0e0e'; g.lineWidth = 1.5; const cx = 95, cy = 95;
     for (let k = 0; k < 9; k++) { let x = cx, y = cy, an = k * 0.7 + rnd() * 0.3; g.beginPath(); g.moveTo(x, y); for (let j = 0; j < 4; j++) { x += Math.cos(an) * (18 + rnd() * 22); y += Math.sin(an) * (18 + rnd() * 22); an += (rnd() - 0.5) * 0.7; g.lineTo(x, y); } g.stroke(); }
     g.beginPath(); g.arc(cx, cy, 20, 0, 7); g.stroke(); g.beginPath(); g.arc(cx, cy, 42, 0.3, 4.8); g.stroke();
@@ -446,8 +477,8 @@ export function buildExterior(scene, colliders, interact) {
     lanterns.forEach(([x, side, light], i) => {
       const wz = side > 0 ? Fz : LANE_Z + 0.75, out = side > 0 ? -0.55 : 0.55, y = 3.1;
       m4.compose(new THREE.Vector3(x, y, wz + out), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), side > 0 ? Math.PI : 0), new THREE.Vector3(1, 1, 1)); ironI.setMatrixAt(i, m4); glI.setMatrixAt(i, m4); maI.setMatrixAt(i, m4);
-      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.7, fog: false }));
-      s.position.set(x, y, wz + out); s.scale.set(1.12, 1.12, 1); s.layers.enable(2); scene.add(s);
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.5, fog: false }));
+      s.position.set(x, y, wz + out); s.scale.set(0.62, 0.62, 1); s.layers.enable(2); scene.add(s);
       const lz = wz + out, dir = lz > -2.3 ? -1 : 1, rz = lz + dir * 0.85, ry = roadH(Math.min(1.25, Math.abs(rz + 2.3))) + 0.006;   // reflection streak lies on the road, long axis toward the road centre
       m4.compose(new THREE.Vector3(x, ry, rz), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1)); if (light) reflI.setMatrixAt(nRef++, m4);
       if (light) { const l = new THREE.PointLight(0xffb060, 8, 12, 1.4); l.position.set(x, y - 0.1, wz + out); scene.add(l); lamps.push(l); }

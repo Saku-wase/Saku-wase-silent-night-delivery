@@ -179,6 +179,31 @@ export function buildLane(scene, colliders) {
   const gMat = {};
   const goodsMat = (goods) => gMat[goods] || (gMat[goods] = (() => { const sw = shopWindow(goods); return L({ map: sw, emissive: 0xffffff, emissiveMap: sw, emissiveIntensity: goods === 'dark' ? 0.15 : 0.2 }); })());
 
+  // ---- B: chimney stacks, pots and smoke anchors; figures are driven by one rAF clock ----
+  const smokeSpots = [];
+  let silDone = false;
+  const world = (x, y, z) => new THREE.Vector3(x, y, z).applyMatrix4(base);
+  function stackPots(mat, cx, cz, y0, top, w, d, np, smoke) {
+    bx(mat, w, top - y0, d, cx, (y0 + top) / 2, cz);
+    const brickStack = mat === stockBrick; if (brickStack) bx(dress, w + 0.1, 0.1, d + 0.1, cx, top + 0.05, cz);
+    const pt = top + (brickStack ? 0.1 : 0);
+    for (let p = 0; p < np; p++) { const h = 0.5 + (rnd() - 0.5) * 0.16; put(potM, new THREE.CylinderGeometry(0.1, 0.13, h, 6), cx + (p - (np - 1) / 2) * 0.25, pt + h / 2, cz); }
+    if (smoke) smokeSpots.push(world(cx, pt + 0.5, cz));
+  }
+  const silhouetteTex = tex(256, 256, (g) => {   // left: head and shoulders, right: woman with a candle
+    g.fillStyle = 'rgba(5,4,4,.9)';
+    g.beginPath(); g.arc(64, 82, 22, 0, 7); g.fill(); g.beginPath(); g.ellipse(64, 205, 50, 62, 0, Math.PI, 0); g.fill(); g.fillRect(14, 205, 100, 51); g.fillRect(56, 98, 16, 30);
+    g.beginPath(); g.arc(188, 96, 19, 0, 7); g.fill(); g.beginPath(); g.arc(188, 74, 12, 0, 7); g.fill(); g.beginPath(); g.ellipse(190, 214, 44, 58, 0, Math.PI, 0); g.fill(); g.fillRect(146, 214, 88, 42);
+    g.lineWidth = 11; g.strokeStyle = 'rgba(5,4,4,.9)'; g.beginPath(); g.moveTo(218, 190); g.lineTo(226, 150); g.stroke(); g.fillRect(220, 142, 12, 8);
+    const gl = g.createRadialGradient(226, 134, 1, 226, 134, 14); gl.addColorStop(0, 'rgba(255,200,110,.9)'); gl.addColorStop(1, 'rgba(255,150,50,0)'); g.fillStyle = gl; g.fillRect(208, 116, 36, 36);
+  });
+  const silM = new THREE.MeshBasicMaterial({ map: silhouetteTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  const sils = [];
+  const silCard = (half, w, h, wx, wy, wz) => {
+    const gg = new THREE.PlaneGeometry(w, h), uv = gg.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setX(k, uv.getX(k) * 0.5 + half * 0.5);
+    const m = new THREE.Mesh(gg, silM); m.position.set(wx, wy, wz); m.renderOrder = 1; scene.add(m); sils.push({ m, x0: wx, ph: half * 2.1 });
+  };
+
   const signs = [];
   function hanging(g, x, y, z, text, balls) {
     base = g.matrix;
@@ -233,8 +258,9 @@ export function buildLane(scene, colliders) {
         const x0 = -wd / 2 + k * bw, x1 = x0 + bw;
         if ((k + seed) % 2 === 0) { const L2 = Math.hypot(bw, h * 0.45); rb(oak, L2, 0.1, 0.08, (x0 + x1) / 2, y0 + h * 0.25, zp, Math.atan2(h * 0.45, bw)); }
         if ((k + seed) % 3 !== 2) {
-          const cx = (x0 + x1) / 2, wwid = bw * 0.58, wh = h * 0.36, cy = y0 + h * 0.74, lit = rnd() < 0.3;
+          const cx = (x0 + x1) / 2, wwid = bw * 0.58, wh = h * 0.36, cy = y0 + h * 0.74, forceSil = !silDone && y0 < 4, lit = rnd() < 0.3 || forceSil;
           put(lit ? leadedLit : leadedDark, new THREE.PlaneGeometry(wwid, wh), cx, cy, zp + 0.025);
+          if (forceSil) { silDone = true; const w3 = world(cx, cy - 0.15, zp + 0.035); silCard(0, 0.36, 0.52, w3.x, w3.y, w3.z); }
           rb(oak, wwid + 0.1, 0.05, 0.05, cx, cy + wh / 2, zp + 0.05); rb(oak, wwid + 0.1, 0.05, 0.05, cx, cy - wh / 2, zp + 0.05);
           rb(oak, 0.05, wh, 0.05, cx - wwid / 2, cy, zp + 0.05); rb(oak, 0.05, wh, 0.05, cx + wwid / 2, cy, zp + 0.05); rb(oak, 0.03, wh, 0.04, cx, cy, zp + 0.05);
           rb(oak, wwid + 0.2, 0.06, 0.13, cx, cy - wh / 2 - 0.05, zp + 0.08);
@@ -250,14 +276,17 @@ export function buildLane(scene, colliders) {
       bx(oak, w2, 0.04, 0.06, 0, yb - 0.115, zc - 0.15);
     }
     put(oak, alongX(ovolo(0.26, 0.12), wd + 0.25), 0, 3.05, 1.45); put(oak, alongX(ovolo(0.24, 0.12), wd + 0.35), 0, 5.68, 2.35);
-    for (let k = 0; k <= Math.floor(wd / 1.2); k++) {
-      const bxp = -wd / 2 + 0.2 + k * 1.2;
+    for (const bxp of [-(wd / 2 - 0.18), wd / 2 - 0.18]) {   // outboard of the 0.9*wd fascia sign so the lettering stays clear
       put(oak, alongX(bracketShape(0.85, 0.5), 0.12, true), bxp, 2.94, 0.4); put(oak, alongX(bracketShape(0.8, 0.45), 0.12, true), bxp, 5.57, 1.35);
       put(oak, pendant, bxp, 2.94 - 0.12 - 0.25, 1.25); put(oak, pendant, bxp, 5.57 - 0.12 - 0.25, 2.15);
     }
     // gable: slate prism roof, plaster gable infill with framing, scalloped bargeboards, lathe finial
     const gh = Math.min(3.2, wd * 0.75), W = wd + 0.5;
+    { const sx = i % 2 ? 1 : -1; stackPots(stockBrick, sx * (wd / 2 - 0.4), 0.6, 8.0, 8.05 + gh * 0.55 + 0.9, 0.75, 0.9, 2 + (i % 2), true); }   // party-wall stack, alternating sides
     if (brickShop) {   // parapet + cornice instead of a gable
+      { const rp = new THREE.Shape(); rp.moveTo(-3.5, -0.55); rp.lineTo(1.2, -0.55); rp.lineTo(1.2, 0); rp.lineTo(-1.15, 2.2); rp.lineTo(-3.5, 0); rp.lineTo(-3.5, -0.55);
+        put(slate, alongX(rp, wd * 0.98), 0, 8.6, 0);   // slate roof pitched back behind the parapet
+        const dxx = (i % 2 ? -1 : 1) * wd * 0.2; bx(slateP, 1.1, 1.0, 0.9, dxx, 9.8, -0.25); sash(dxx, 9.85, 0.6, 0.7, rnd() < 0.4, 0.21); }   // flat-roof dormer
       bx(stockBrick, wd + 0.1, 0.9, 0.5, 0, 8.5, 2.0); bx(dress, wd + 0.3, 0.2, 0.75, 0, 8.05, 2.2); bx(dress, wd + 0.2, 0.18, 0.6, 0, 9.05, 2.0);
       bx(dark, wd, 8.05, 6, 0, 4.03, -3); return;
     }
@@ -307,8 +336,11 @@ export function buildLane(scene, colliders) {
     const gl = colorize(new THREE.PlaneGeometry(0.34, 1.1), 0.9, 0.55, 0.2); const ga = gl.attributes.color; for (let v = 0; v < 4; v++) { const top = v < 2; ga.setXYZ(v, top ? 0.1 : 0.34, top ? 0.06 : 0.2, top ? 0.025 : 0.08); } put(glassM, gl, tx, 1.0, zb - 1.39);
     for (const dx of [-0.17, 0, 0.17]) bx(iron, 0.025, 1.1, 0.03, tx + dx, 1.0, zb - 1.37);   // door bars across the lit passage
     for (const dy of [0.55, 1.05, 1.55]) bx(iron, 0.34, 0.025, 0.03, tx, dy - 0.05, zb - 1.37);
-    wins.forEach(([cx, y]) => {
-      sash(cx, y + wh / 2, ww, wh, rnd() < 0.18, zb + 0.01);
+    const silIdx = i === 5 ? wins.findIndex(w => w[2] === 2) : -1;
+    wins.forEach(([cx, y], wi) => {
+      const forceSil = wi === silIdx;
+      sash(cx, y + wh / 2, ww, wh, rnd() < 0.18 || forceSil, zb + 0.01);
+      if (forceSil) { const w3 = world(cx, y + 0.55, zb + 0.035); silCard(1, 0.5, 0.75, w3.x, w3.y, w3.z); }
       bx(dress, 0.13, wh + 0.12, 0.07, cx - ww / 2 - 0.065, y + wh / 2, zb + 0.235); bx(dress, 0.13, wh + 0.12, 0.07, cx + ww / 2 + 0.065, y + wh / 2, zb + 0.235);
       bx(dress, ww + 0.4, 0.16, 0.09, cx, y + wh + 0.08, zb + 0.245); bx(dress, ww + 0.28, 0.09, 0.16, cx, y - 0.045, zb + 0.28);
     });
@@ -321,6 +353,8 @@ export function buildLane(scene, colliders) {
     if (i === 5 || i === 8) put(boardM, new THREE.PlaneGeometry(0.7, 0.18), tx - 0.95, 1.5, zb + 0.23);
     for (let f = 1; f < fl; f++) bx(dress, wd + 0.1, 0.1, 0.1, 0, f * fh, 0.3);
     bx(dress, wd + 0.3, 0.2, 0.45, 0, hgt + 0.1, 0.2); bx(dress, wd + 0.1, 0.14, 0.55, 0, hgt - 0.12, 0.25);
+    bx(stockBrick, wd + 0.1, 0.75, 0.45, 0, hgt + 0.2 + 0.375, 0.2); bx(dress, wd + 0.2, 0.12, 0.4, 0, hgt + 0.2 + 0.75 + 0.06, 0.2);   // parapet + coping
+    if (i === 5) for (let k = 0; k < 3; k++) bx(stockBrick, wd * (0.5 - k * 0.16), 0.45, 0.45, 0, hgt + 0.95 + 0.225 + k * 0.45, 0.2);   // 3-step gable end
     for (let k = 0; k < 2; k++) {
       const sx = (k ? 1 : -1) * wd * 0.3; bx(dress, 1.0, 2.2, 1.0, sx, hgt + 1.1, -0.5);
       for (let p = 0; p < 3; p++) put(potM, new THREE.CylinderGeometry(0.1, 0.12, 0.45, 6), sx - 0.25 + p * 0.25, hgt + 2.4, -0.5);
@@ -407,9 +441,9 @@ export function buildLane(scene, colliders) {
   // ---------- railway arch at the start (glazed white tiles inside, brick outside) ----------
   const archG = new THREE.Group(); archG.position.set(-19, 0, (zf + 0) / 2); scene.add(archG); archG.updateMatrix(); base = archG.matrix;
   const R = 2.3, SPR = 2.0, LEN = 4.2, HALF = (0 - zf) / 2;
-  const tileM = stockBrick.clone(); tileM.side = THREE.DoubleSide;   // stock brick, metric UVs, vertex soot ramp
+  const tileM = stockBrick.clone(); tileM.side = THREE.DoubleSide; tileM.color.setScalar(1.35); tileM.emissive = new THREE.Color(0x120c07); tileM.emissiveMap = tileM.map;   // stock brick, metric UVs, vertex soot ramp
   const vg = new THREE.CylinderGeometry(R, R, LEN, 28, 1, true, 0, Math.PI); const vuv = vg.attributes.uv; for (let k = 0; k < vuv.count; k++) vuv.setXY(k, vuv.getX(k) * Math.PI * R, vuv.getY(k) * LEN);
-  { const vp = vg.attributes.position, a = new Float32Array(vp.count * 3); for (let k = 0; k < vp.count; k++) a.fill(1 - 0.4 * Math.min(1, Math.abs(vp.getX(k)) / R), k * 3, k * 3 + 3); vg.setAttribute('color', new THREE.BufferAttribute(a, 3)); }   // soot: light at the springing, dark at the crown
+  { const vp = vg.attributes.position, a = new Float32Array(vp.count * 3); for (let k = 0; k < vp.count; k++) a.fill(1 - 0.22 * Math.min(1, Math.abs(vp.getX(k)) / R), k * 3, k * 3 + 3); vg.setAttribute('color', new THREE.BufferAttribute(a, 3)); }   // soot: light at the springing, dark at the crown
   put(tileM, vg, 0, SPR, 0, 0, 0, Math.PI / 2);
   for (const sz of [-1, 1]) { const w = new THREE.BoxGeometry(LEN, SPR, 0.2), u = w.attributes.uv; for (let k = 0; k < u.count; k++) u.setXY(k, u.getX(k) * LEN, u.getY(k) * SPR); { const wp = w.attributes.position, a = new Float32Array(wp.count * 3); for (let k = 0; k < wp.count; k++) a.fill(0.75 + 0.25 * (wp.getY(k) + SPR / 2) / SPR, k * 3, k * 3 + 3); w.setAttribute('color', new THREE.BufferAttribute(a, 3)); } put(tileM, w, 0, SPR / 2, sz * (HALF + 0.1)); }
   const shape = new THREE.Shape(); shape.moveTo(-8, 0); shape.lineTo(8, 0); shape.lineTo(8, 9); shape.lineTo(-8, 9); shape.lineTo(-8, 0);
@@ -439,7 +473,7 @@ export function buildLane(scene, colliders) {
   colliders.push({ x0: -21.4, x1: -16.8, z0: 0.0, z1: 10, y0: 0, y1: 20 });
   colliders.push({ x0: -24, x1: -21.2, z0: -14, z1: 10, y0: 0, y1: 20 });          // behind the start
   [[-0.8, -HALF + 0.12], [1.0, HALF - 0.12]].forEach(([dx, dz], k) => { const p = new THREE.Mesh(new THREE.PlaneGeometry(0.45, 0.62), noticeM); p.rotation.y = k ? Math.PI : 0; add(p, dx, 1.55, dz, archG); });
-  const archLamp = new THREE.PointLight(0xffc070, 3.5, 7, 1.6); add(archLamp, 0.5, 3.2, 0, archG);
+  const archLamp = new THREE.PointLight(0xffc070, 4.2, 9, 1.6); archLamp.name = 'archLamp'; add(archLamp, 0.5, 3.2, 0, archG);
   base = archG.matrix; put(B({ color: 0xffd28a }), new THREE.BoxGeometry(0.18, 0.24, 0.18), 0.5, 3.6, -HALF + 0.3);
 
   // ---------- dead end: coped wall with piers, arched wrought-iron gate, church with buttressed tower and spire ----------
@@ -462,8 +496,69 @@ export function buildLane(scene, colliders) {
   const clock = tex(256, 256, (g) => { g.scale(8, 8); g.fillStyle = '#000'; g.fillRect(0, 0, 32, 32); g.fillStyle = '#e0d6b0'; g.beginPath(); g.arc(16, 16, 15, 0, 7); g.fill(); g.fillStyle = '#1a140c'; g.fillRect(15, 4, 2, 12); g.fillRect(15, 6, 2, 10); });
   const cf = new THREE.Mesh(new THREE.CircleGeometry(1.2, 20), B({ map: clock, transparent: true, fog: false })); cf.rotation.y = -Math.PI / 2; add(cf, 34.73, 18, -3);
 
+  // ---------- B5: back-row skyline behind the far side (dark bucket: no extra draw calls) ----------
+  base = new THREE.Matrix4();
+  { const brH = [14, 19, 12, 21, 16, 11, 18, 15], brSmoke = [3, 5, 6];
+    brH.forEach((h, k) => {
+      const w = 6.5, d = 3, cx = -20 + k * (50 / 7), cz = zf - 7.5 - (k % 3) * 2;
+      bx(dark, w, h, d, cx, h / 2, cz);
+      if (k % 2 === 0) { const t = new THREE.Shape(); t.moveTo(-w / 2, 0); t.lineTo(w / 2, 0); t.lineTo(0, 2.6); t.lineTo(-w / 2, 0); const pr = new THREE.ExtrudeGeometry(t, { depth: d, bevelEnabled: false }); pr.translate(0, 0, -d / 2); put(dark, pr, cx, h, cz); }
+      else bx(dark, w + 0.2, 0.5, d + 0.2, cx, h + 0.25, cz);
+      const ns = brSmoke.includes(k) ? 2 : 1 + (k % 3);
+      for (let q = 0; q < ns; q++) stackPots(dark, cx + (ns === 1 ? 1.6 : (q - (ns - 1) / 2) * 2.4), cz - 0.2, h - 0.5, h + 2.0 + 0.2 * q, 0.7, 0.7, 2 + ((k + q) & 1), q === 0 && brSmoke.includes(k));
+      if (k < 6) put(glassM, colorize(new THREE.PlaneGeometry(0.5, 0.8), 0.9, 0.58, 0.22), cx + (k % 2 ? 1.2 : -1.4), h - 1.8 - (k % 3) * 0.4, cz + d / 2 + 0.02);
+    }); }
+
   flush();
   buildClutter(scene);
+
+  // ---------- B6: chimney smoke, one instanced draw call (billboarded about y, scrolling noise) ----------
+  const smokeMat = new THREE.ShaderMaterial({
+    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTime: { value: 0 } }]), fog: true, transparent: true, depthWrite: false,
+    vertexShader: `uniform float uTime; varying vec2 vUv; varying float vSeed;
+      #include <fog_pars_vertex>
+      void main(){ vUv = uv; vec3 c = (modelMatrix * instanceMatrix * vec4(0.,0.,0.,1.)).xyz; vSeed = fract(sin(dot(c.xz, vec2(12.9898, 78.233))) * 43758.5453);
+        vec3 tc = cameraPosition - c; vec3 r = normalize(vec3(tc.z, 0., -tc.x) + 1e-5);
+        vec3 wp = c + r * position.x + vec3(0., position.y, 0.); wp.x += uv.y * uv.y * 0.7 + sin(uv.y * 2.5 + uTime * .5 + vSeed * 6.) * .08 * uv.y;
+        vec4 mvPosition = viewMatrix * vec4(wp, 1.); gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
+      }`,
+    fragmentShader: `uniform float uTime; varying vec2 vUv; varying float vSeed;
+      #include <fog_pars_fragment>
+      float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1., 0.)), f.x), mix(h2(i + vec2(0., 1.)), h2(i + vec2(1.)), f.x), f.y); }
+      void main(){ float w = mix(.16, .5, vUv.y); float xm = abs(vUv.x - .5); float mask = 1. - smoothstep(0., w, xm);
+        vec2 p = vec2(vUv.x * 2. + vSeed * 9., vUv.y * 3. - uTime * .3 + vSeed * 10.);
+        float n = vn(p * 2.) * .6 + vn(p * 4.7 + 7.) * .4;
+        float a = mask * smoothstep(0., .1, vUv.y) * (1. - smoothstep(.5, 1., vUv.y)) * smoothstep(.25, .75, n + .1) * .28;
+        gl_FragColor = vec4(.34, .36, .4, a);
+        #include <fog_fragment>
+      }`,
+  });
+  const smokeG = new THREE.PlaneGeometry(0.9, 3.5); smokeG.translate(0, 1.75, 0);
+  const smoke = new THREE.InstancedMesh(smokeG, smokeMat, Math.max(1, smokeSpots.length)); const smt = new THREE.Matrix4();
+  smokeSpots.forEach((v, k) => smoke.setMatrixAt(k, smt.makeTranslation(v.x, v.y, v.z))); smoke.count = smokeSpots.length; smoke.frustumCulled = false; smoke.renderOrder = 2; scene.add(smoke);
+
+  // ---------- B8: a shawled woman with a basket crosses the lane (alpha card, 2-frame walk) ----------
+  const walkTex = tex(256, 256, (g) => { for (let f = 0; f < 2; f++) { g.save(); g.translate(f * 128, 0); g.fillStyle = '#060506';
+    g.beginPath(); g.arc(64, 36, 14, 0, 7); g.fill(); g.beginPath(); g.moveTo(64, 48); g.bezierCurveTo(22, 60, 26, 150, 34, 196); g.lineTo(94, 196); g.bezierCurveTo(102, 150, 106, 60, 64, 48); g.fill();
+    g.fillRect(48 + (f ? 7 : -7), 196, 11, 56); g.fillRect(70 + (f ? -7 : 7), 196, 11, 56);
+    g.fillRect(92, 130, 26, 17); g.lineWidth = 3; g.strokeStyle = '#060506'; g.beginPath(); g.arc(105, 130, 10, Math.PI, 0); g.stroke(); g.restore(); } });
+  walkTex.repeat.set(0.5, 1);
+  const walkG = new THREE.PlaneGeometry(0.55, 1.62); walkG.translate(0, 0.81, 0);
+  const walker = new THREE.Mesh(walkG, new THREE.MeshBasicMaterial({ map: walkTex, transparent: true, depthWrite: false })); walker.position.set(19.5, 0, -4.0); walker.name = 'passerby'; walker.visible = false; walker.frustumCulled = false;
+  walker.onBeforeRender = (r, sc, cam) => { walker.rotation.y = Math.atan2(cam.position.x - walker.position.x, cam.position.z - walker.position.z); walker.updateMatrixWorld(); };
+  scene.add(walker);
+  let tStart = -1;   // wall clock, counted from the moment play begins
+  const playClock = () => { const sn = window.__snd; if (tStart < 0 && (!sn || !sn.G || sn.G.state === 'play')) tStart = performance.now(); return tStart < 0 ? -99 : (performance.now() - tStart) / 1000; };
+  const tickLane = () => {
+    const tw = performance.now() / 1000; smokeMat.uniforms.uTime.value = tw;
+    for (const sl of sils) sl.m.position.x = sl.x0 + 0.06 * Math.sin(tw * 2 * Math.PI / 9 + sl.ph);
+    const u = (((playClock() - 4) % 41) + 41) % 41;   // crosses 0-7 s, pauses 7-9, returns 9-16, then waits 25 s
+    walker.visible = u < 16; if (u < 16) { walker.position.z = u < 7 ? -4.0 + 3.2 * u / 7 : u < 9 ? -0.8 : -0.8 - 3.2 * (u - 9) / 7; walkTex.offset.x = (u < 7 || u > 9) && Math.floor(tw / 0.45) % 2 ? 0.5 : 0; }
+    requestAnimationFrame(tickLane);
+  };
+  requestAnimationFrame(tickLane);
 
   // ---------- the man at the end of the lane ----------
   const stranger = new THREE.Group(); stranger.position.set(25.6, 0, -2.6); stranger.rotation.y = -Math.PI / 2; scene.add(stranger);

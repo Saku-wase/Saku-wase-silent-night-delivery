@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { buildLevel, FL2, roomAt } from './level.js';
+import { buildLevel, FL2, roomAt, ROOMS } from './level.js';
+import { installGi, bakeIrradiance, GI } from './gi.js';
 import { buildExterior, START, roofY, CHIMNEY } from './exterior.js';
 import { createPlayer } from './player.js';
 import { createChild } from './child.js';
@@ -24,12 +25,15 @@ scene.fog = fogOut;
 const camera = new THREE.PerspectiveCamera(62, RES_W / RES_H, 0.05, 200);
 scene.add(camera);
 
+installGi();
 const level = buildLevel(scene);
+bakeIrradiance(level, ROOMS, roomAt, FL2);
 const { refs, lights } = level;
 const player = createPlayer(camera, level.colliders);
 const child = createChild(scene, refs, level.occluders, level.nav);
 const ext = buildExterior(scene, level.colliders, level.interact);
 ext.lamps.slice(0, 5).forEach((l, i) => post.uniforms.lampPos.value[i].copy(l.position));
+post.uniforms.lampPos.value[5].copy((scene.getObjectByName('archLamp') || { position: new THREE.Vector3(-18.5, 3.2, -2.3) }).position);
 const moon = new THREE.DirectionalLight(0x7088b0, 0.9); moon.position.set(22, 30, -20); moon.target.position.set(3, 0, 3); scene.add(moon, moon.target);
 const skyFill = new THREE.HemisphereLight(0x405880, 0x1a1208, 0.6); scene.add(skyFill);
 const puddles = createPuddles(scene, [moon, skyFill, ...ext.lamps]);
@@ -81,7 +85,7 @@ const handPresent = new THREE.Group(); hand.add(handPresent); handPresent.positi
 const vm = createViewmodel(camera, handPresent);
 scene.add(vm.climbRoot);
 vm.load().catch(e => console.warn('viewmodel: using the procedural hand', e));
-const glove = new THREE.PointLight(0xffa060, 0.12, 0.8, 2); camera.add(glove); glove.position.set(0.1, 0.1, -0.3);
+const glove = new THREE.PointLight(0xffa060, 0.2, 0.8, 2); camera.add(glove); glove.position.set(0.1, 0.1, -0.3);
 
 // Santa as seen in the photo
 const avatar = new THREE.Group(); scene.add(avatar); avatar.visible = false;
@@ -405,7 +409,7 @@ function descend(dt) {
   if (d < 0.8) { const k = Math.min(1, dt * 4); camera.position.x += (CHIMNEY.x + 0.1 - camera.position.x) * k; camera.position.y += (roofY(CHIMNEY.z) + 3.2 - camera.position.y) * k; camera.position.z += (CHIMNEY.z - camera.position.z) * k; camera.rotation.x += (-1.45 - camera.rotation.x) * k; }
   post.uniforms.fade.value = Math.min(1, d / 0.6);
   if (d > 2.2 && !G.inside) {
-    G.inside = true; G.phase = 'inside'; scene.fog = fogIn; post.uniforms.mist.value = 0; puddles.mesh.visible = false; ext.snow.visible = false; A.carolStop();
+    G.inside = true; G.phase = 'inside'; scene.fog = fogIn; post.uniforms.mist.value = 0; GI.uGiOn.value = 1; lights.amb.intensity = 0.7; puddles.mesh.visible = false; ext.snow.visible = false; A.carolStop();
     resetWorld(false); objectives(); G.state = 'play'; radioQueue.length = 0; vm.stop();
     radio('……抜けたな。ここからが本番だ。', 3000);
     radio('いいか。絶対に、子どもに<b>見られるな</b>。');

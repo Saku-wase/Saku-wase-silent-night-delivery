@@ -123,6 +123,18 @@ export function buildClutter(scene) {
   });
   // pub step heap
   for (let i = 0; i < 9; i++) { const x = 13.5 + rr(-0.3, 0.3), z = -1.18 + rr(-0.1, 0.1), sz = rr(0.04, 0.06); dung.push(M4(x, groundY(z) + sz * 0.3 + (i > 5 ? 0.03 : 0), z, 0, rr(0, 6), 0, sz, sz * 0.5, sz)); dungC.push(new THREE.Color().setHSL(0.08, 0.35, rr(0.07, 0.14), THREE.SRGBColorSpace)); }
+  // C4: four dung trails along the wheel tracks, pats tapering out, with straw trodden in
+  const trailStraw = [];
+  [[-2.0, -12, 1], [-2.6, 20, -1], [-2.0, 1, 1], [-2.6, 9, -1]].forEach(([tz, tx, dir]) => {
+    const n = 8 + Math.floor(rr(0, 7)); let x = tx;
+    for (let i = 0; i < n; i++) {
+      const f = 1 - i / n, sz = 0.04 + 0.06 * f * rr(0.7, 1.1), z = tz + rr(-0.12, 0.12) * (1 + (1 - f));
+      dung.push(M4(x, groundY(z) + sz * 0.3, z, 0, rr(0, 6), 0, sz * rr(1, 1.4), sz * 0.4, sz * rr(0.9, 1.3)));
+      dungC.push(new THREE.Color().setHSL(0.08, 0.35, rr(0.12, 0.17), THREE.SRGBColorSpace));
+      if (i % 2 === 0) trailStraw.push(M4(x + rr(-0.2, 0.2), groundY(z) + 0.022, z + rr(-0.08, 0.08), 0, rr(0, 6), 0, rr(0.5, 0.8), 1, rr(0.5, 0.8)));
+      x += dir * rr(0.35, 0.9);
+    }
+  });
   const wet = hard.map(([hx, hz]) => M4(hx, groundY(hz) + 0.003, hz, -Math.PI / 2, 0, 0, 0.3, 0.3, 1));
   add(instanced(new THREE.CircleGeometry(1, 10), L({ color: 0x100e0c }), wet));
   add(instanced(new THREE.IcosahedronGeometry(1, 1), L({ color: 0xffffff }), dung, dungC));
@@ -132,7 +144,7 @@ export function buildClutter(scene) {
   const straw = []; each((cx, cz) => { const n = 3 + Math.floor(rr(0, 3)); for (let i = 0; i < n; i++) { const z = cz + rr(-0.15, 0.15); straw.push(M4(cx + rr(-0.5, 0.5), groundY(z) + 0.02, z, 0, rr(0, 6), 0, rr(0.3, 0.45), 1, rr(0.3, 0.45))); } });
   for (let i = 0; i < 4; i++) straw.push(M4(13.5 + rr(-0.4, 0.4), 0.145, -1.18 + rr(-0.1, 0.1), 0, rr(0, 6), 0, 0.45, 1, 0.45));
   const strawG = merge([new THREE.PlaneGeometry(1, 0.4).rotateX(-Math.PI / 2).rotateX(0.0), new THREE.PlaneGeometry(1, 0.4).rotateX(-Math.PI / 2).rotateZ(0.5).translate(0, 0.012, 0)]);
-  add(instanced(strawG, L({ map: strawT, alphaTest: 0.4, side: THREE.DoubleSide }), [...straw, ...hardStraw]));
+  add(instanced(strawG, L({ map: strawT, alphaTest: 0.4, side: THREE.DoubleSide }), [...straw, ...hardStraw, ...trailStraw]));
   const glassM = []; [2, 6].forEach((ci) => { const [cx, cz] = clusters[ci]; for (let i = 0; i < 4; i++) { const z = cz + rr(-0.1, 0.1); glassM.push(M4(cx + rr(-0.3, 0.3), groundY(z) + 0.006, z, -Math.PI / 2 + rr(-0.2, 0.2), 0, rr(0, 6), 0.025, 0.025, 1)); } });
   add(instanced(new THREE.CircleGeometry(1, 3), new THREE.MeshLambertMaterial({ color: 0x8aa0a0, emissive: 0x1a2428, side: THREE.DoubleSide }), glassM));
   const paperT = tex(64, 64, (g, w, h) => { g.fillStyle = '#8a8270'; g.fillRect(0, 0, w, h); g.fillStyle = '#2a2418'; for (let y = 6; y < h; y += 5) g.fillRect(6, y, w - 12 - (y % 3) * 9, 1.5); });
@@ -163,14 +175,19 @@ export function buildClutter(scene) {
       for (let y = y0 + 70; y < y1 - 20; y += 16) g.fillRect(x0 + 24, y, (x1 - x0) - 48 - rnd() * 60, 5);
     }
     g.fillStyle = 'rgba(60,40,20,.25)'; for (let i = 0; i < 6; i++) g.fillRect(rnd() * w, 0, 6 + rnd() * 10, h);
+    const mud = g.createLinearGradient(0, h - 120, 0, h); mud.addColorStop(0, 'rgba(46,32,18,0)'); mud.addColorStop(0.5, 'rgba(46,32,18,.45)'); mud.addColorStop(1, 'rgba(38,26,14,.85)'); g.fillStyle = mud; g.fillRect(0, h - 120, w, 120);
+    g.fillStyle = 'rgba(40,28,16,.7)'; for (let i = 0; i < 22; i++) { g.beginPath(); g.arc(rnd() * w, h - 10 - rnd() * 90, 1.5 + rnd() * 4, 0, 7); g.fill(); }
     const gr = g.createLinearGradient(w - 50, h - 50, w, h); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.5)'); g.fillStyle = gr; g.fillRect(w - 50, h - 50, 50, 50);
   };
   const billAtlas = tex(1024, 360, (g) => { for (let c = 0; c < 4; c++) { g.save(); g.translate(c * 256, 0); g.beginPath(); g.rect(0, 0, 256, 360); g.clip(); drawBill(g, c); g.restore(); } });
   // [x, y, z, cell, facing(+1 = faces +z far wall, -1 = faces -z our facades)]
   const bills = [[-19.9, 1.5, -4.58, 0, 1], [-18.7, 1.7, -4.58, 1, 1], [-17.6, 1.45, -4.58, 2, 1], [9.4, 1.55, -4.27, 0, 1], [11.9, 1.7, -4.27, 1, 1], [26.0, 1.6, -4.27, 2, 1], [-0.5, 1.5, -0.428, 3, -1]];
   for (const i of [-5, -3, -1, 3, 5]) bills.push([i * 5.5 + 5.05, 1.5, -0.428, (i + 9) % 4, -1], [i * 5.5 + 1.75, 1.35, -0.428, (i + 6) % 4, -1]);   // beside each police notice (x0 + 2.2)
-  const billGeos = bills.map(([x, y, z, k, f]) => {
-    const g = new THREE.PlaneGeometry(0.5 + (k % 3) * 0.05, 0.7), uv = g.attributes.uv; for (let v = 0; v < uv.count; v++) uv.setX(v, (k + uv.getX(v)) / 4);
+  // C5: low bills (0.35-0.9 m), torn and mud-splashed, on the stallrisers: [x, y, z, cell, facing, scale]
+  [[9.9, 0.52, -4.27, 1, 1], [13.0, 0.62, -4.27, 3, 1], [24.4, 0.5, -4.27, 0, 1], [27.0, 0.7, -4.27, 2, 1], [-19.0, 0.58, -4.58, 3, 1], [-16.9, 0.48, -4.58, 0, 1], [-7.4, 0.55, -0.428, 2, -1], [18.3, 0.6, -0.428, 1, -1]]
+    .forEach(([x, y, z, k, f]) => bills.push([x, y, z, k, f, 0.6]));
+  const billGeos = bills.map(([x, y, z, k, f, sc = 1]) => {
+    const g = new THREE.PlaneGeometry((0.5 + (k % 3) * 0.05) * sc, 0.7 * sc), uv = g.attributes.uv; for (let v = 0; v < uv.count; v++) uv.setX(v, (k + uv.getX(v)) / 4);
     if (f < 0) g.rotateY(Math.PI); g.rotateZ(rr(-0.05, 0.05)); g.translate(x, y, z + 0.005 * f); return g.toNonIndexed();
   });
   add(new THREE.Mesh(mergeGeometries(billGeos), L({ map: billAtlas, alphaTest: 0.4, side: THREE.DoubleSide })));
