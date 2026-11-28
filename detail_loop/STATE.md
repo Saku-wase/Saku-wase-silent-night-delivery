@@ -53,3 +53,8 @@ Open: silhouette 6.5 (first-person mitten/box), dining grate reads pink ladder, 
 Scores: 1=7.0 2=7.0 3=7.5 4=7.0 5=7.0 (Opus) | 6=7.5 7=7.0 8=7.0 (Sonnet) → mean 7.13 (r5 7.06).
 Draw calls ext_lane 459, ext_far 228, parlour 332, kitchen 398; ext_lane ~587k tris.
 Regressions: parlour warm highlights lost, study flatter, lamp shafts not visible, chalky puddle rims, floating masses in ext_up, present floats/ribbon glows, perf up.
+
+### Graphics pass G2 (final; blueprint_g2.md)
+Scores: 1=7.5 2=7.5 3=7.5 4=7.0 5=7.5 (Opus) | 6=7.5 7=7.5 8=8.0 (Sonnet) → mean 7.5 (G1 7.13).
+Draw calls ext_lane 259 / ext_far 175 / parlour 331 / kitchen 398; ext_lane 384k tris; real size 9.0 MB.
+Open: ext_house window empty after interior cull, dining tablecloth blown out, lane end flat milky fog, glove shows through cuff, lamp cones weak (+2.5 luma), kitchen disc/black wall, pink dining grate, present still big/blocky, ext_up floating mass, ribbon glow indoors.
