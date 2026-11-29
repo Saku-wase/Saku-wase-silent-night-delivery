@@ -58,3 +58,11 @@ Regressions: parlour warm highlights lost, study flatter, lamp shafts not visibl
 Scores: 1=7.5 2=7.5 3=7.5 4=7.0 5=7.5 (Opus) | 6=7.5 7=7.5 8=8.0 (Sonnet) → mean 7.5 (G1 7.13).
 Draw calls ext_lane 259 / ext_far 175 / parlour 331 / kitchen 398; ext_lane 384k tris; real size 9.0 MB.
 Open: ext_house window empty after interior cull, dining tablecloth blown out, lane end flat milky fog, glove shows through cuff, lamp cones weak (+2.5 luma), kitchen disc/black wall, pink dining grate, present still big/blocky, ext_up floating mass, ribbon glow indoors.
+
+## G3: the 6 remaining issues (blueprint_g3.md, result_g3.md)
+- All 6 pass their numeric checks.
+- One Opus visual check on the final crops:
+  - cuff show-through fixed in the ext_lane crop (the ext_house/kitchen shots were taken before the cuff fix);
+  - ext_up stack now has a solid body under it;
+  - the kitchen disc is gone, with a faint ring left on the range front.
+- Estimated score: about 7.7. Items 1, 5 and 7 go up by 0.5 each.
