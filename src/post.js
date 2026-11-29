@@ -58,15 +58,19 @@ void main(){
     float od=.3*L*hs*(.55+.9*nz);
     float fm=(1.-exp(-od))*mist;
     float warm=0.;for(int i=0;i<6;i++){vec3 dl=pm-lampPos[i];warm+=exp(-dot(dl,dl)/(5.5+0.)) ;}
-    vec3 mc=mix(vec3(.15,.18,.26),vec3(.62,.44,.24),clamp(warm,0.,1.)*.6)*(.85+.3*nz);
-    c=mix(c,mc,clamp(fm,0.,.8));
-    {float sl=min(L,30.);float sh=0.;const float K=1.1;float sk=sqrt(K);
+    vec3 mc=mix(vec3(.15,.18,.26),vec3(.62,.44,.24),clamp(warm,0.,1.)*.45)*(.85+.3*nz);
+    {float fw=smoothstep(10.,30.,L)*(dd<.9999?1.:0.)*(1.-smoothstep(.45,.8,rd.y));if(fw>0.){vec2 o1=vec2(3.,0.)/res*kk,o2=vec2(0.,3.)/res*kk;
+      vec3 nb=(pow(max(texture2D(tDiffuse,vUv+o1).rgb*exposure,0.),vec3(1./2.2))+pow(max(texture2D(tDiffuse,vUv-o1).rgb*exposure,0.),vec3(1./2.2))+pow(max(texture2D(tDiffuse,vUv+o2).rgb*exposure,0.),vec3(1./2.2))+pow(max(texture2D(tDiffuse,vUv-o2).rgb*exposure,0.),vec3(1./2.2)))*.25;
+      vec3 lw=vec3(.3,.59,.11);float y0=dot(c,lw),y1=y0+clamp(dot(c-nb,lw),-.06,.06)*0.*fw;y1=max(mix(y1,(y1-.22)*8.+.22,fw),0.);c*=clamp(y1/max(y0,.004),0.,3.);}}
+    c=mix(c,mc,min(clamp(fm,0.,.8),(dd<.9999?mix(.8,.15,smoothstep(6.,22.,L)):.8)));
+    c*=mix(1.,dd<.9999?.92:1.,smoothstep(12.,34.,L));
+    {float sl=min(L,30.);float sh=0.;const float K=3.;float sk=sqrt(K);
       float nz2=nz;
       for(int i=0;i<6;i++){vec3 o=lampPos[i]-cp;float t0=dot(o,rd);float h2=max(dot(o,o)-t0*t0,0.);float a=sqrt(1.+K*h2);
         float I=(atan(sk*(sl-t0)/a)+atan(sk*t0/a))/(sk*a);
         vec3 q=cp+rd*clamp(t0,0.,sl);vec3 dq=q-lampPos[i];float cone=smoothstep(-.2,.5,-dq.y/(length(dq)+1e-4));
-        sh+=I*cone*(.35+exp(-.9*max(q.y,0.)))*(.55+.9*nz2);}
-      c+=vec3(1.,.66,.34)*min(sh*.08*mist,.3);}
+        sh+=I*cone*exp(-length(o)/6.)*smoothstep(7.,10.,length(o))*smoothstep(-.5,3.,t0)*smoothstep(-.32,-.1,rd.y)*(.35+exp(-.9*max(q.y,0.)))*(.55+.9*nz2);}
+      c+=vec3(1.,.66,.34)*min(sh*15.*mist,.6);}
     l=dot(c,vec3(.3,.59,.11));
   }
   vec3 tint=mix(vec3(.74,.84,1.),vec3(1.12,.95,.72),smoothstep(.06,.42,l));

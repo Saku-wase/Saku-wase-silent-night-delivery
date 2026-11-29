@@ -135,12 +135,12 @@ function fixup(n, g, scene, level) {
     g.traverse(o => { if (o.isMesh && (o.name === 'mirror' || o.name === 'knob' || (!Array.isArray(o.material) && o.material.color && Math.abs(o.material.color.getHex() - 0x6a7a82) < 0x101010))) kill.push(o); });
     kill.forEach(o => o.removeFromParent());
   } else if (n === 'nurseryfire' || n === 'diningfire') {   // white palette frame becomes grey marble
-    g.traverse(o => { if (o.isMesh && o.material.name === 'PaletteMaterial001') { o.material = o.material.clone(); o.material.color.set(0x9a948a); const mm = level.M && level.M.marble; if (mm && mm.map) o.material.map = mm.map; } });
+    g.traverse(o => { if (o.isMesh && o.material.name === 'PaletteMaterial001') { o.material = o.material.clone(); o.material.color.set(n === 'diningfire' ? 0x403d3a : 0x9a948a); const mm = level.M && level.M.marble; if (mm && mm.map) o.material.map = mm.map; } });
   } else if (n === 'range') {   // blackleaded back plate, ember plane, light moved in front of the firebox
     g.updateMatrixWorld(true);
     const all = new THREE.Box3().setFromObject(g), tmp = new THREE.Box3();
     g.traverse(o => { if (o.isMesh && (o.name === 'back' || tmp.setFromObject(o).min.y > 1.0)) {
-      o.material = o.material.clone(); o.material.color.set(0x1e1a18); o.material.map = null; o.material.vertexColors = true; o.material.needsUpdate = true;
+      o.material = o.material.clone(); o.material.color.set(0x3a3631); o.material.map = null; o.material.vertexColors = true; o.material.needsUpdate = true;
       o.updateWorldMatrix(true, false); const gp = o.geometry.attributes.position, ca = new Float32Array(gp.count * 3), v = new THREE.Vector3();
       for (let k = 0; k < gp.count; k++) { v.fromBufferAttribute(gp, k).applyMatrix4(o.matrixWorld); const t = Math.min(1, Math.max(0, (v.y - all.min.y - 0.3 * (all.max.y - all.min.y)) / (0.7 * (all.max.y - all.min.y)))); ca.fill(0.7 + 0.3 * t, k * 3, k * 3 + 3); }
       o.geometry = o.geometry.clone(); o.geometry.setAttribute('color', new THREE.BufferAttribute(ca, 3));
@@ -148,6 +148,7 @@ function fixup(n, g, scene, level) {
     const h = all.max.y - all.min.y;
     const em = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.16), new THREE.MeshBasicMaterial({ color: 0xff5a18 }));
     em.rotation.y = Math.PI; em.position.set(7.9, 0.3 * h, all.min.z - 0.004); scene.add(em);
+    { const barM = new THREE.MeshLambertMaterial({ color: 0x141210 }); for (let b = 1; b <= 5; b++) { const bar = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.17, 0.014), barM); bar.position.set(7.9 - 0.17 + b * (0.34 / 6), 0.3 * h, all.min.z - 0.012); scene.add(bar); } }   // grate bars across the firebox
     if (level.lights && level.lights.kitchen) { const kl = level.lights.kitchen; kl.position.set(7.9, 0.5, all.min.z - 0.15); kl.distance = 6; kl.intensity = 2.0; }
     const fan = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.8), new THREE.MeshBasicMaterial({ color: 0x5a2a10, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, map: fanTex() }));
     fan.rotation.x = -Math.PI / 2; fan.position.set(7.9, 0.012, all.min.z - 0.45); fan.renderOrder = 2; scene.add(fan);

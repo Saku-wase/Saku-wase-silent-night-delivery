@@ -112,7 +112,7 @@ async function fetchModel(n) {
 }
 
 function darkenPresent(p) {   // D3: the lit present was the brightest thing in hand
-  p.traverse(o => { if (!o.isMesh || !o.material || !o.material.color) return; o.material = o.material.clone(); o.material.color.set(o.material.map ? 0xb8b8b8 : 0x8a6a2a); });
+  p.traverse(o => { if (!o.isMesh || !o.material || !o.material.color) return; o.material = o.material.clone(); o.material.color.set(o.material.map ? 0xb8b8b8 : 0x8a6a2a); if (o.material.emissive) o.material.emissive.set(0x1e160c); });   // G3: faint emissive lifts the unlit underside (no dark slab)
 }
 export function createViewmodel(camera, present) {
   const vm = {
@@ -164,11 +164,17 @@ export function createViewmodel(camera, present) {
     }
     gloveSk.length = 0; root.traverse(o => { if (o.isSkinnedMesh) gloveSk.push(o); });
     // D4: pull glove skin near the cuff ring in x0.9 toward the wrist axis (no green poking through the sleeve), cuff off-white
-    for (const m of gloveSk) { if (!m.userData.glove) continue;
-      const ps = m.geometry.attributes.position; for (let i = 0; i < ps.count; i++) if (Math.abs(ps.getY(i) + 0.052) < 0.03) ps.setXYZ(i, ps.getX(i) * 0.9, ps.getY(i), ps.getZ(i) * 0.9);
-      ps.needsUpdate = true; }   // D4
+    for (const m of gloveSk) {
+      if (m.userData.glove) {   // G3: wider band (0.05 m) and x0.85 so no green knit pokes through the sleeve
+        const ps = m.geometry.attributes.position; for (let i = 0; i < ps.count; i++) if (ps.getY(i) < 0.0 && ps.getY(i) > -0.3) ps.setXYZ(i, ps.getX(i) * 0.8, ps.getY(i), ps.getZ(i) * 0.8);
+        ps.needsUpdate = true;
+      } else if ((Array.isArray(m.material) ? m.material[0] : m.material).color.getHex() === new THREE.Color(TINT.santa_fur).getHex()) {   // the fur cuff: x1.08 and drawn in front of the glove
+        const ps = m.geometry.attributes.position; for (let i = 0; i < ps.count; i++) ps.setXYZ(i, ps.getX(i) * 1.08, ps.getY(i), ps.getZ(i) * 1.08);
+        ps.needsUpdate = true; const cm = Array.isArray(m.material) ? m.material[0] : m.material; cm.polygonOffset = true; cm.polygonOffsetFactor = -4; cm.polygonOffsetUnits = -4;
+      }
+    }   // D4/G3
     palm = bones.palm; palm.add(holder);
-    if (present) { holder.add(present); present.visible = true; present.scale.setScalar(0.34); darkenPresent(present); present.position.set(0, 0, 0); present.rotation.set(0, 0, 0); placePresentAtPalm(rootInv); }
+    if (present) { holder.add(present); present.visible = true; present.scale.setScalar(0.27); darkenPresent(present); present.position.set(0, 0, 0); present.rotation.set(0, 0, 0); placePresentAtPalm(rootInv); }
     vm.ready = true; vm.root.visible = true; return vm;
   };
   const holdPos = new THREE.Vector3(0.012, -0.056, -0.02);    // rig frame: the palm faces -y, the box rests on it

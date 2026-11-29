@@ -461,9 +461,10 @@ export function buildLevel(scene0) {
     const gg = [], gb = (w, h, d, x, y, z, hex) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); gg.push(vcx(g, hex)); };
     for (let i = 0; i < 5; i++) gb(0.012, 0.22, 0.012, 10.47, 0.29, 0.78 + i * 0.11, 0x1a1816);   // grate bars
     gb(0.014, 0.014, 0.5, 10.44, 0.19, 1.0, 0x1a1816); gb(0.014, 0.014, 0.5, 10.44, 0.4, 1.0, 0x1a1816);   // front rails
-    gb(0.2, 0.04, 0.3, 10.5, 0.2, 1.0, 0x8a3a10);                                      // fire bed
-    const gm = new THREE.Mesh(mergeGeometries(gg, false), L({ vertexColors: true, emissive: 0x3a1206 })); gm.receiveShadow = true; root.add(gm); }
+    gb(0.14, 0.05, 0.22, 10.5, 0.2, 1.0, 0x3a1606);                                      // fire bed
+    const gm = new THREE.Mesh(mergeGeometries(gg, false), L({ vertexColors: true, emissive: 0x0c0c10 })); gm.receiveShadow = true; root.add(gm); }
   deco(0.03, 0.78, 0.82, L({ color: 0x0a0a0a }), 10.58, 0.39, 1.0);
+  deco(1.0, 0.03, 2.4, L({ color: 0x101216 }), 10.1, 0.015, 1.0);   // slate hearth slab (neutral, keeps the floor warmth out of the grate)
   { const tg = [], tc = (g, hex) => { g = g.toNonIndexed(); g.deleteAttribute('uv'); const c = new THREE.Color(hex), a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) { a[i] = c.r; a[i + 1] = c.g; a[i + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); tg.push(g); };
     const gl = [], pr = [[0.001, 0], [0.03, 0], [0.03, 0.06], [0.04, 0.1], [0.035, 0.12]].map(([r, y]) => new THREE.Vector2(r, y));
     for (const px of [8.6, 9.2]) for (const pz of [2.1, 3.7]) {
