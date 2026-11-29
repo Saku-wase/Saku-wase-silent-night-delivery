@@ -164,15 +164,22 @@ export function createViewmodel(camera, present) {
     }
     gloveSk.length = 0; root.traverse(o => { if (o.isSkinnedMesh) gloveSk.push(o); });
     // D4: pull glove skin near the cuff ring in x0.9 toward the wrist axis (no green poking through the sleeve), cuff off-white
-    for (const m of gloveSk) {
-      if (m.userData.glove) {   // G3: wider band (0.05 m) and x0.85 so no green knit pokes through the sleeve
-        const ps = m.geometry.attributes.position; for (let i = 0; i < ps.count; i++) if (ps.getY(i) < 0.0 && ps.getY(i) > -0.3) ps.setXYZ(i, ps.getX(i) * 0.8, ps.getY(i), ps.getZ(i) * 0.8);
-        ps.needsUpdate = true;
-      } else if ((Array.isArray(m.material) ? m.material[0] : m.material).color.getHex() === new THREE.Color(TINT.santa_fur).getHex()) {   // the fur cuff: x1.08 and drawn in front of the glove
-        const ps = m.geometry.attributes.position; for (let i = 0; i < ps.count; i++) ps.setXYZ(i, ps.getX(i) * 1.08, ps.getY(i), ps.getZ(i) * 1.08);
-        ps.needsUpdate = true; const cm = Array.isArray(m.material) ? m.material[0] : m.material; cm.polygonOffset = true; cm.polygonOffsetFactor = -4; cm.polygonOffsetUnits = -4;
+    {   // G3: the mesh axis is z. Clamp every glove vertex inside the fur cuff's length (+0.02) to 0.85 x the cuff's inner radius at that z, so no knit pokes through the fur
+      const cuff = gloveSk.find(m => !m.userData.glove && (Array.isArray(m.material) ? m.material[0] : m.material).color.getHex() === new THREE.Color(TINT.santa_fur).getHex());
+      const glove = gloveSk.find(m => m.userData.glove);
+      if (cuff && glove) {
+        const cp = cuff.geometry.attributes.position; let sx = 0, sy = 0, z0 = 1e9, z1 = -1e9;
+        for (let i = 0; i < cp.count; i++) { sx += cp.getX(i); sy += cp.getY(i); z0 = Math.min(z0, cp.getZ(i)); z1 = Math.max(z1, cp.getZ(i)); }
+        const cx = sx / cp.count, cy = sy / cp.count, inner = {};
+        for (let i = 0; i < cp.count; i++) { const k = Math.round(cp.getZ(i) * 50), r = Math.hypot(cp.getX(i) - cx, cp.getY(i) - cy); inner[k] = Math.min(inner[k] ?? 1e9, r); }
+        const ks = Object.keys(inner).map(Number), innerAt = (z) => { let b = 1e9; for (const k of ks) if (Math.abs(k / 50 - z) <= 0.03) b = Math.min(b, inner[k]); return b === 1e9 ? Math.min(...Object.values(inner)) : b; };
+        const gp = glove.geometry.attributes.position;
+        for (let i = 0; i < gp.count; i++) { const z = gp.getZ(i); if (z < z0 - 0.02 || z > z1 + 0.02) continue;
+          const dx = gp.getX(i) - cx, dy = gp.getY(i) - cy, r = Math.hypot(dx, dy), lim = 0.85 * innerAt(z); if (r > lim) gp.setXY(i, cx + dx * lim / r, cy + dy * lim / r); }
+        gp.needsUpdate = true;
+        const cm = Array.isArray(cuff.material) ? cuff.material[0] : cuff.material; cm.side = THREE.DoubleSide; cm.polygonOffset = true; cm.polygonOffsetFactor = -4; cm.polygonOffsetUnits = -4; cm.needsUpdate = true;
       }
-    }   // D4/G3
+    }
     palm = bones.palm; palm.add(holder);
     if (present) { holder.add(present); present.visible = true; present.scale.setScalar(0.27); darkenPresent(present); present.position.set(0, 0, 0); present.rotation.set(0, 0, 0); placePresentAtPalm(rootInv); }
     vm.ready = true; vm.root.visible = true; return vm;

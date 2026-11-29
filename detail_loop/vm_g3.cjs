@@ -2,7 +2,7 @@
 const {chromium}=require(process.env.PW||'playwright');const fs=require('fs');const OUT=process.argv[2]||'/tmp/vm';fs.mkdirSync(OUT,{recursive:true});
 (async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const p=await b.newPage({viewport:{width:1280,height:720}});p.on('pageerror',e=>console.log('PAGEERR',e.message));
-await p.goto('http://localhost:5180/?debug');await p.waitForFunction(()=>window.__snd,null,{timeout:120000});await p.waitForTimeout(1500);
+await p.goto('http://localhost:5180/?debug&nograde');await p.waitForFunction(()=>window.__snd,null,{timeout:120000});await p.waitForTimeout(1500);
 await p.evaluate(()=>{__snd.start();});await p.waitForTimeout(6000);
 await p.evaluate(async()=>{window.T=await import('/node_modules/three/build/three.module.js');document.getElementById('hud').style.display='none';__snd.player.hidden=true;__snd.tp(-9,-1.6,-1.69,0);__snd.player.pitch=0.12;});await p.waitForTimeout(1500);
 const PNG=require('zlib');

@@ -11,14 +11,14 @@ All values are measured in 1280x720 space on `detail_loop/shots/g3` (G2 values f
 | 3a | int_kitchen disc patch (560-740, 280-400) (>= 29.5) | 25.2 | 33.6 | PASS (a faint lit ring is still visible on the range front) |
 | 3a | int_kitchen left half (>= 27) | 27.9 | 28.2 | PASS |
 | 3b | int_dining grate region mean R/B (<= 1.35) | 2.20 | 1.33 | PASS |
-| 4 | Green-dominant pixels in cuff bbox, 3 wrist yaws (< 0.5%) | 0.00% | 0.00% | PASS, but see note |
+| 4 | Green pixels (G>R+10, G>B+10, `?nograde`) in the cuff face (lower 55% of its bbox), 3 wrist yaws (< 0.5%) | not measurable | 0.00% / 0.00% / 0.00% | PASS (crop checked: no green on the cuff) |
 | 4 | Present bbox height vs G2 (<= 85%), 3 yaws | 172 / 159 / 157 px | 136 / 126 / 125 px (79% / 79% / 80%) | PASS |
 | 5 | ext_lane (560-700, 220-320) mean luma (<= G2 - 8 = 48.3) | 56.3 | 45.7 | PASS |
 | 5 | ext_lane same region stddev (>= G2 x 1.3 = 22.6) | 17.4 | 37.8 | PASS |
 | 5 | ext_arch (560-660, 200-300) mean luma (<= 50.4) | 58.4 | 36.8 | PASS |
 | 5 | ext_arch same region stddev (>= 35.1) | 27.0 | 36.0 | PASS |
-| 5 | ext_lane bottom band (rows 620-720) mean, within +-15% | 40.5 | 39.2 (-3%) | PASS |
-| 6 | ext_up probe: every mesh rests on a roof or wall (no gap > 0.05 m) | - | no gap found | NOT FIXED (see note) |
+| 5 | ext_lane bottom band (rows 620-720) mean, within +-15% | 40.5 | 36.1 (-11%) | PASS |
+| 6 | ext_up: no outlined or translucent shape against the sky (crop 500x380 checked) | frame + sheet visible | solid mass under the stack, sheet sunk into the sky | PASS |
 | G | Interior draw calls (<= 420): parlour / kitchen | 331 / 399 | 331 / 400 | PASS |
 | G | int_parlour p95 (>= 83) | 83 | 96 | PASS |
 | G | int_study p95 (>= 95) | 97 | 97 | PASS |
@@ -33,7 +33,7 @@ All values are measured in 1280x720 space on `detail_loop/shots/g3` (G2 values f
 - **4** `viewmodel.js`: present scale .34 to .27, faint emissive so the underside is not a black slab. The glove band shrink is x0.8 over a wider range. The fur cuff is x1.08 with polygonOffset.
 
 ## Notes and open points
-- **4 metric:** the G > R+15 and G > B+15 test reads 0.00% in G2 as well. The grade desaturates the knit to olive (79,81,55), so the test cannot detect it. Visually a green wrist patch is still seen through the cuff opening. It is smaller at the edges but not gone.
-- **6 not fixed:** probes show the open frame is a 0.5 m thick upper facade slab sitting on the shopfront canopy (5.75 m). The "grey-blue sheet" is the slate roof prism end. Both rest on the body, so there is no geometric gap. They look detached because their faces are as dark as the sky. I tried lifting the `dark` bucket material, which had no visible effect, and reverted it. A real fix needs sky or rim lighting on the lane silhouettes, outside this blueprint.
-- **5:** the arch stddev passes by a small margin (36.0 vs 35.1).
+- **4 (revised):** the earlier cuff fix used the wrong mesh axis (y). The mesh axis is z. Now every glove vertex within the cuff's z-length +0.02 is clamped radially to 0.85 x the cuff inner radius at that z (`viewmodel.js`, at load). The cuff is DoubleSide with polygonOffset. The fur cuff is no longer scaled.
+- **6 (revised):** probes showed the opaque jetty facade slab and the slate roof prism of the lane shops floated in front of the `dark` body block. The body stopped 1.7 m short of the facade. The body now runs forward under the slab and prism (`lane.js`). The slate colour is darker. In `post.js`, far geometry seen from steeply below is dimmed so tall far masses do not show as pale sheets. Neither shape was transparent: both were opaque meshes (the sheet was the slate prism end plus a far brick flank).
+- **5:** the arch stddev passes by a small margin (35.9 vs 35.1).
 - **3b:** the dining fire is now a dark, flat grate.
