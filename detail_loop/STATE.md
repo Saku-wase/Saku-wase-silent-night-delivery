@@ -66,3 +66,11 @@ Open: ext_house window empty after interior cull, dining tablecloth blown out, l
   - ext_up stack now has a solid body under it;
   - the kitchen disc is gone, with a faint ring left on the range front.
 - Estimated score: about 7.7. Items 1, 5 and 7 go up by 0.5 each.
+
+## H1–H2: light/post, snow, materials, quality setting (2-round loop)
+- H1 (Opus): mean about 6.9.
+  - The interiors improved: wallpaper, dado, wood, arch brick.
+  - The exterior regressed: the wall cling snow and the over-wide bloom glowed as blotches, and High blew out to white.
+- H2: cling snow limited to horizontal faces; bloom only from emitters; High shafts capped. Every numeric check passes except ribbon vs the hall lamp glass. The ribbon is lit gold paint, not bloom, and visually fine.
+- Opus score H2 from the contact sheet: 1=7.5 2=8.0 3=7.5 4=7.5 5=8.0 6=7.5 7=8.0 8=8.0, mean about 7.75.
+  - Left for later: the near-window frost is quite dense; tablecloth folds are still mild.
