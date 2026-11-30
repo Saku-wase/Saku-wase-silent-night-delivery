@@ -293,7 +293,7 @@ export function buildLane(scene, colliders) {
         put(slate, alongX(rp, wd * 0.98), 0, 8.6, 0);   // slate roof pitched back behind the parapet
         const dxx = (i % 2 ? -1 : 1) * wd * 0.2; bx(slateP, 1.1, 1.0, 0.9, dxx, 9.8, -0.25); sash(dxx, 9.85, 0.6, 0.7, rnd() < 0.4, 0.21); }   // flat-roof dormer
       bx(stockBrick, wd + 0.1, 0.9, 0.5, 0, 8.5, 2.0); bx(dress, wd + 0.3, 0.2, 0.75, 0, 8.05, 2.2); bx(dress, wd + 0.2, 0.18, 0.6, 0, 9.05, 2.0);
-      bx(dark, wd, 8.05, 7.7, 0, 4.03, -2.15); return;   // G3: body runs forward to the parapet slab (it used to stop 1.7 m short, leaving the jetty hollow and the facade slab floating)
+      bx(dark, wd, 8.05, 6, 0, 4.03, -3); bx(dark, wd, 2.6, 0.85, 0, 4.35, 0.425); bx(dark, wd, 3.3, 1.75, 0, 7.3, 0.875); return;   // stepped body: fills behind each jettied storey and the parapet only, never in front of a facade
     }
     const tri = new THREE.Shape(); tri.moveTo(-W / 2, 0); tri.lineTo(W / 2, 0); tri.lineTo(0, gh); tri.lineTo(-W / 2, 0);
     const prism = new THREE.ExtrudeGeometry(tri, { depth: 3.2, bevelEnabled: false }); prism.translate(0, 0, -0.8); put(slate, prism, 0, 8.05, 0);
@@ -306,7 +306,7 @@ export function buildLane(scene, colliders) {
     const bL = scallop(rl, Math.round(rl / 0.3)); put(oak, bL, -W / 2 - 0.1, 8.0, 2.43, 0, 0, ang);
     const bR = scallop(rl, Math.round(rl / 0.3)); bR.scale(-1, 1, 1); put(oak, bR, W / 2 + 0.1, 8.0, 2.43, 0, 0, -ang);
     const lp = []; for (let k = 0; k <= 10; k++) lp.push(new THREE.Vector2(0.015 + 0.05 * Math.sin(k / 10 * Math.PI * 2.5) ** 2 * (k > 2 ? 1 : 0.5), k * 0.05)); put(oak, new THREE.LatheGeometry(lp, 8), 0, 8.05 + gh + 0.02, 2.45);
-    bx(dark, wd, 8.05, 7.9, 0, 4.03, -2.05);   // G3: body fills the jetty hollow under the front roof prism
+    bx(dark, wd, 8.05, 6, 0, 4.03, -3); bx(dark, wd, 2.6, 0.85, 0, 4.35, 0.425); bx(dark, wd, 2.4, 1.75, 0, 6.85, 0.875);   // stepped body behind each jettied storey (a single deep box stuck out under the jetties as a black block)
   }
 
   // ---------- stone tenement ----------
