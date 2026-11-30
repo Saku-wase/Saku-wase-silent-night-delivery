@@ -184,7 +184,7 @@ float svn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(sh2(
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 { vec2 sp=vec2(vSW.x+vSW.z*0.7, vSW.y); float sn=svn(sp*6.5)*0.5+svn(sp*21.0)*0.5; float nb=(1.0-smoothstep(2.0,14.0,length(vSW-cameraPosition)))*0.02;
   float hm=smoothstep(0.9,3.0,vSW.y)*(1.0-smoothstep(11.0,16.0,vSW.y)*0.3);
-  float cl=smoothstep(0.575+nb,0.69+nb,sn)*hm*uCling*step(0.0,vSW.y);
+  float up=smoothstep(0.7,0.85,abs(normalize(cross(dFdx(vSW),dFdy(vSW))).y)); float cl=smoothstep(0.52+nb,0.64+nb,sn)*hm*uCling*step(0.0,vSW.y)*up;
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.93,0.96,1.0),cl);
   totalEmissiveRadiance+=vec3(0.78,0.84,0.96)*cl; }`);
   };

@@ -62,8 +62,8 @@ const handPresent = new THREE.Group(); hand.add(handPresent); handPresent.positi
   for (let i = 0; i < 70; i++) { g.fillStyle = `rgba(${40 + Math.random() * 30},${80 + Math.random() * 40},${50 + Math.random() * 30},.08)`; g.beginPath(); g.ellipse(Math.random() * 512, Math.random() * 512, 20 + Math.random() * 60, 6 + Math.random() * 14, Math.random() * 3, 0, 7); g.fill(); }
   g.strokeStyle = 'rgba(0,0,0,.06)'; g.lineWidth = 1.5;
   for (let i = 0; i < 14; i++) { g.beginPath(); g.moveTo(Math.random() * 512, Math.random() * 512); g.lineTo(Math.random() * 512, Math.random() * 512); g.stroke(); }
-  g.fillStyle = '#b8923e'; g.fillRect(224, 0, 64, 512); g.fillRect(0, 224, 512, 64);
-  g.fillStyle = '#e6c878'; g.fillRect(238, 0, 8, 512); g.fillRect(0, 238, 512, 8);
+  g.fillStyle = '#7a6028'; g.fillRect(224, 0, 64, 512); g.fillRect(0, 224, 512, 64);
+  g.fillStyle = '#a38a4c'; g.fillRect(238, 0, 8, 512); g.fillRect(0, 238, 512, 8);
   g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(224, 0, 3, 512); g.fillRect(0, 224, 512, 3);
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
   const box = new THREE.Mesh(new RoundedBoxGeometry(0.2, 0.16, 0.2, 3, 0.012), new THREE.MeshLambertMaterial({ map: tex }));
@@ -71,7 +71,7 @@ const handPresent = new THREE.Group(); hand.add(handPresent); handPresent.positi
   const parts = [];
   for (const sx of [-1, 1]) { const t = new THREE.TorusGeometry(0.035, 0.01, 6, 12); t.scale(1, 0.7, 0.6); t.rotateZ(sx * 0.5); t.translate(sx * 0.035, 0.09, 0); parts.push(t); }
   for (const sx of [-1, 1]) { const p = new THREE.PlaneGeometry(0.02, 0.07); p.rotateX(-0.6); p.rotateZ(sx * 0.35); p.translate(sx * 0.03, 0.085, 0.03); parts.push(p); }
-  const bow = new THREE.Mesh(mergeGeometries(parts.map(p => p.index ? p.toNonIndexed() : p)), new THREE.MeshLambertMaterial({ color: 0xb8923e, side: THREE.DoubleSide }));
+  const bow = new THREE.Mesh(mergeGeometries(parts.map(p => p.index ? p.toNonIndexed() : p)), new THREE.MeshLambertMaterial({ color: 0x7a6028, side: THREE.DoubleSide }));
   handPresent.add(bow);
 }
 {
@@ -84,7 +84,7 @@ const handPresent = new THREE.Group(); hand.add(handPresent); handPresent.positi
   const cg = new THREE.TorusGeometry(0.088, 0.03, 10, 20); const cp = cg.attributes.position;
   for (let i = 0; i < cp.count; i++) { const k = 1 + 0.003 * Math.sin(i * 12.9) / 0.088; cp.setXYZ(i, cp.getX(i) * k, cp.getY(i) * k, cp.getZ(i)); }
   const fc = document.createElement('canvas'); fc.width = fc.height = 256; const fg = fc.getContext('2d');
-  fg.fillStyle = '#bdb4a2'; fg.fillRect(0, 0, 256, 256);
+  fg.fillStyle = '#9d9585'; fg.fillRect(0, 0, 256, 256);
   for (let i = 0; i < 600; i++) { fg.strokeStyle = i % 2 ? '#8a8070' : '#e0d8c8'; fg.lineWidth = 1; const x = Math.random() * 256, y = Math.random() * 256, an = Math.random() * 6.28, l = 3 + Math.random() * 3; fg.beginPath(); fg.moveTo(x, y); fg.lineTo(x + Math.cos(an) * l, y + Math.sin(an) * l); fg.stroke(); }
   const ft = new THREE.CanvasTexture(fc); ft.colorSpace = THREE.SRGBColorSpace;
   const cuff = new THREE.Mesh(cg, new THREE.MeshLambertMaterial({ map: ft })); cuff.position.set(0.04, -0.03, 0.14); hand.add(cuff);

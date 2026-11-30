@@ -137,7 +137,7 @@ function foldNormal() {
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const u = x / S * 6.2832, v = y / S * 6.2832;
     h[y * S + x] = Math.sin(u * 3 + Math.sin(v * 2 + ph[0]) * 1.4) * 0.6 + Math.sin(u * 7 + v * 1 + ph[1]) * 0.25 + Math.sin(v * 5 + Math.sin(u * 3) + ph[2]) * 0.25 + (Math.sin(x * 2.1) * Math.sin(y * 2.3)) * 0.05; }
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const dx = h[y * S + (x + 1) % S] - h[y * S + (x + S - 1) % S], dy = h[((y + 1) % S) * S + x] - h[((y + S - 1) % S) * S + x];
-    const nx = -dx * 3.0, ny = -dy * 3.0, l = Math.hypot(nx, ny, 1), o = (y * S + x) * 4; id.data[o] = (nx / l * 0.5 + 0.5) * 255; id.data[o + 1] = (ny / l * 0.5 + 0.5) * 255; id.data[o + 2] = (1 / l * 0.5 + 0.5) * 255; id.data[o + 3] = 255; }
+    const nx = -dx * 4.5, ny = -dy * 4.5, l = Math.hypot(nx, ny, 1), o = (y * S + x) * 4; id.data[o] = (nx / l * 0.5 + 0.5) * 255; id.data[o + 1] = (ny / l * 0.5 + 0.5) * 255; id.data[o + 2] = (1 / l * 0.5 + 0.5) * 255; id.data[o + 3] = 255; }
   g.putImageData(id, 0, 0); foldN = new THREE.CanvasTexture(c); foldN.wrapS = foldN.wrapT = THREE.RepeatWrapping; return foldN;
 }
 // R4 per-model repairs, applied to the placed group before it is merged

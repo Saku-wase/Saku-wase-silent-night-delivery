@@ -14,6 +14,7 @@ varying vec2 vUv;
 const float BY[16]=float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
 float bayer(vec2 p){int x=int(mod(p.x,4.));int y=int(mod(p.y,4.));return (BY[x+y*4]+.5)/16.;}
 float hash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+vec3 emit(vec3 s,float th){float y=dot(s,vec3(.3,.59,.11));float w=smoothstep(.06,.30,(s.r-s.b)/(y+.08));return s*max(y-th,0.)/(y+.01)*w;}
 float linZ(float d){return cn*cf/(cf-d*(cf-cn));}
 void main(){
   vec2 px=floor(vUv*res);
@@ -27,10 +28,10 @@ void main(){
   if(bloomS>.5){float br=hash(px)*6.28;
   for(int j=0;j<3;j++){float rr=(j==0?2.:(j==1?5.:9.))*kk;float wt=(j==0?.5:(j==1?.33:.17));
     for(int i=0;i<8;i++){float a=br+float(i)*.7854;vec2 o=vec2(cos(a),sin(a))*rr/res;
-      vec3 s=pow(max(texture2D(tDiffuse,vUv+o).rgb,0.),vec3(1./2.2));bl+=max(s-.40,0.)*wt;}}}
+      vec3 s=pow(max(texture2D(tDiffuse,vUv+o).rgb,0.),vec3(1./2.2));bl+=emit(s,.5)*wt;}}}
   bl*=vec3(1.1,.92,.75)*.125;
-  c+=bl*.24*8.;
-  if(bloomW>0.){c+=(texture2D(tBloomA,vUv).rgb*.6+texture2D(tBloomB,vUv).rgb*.9)*vec3(1.,.82,.58)*bloomW;}
+  c+=bl*.32*8.;
+  if(bloomW>0.){c+=(texture2D(tBloomA,vUv).rgb*.6+texture2D(tBloomB,vUv).rgb*.9)*vec3(1.,.82,.58)*bloomW*.85;}
   float l=dot(c,vec3(.3,.59,.11));
   {
     float d0=texture2D(tDepth,vUv).r;
@@ -75,14 +76,14 @@ void main(){
         for(int i=0;i<6;i++){vec3 dl=p-lampPos[i];float d2=dot(dl,dl);float cn2=-dl.y/(sqrt(d2)+1e-4);
           float cone=smoothstep(-.2,.5,cn2)*smoothstep(.05,.55,cn2);
           sh+=dens*cone/(1.+1.2*d2)*smoothstep(.2,2.5,t);}}
-      c+=vec3(1.,.66,.34)*min(sh*ds*coneK*mist,.9);}
+      c+=vec3(1.,.66,.34)*min(sh*ds*coneK*mist,.1);}
     else {float sl=min(L,30.);float sh=0.;const float K=3.;float sk=sqrt(K);
       float nz2=nz;
       for(int i=0;i<6;i++){vec3 o=lampPos[i]-cp;float t0=dot(o,rd);float h2=max(dot(o,o)-t0*t0,0.);float a=sqrt(1.+K*h2);
         float I=(atan(sk*(sl-t0)/a)+atan(sk*t0/a))/(sk*a);
         vec3 q=cp+rd*clamp(t0,0.,sl);vec3 dq=q-lampPos[i];float cone=smoothstep(-.2,.5,-dq.y/(length(dq)+1e-4));
         sh+=I*cone*exp(-length(o)/6.)*smoothstep(7.,10.,length(o))*smoothstep(-.5,3.,t0)*smoothstep(-.32,-.1,rd.y)*(.35+exp(-.9*max(q.y,0.)))*(.55+.9*nz2);}
-      c+=vec3(1.,.66,.34)*min(sh*coneK*mist,.6);}
+      c+=vec3(1.,.66,.34)*min(sh*coneK*mist,.3);}
     l=dot(c,vec3(.3,.59,.11));
   }
   vec3 tint=mix(vec3(.74,.84,1.),vec3(1.12,.95,.72),smoothstep(.06,.42,l));
@@ -108,7 +109,7 @@ void main(){
 const BVS = `varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`;
 const BRIGHT_FS = `precision highp float;uniform sampler2D tex;uniform float exposure;varying vec2 vUv;
 void main(){vec2 e=vec2(1.)/vec2(textureSize(tex,0));vec3 a=vec3(0.);
-  for(int i=0;i<4;i++){vec2 o=(vec2(float(i&1),float(i>>1))-.5)*e*2.;vec3 s=pow(max(texture2D(tex,vUv+o).rgb*exposure,0.),vec3(1./2.2));a+=max(s-.55,0.)*4.0;}
+  for(int i=0;i<4;i++){vec2 o=(vec2(float(i&1),float(i>>1))-.5)*e*2.;vec3 s=pow(max(texture2D(tex,vUv+o).rgb*exposure,0.),vec3(1./2.2));float y=dot(s,vec3(.3,.59,.11));float w=smoothstep(.06,.30,(s.r-s.b)/(y+.08));a+=s*max(y-.56,0.)/(y+.01)*w*4.0;}
   gl_FragColor=vec4(a*.25,1.);}`;
 const BLUR_FS = `precision highp float;uniform sampler2D tex;uniform vec2 dir;varying vec2 vUv;
 void main(){vec3 a=texture2D(tex,vUv).rgb*.227;
@@ -120,7 +121,7 @@ void main(){vec3 a=texture2D(tex,vUv).rgb*.227;
 const LV = {
   low:    { scale: 1, dpr: 0.75,   samples: 2, ao: 0, aoN: 8,  bloomS: 0, bloomW: 0,   vol: 0, coneK: 15, smaa: 0, shadow: 0, puddle: [240, 135] },
   medium: { scale: 1,    dpr: 1,   samples: 4, ao: 1, aoN: 8,  bloomS: 1, bloomW: 1.4, vol: 0, coneK: 22, smaa: 1, shadow: 1, puddle: [480, 270] },
-  high:   { scale: 1,    dpr: 1.25, samples: 4, ao: 1, aoN: 10, bloomS: 1, bloomW: 2.4, vol: 1, coneK: 80, smaa: 1, shadow: 2, puddle: [960, 540] },
+  high:   { scale: 1,    dpr: 1.25, samples: 4, ao: 1, aoN: 10, bloomS: 1, bloomW: 1.6, vol: 1, coneK: 20, smaa: 1, shadow: 2, puddle: [960, 540] },
 };
 
 export function createPost(canvas) {
