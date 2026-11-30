@@ -616,7 +616,7 @@ function frame(now) {
     camera.rotation.set(0.06, -Math.PI / 2 + Math.sin(t * 0.12) * 0.08, 0, 'YXZ');
     child.update(dt, null, 1, t);
   }
-  if (G.phase !== 'inside' && ext.snow.visible) ext.snow.update(dt, camera.position.x, camera.position.y, camera.position.z, t);
+  if (G.phase !== 'inside' && ext.snow.visible) ext.snow.update(dt, camera.position.x, camera.position.y, camera.position.z, t, camera);
   if (G.state === 'play' && G.phase === 'inside') post.uniforms.fade.value = Math.max(0, post.uniforms.fade.value - dt * 1.5);
   A.voiceUpdate(dt, child, player, camera, G.phase === 'inside' && (G.state === 'play' || G.state === 'caught_anim'));
   post.uniforms.time.value = t; puddles.update(t, scene.fog);

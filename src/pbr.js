@@ -17,7 +17,7 @@ export function pbr(slug, { tile = 1, tint, normalScale = 1, standard = false, r
   if (cacheM.has(key)) return cacheM.get(key);
   const base = './tex/' + slug + '/';
   const rep = 1 / tile;
-  const prep = (t) => { const c = t.clone(); c.repeat.set(rep, rep); c.needsUpdate = true; return c; };
+  const prep = (t) => { const c = t.clone(); c.repeat.set(rep, rep); return c; };
   const p = {
     map: prep(load(base + 'diff.jpg', true)),
     normalMap: prep(load(base + 'nor.jpg', false)),

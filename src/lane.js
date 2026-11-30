@@ -7,6 +7,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { tex, rnd } from './textures.js';
 import { pbr, metricBox, metricUV, soot } from './pbr.js';
 import { buildClutter } from './clutter.js';
+import * as SN from './snow.js';
 
 export const LANE_Z = -4.6;   // property line of the far side
 
@@ -159,17 +160,21 @@ export function buildLane(scene, colliders) {
   const rb = (mat, w, h, d, x, y, z, rz = 0) => put(mat, new RoundedBoxGeometry(w, h, d, 1, Math.min(0.01, w / 3, h / 3, d / 3)), x, y, z, 0, 0, rz);
   const flush = () => { for (const [mat, gs] of buckets) { const m = new THREE.Mesh(mergeGeometries(gs), mat); m.receiveShadow = true; m.layers.enable(2); scene.add(m); } buckets.clear(); };
 
+  // light snow on ledges (merged by snow.js); coordinates are local to the current building group
+  const sn = (len, d, x, y, z, o = {}) => SN.slab(len, d, x, y, z, { base, ...o });
+  const snDrifts = (wd, z0, skips = []) => { let cur = -wd / 2 + 0.15; const ss = skips.slice().sort((a, b) => a[0] - b[0]); const run = (a, b) => { if (b - a > 0.5) SN.drift(b - a, 0.3, 0.06, (a + b) / 2, 0.12, z0, { base }); }; for (const [a, b] of ss) { run(cur, a); cur = b; } run(cur, wd / 2 - 0.15); };
+
   // materials
   const potM = L({ color: 0x5a3020 }), blackM = L({ color: 0x050506 }), noticeM = L({ map: policeNotice }), billM = L({ map: billsTex() }), sacksM = L({ color: 0x6a5a3a }), boardM = L({ map: lodgingTex() }), roundM = {};
   const oak = L({ color: 0x24170e }), iron = L({ color: 0x0d0d0d }), dark = L({ color: 0x100e0c }), paint = L({ color: 0x3a3630 });
   const plaster = pbr('worn_plaster_wall', { tile: 1.4, tint: 0xb2a284, vertexColors: true });
-  const stone = pbr('old_stone_wall', { tile: 1.6, tint: 0x5e5852, vertexColors: true, normalScale: 0.6 });
+  const stone = SN.clingSnow(pbr('old_stone_wall', { tile: 1.6, tint: 0x5e5852, vertexColors: true, normalScale: 0.6 }).clone(), 0.8);
   const dress = pbr('old_stone_wall', { tile: 1.0, tint: 0xa09684 });
-  const brick = pbr('dark_brick_wall', { tile: 1.2, tint: 0x8a7a70, vertexColors: true });
+  const brick = SN.clingSnow(pbr('dark_brick_wall', { tile: 1.2, tint: 0x8a7a70, vertexColors: true }).clone(), 0.8);
   const brickP = brick;
   const slate = L({ color: 0x111215 });
   const slateP = pbr('roof_slates_02', { tile: 1.2, tint: 0x6a6e78 });
-  const stockBrick = pbr('slumped_mortar_brick', { tile: 1, tint: 0xa89070, vertexColors: true });
+  const stockBrick = SN.clingSnow(pbr('slumped_mortar_brick', { tile: 1, tint: 0xa89070, vertexColors: true }).clone(), 0.8);
   const oakPl = pbr('weathered_planks', { tile: 0.7, tint: 0x7a6a58 });
   const glassM = B({ vertexColors: true });
   const glowM = B({ map: glowTex(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
@@ -214,7 +219,7 @@ export function buildLane(scene, colliders) {
     const fr = new THREE.TorusGeometry(0.33, 0.025, 5, 20); put(iron, fr, x, y, z + 0.8, 0, Math.PI / 2);
     const rs = roundSign(text);
     const s = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.04, 20), [iron, L({ map: rs }), L({ map: rs })]); s.rotation.z = Math.PI / 2; add(s, x, y, z + 0.8, g);
-    signs.push(s);
+    signs.push(s); sn(0.2, 0.05, x, y + 0.33, z + 0.8, { pad: true, h: 0.02, taper: false });
     if (balls) for (const [dx, dy] of [[-0.13, 0.3], [0.13, 0.3], [0, 0.52]]) put(gold, new THREE.SphereGeometry(0.1, 10, 8), x + dx, y + dy, z + 0.45);
   }
 
@@ -240,19 +245,20 @@ export function buildLane(scene, colliders) {
       put(glowM, new THREE.PlaneGeometry(0.5, 0.5), lx, gy0 + gh0 - 0.25, front0 + 0.06);
     }
     rb(oak, ww + 0.14, 0.06, 0.14, wx, gy0 + 0.03, front0 + 0.07);   // sill 6 cm proud
+    sn(ww + 0.1, 0.13, wx, gy0 + 0.062, front0 + 0.07, { h: 0.016 });
     const dx = wd * 0.3;
     bx(dark, 0.9, 2.0, 0.05, dx, 1.0, front0 - 0.05);
     rb(oak, 0.06, 2.1, 0.1, dx - 0.5, 1.05, front0 + 0.0); rb(oak, 0.06, 2.1, 0.1, dx + 0.5, 1.05, front0 + 0.0); rb(oak, 1.06, 0.07, 0.1, dx, 2.1, front0 + 0.0);
     const fl = new THREE.CircleGeometry(0.45, 14, 0, Math.PI); put(glassM, colorize(fl, 0.75, 0.5, 0.2), dx, 2.15, front0 - 0.02);
     put(signMat(L), signRow(new THREE.PlaneGeometry(wd * 0.9, 0.42), SIGN_NAMES.indexOf(name)), 0, 2.62, front0 + 0.115);
-    rb(oak, wd * 0.93, 0.4, 0.06, 0, 2.62, front0 + 0.07); rb(oak, wd * 0.96, 0.1, 0.22, 0, 2.9, front0 + 0.12);
+    rb(oak, wd * 0.93, 0.4, 0.06, 0, 2.62, front0 + 0.07); rb(oak, wd * 0.96, 0.1, 0.22, 0, 2.9, front0 + 0.12); sn(wd * 0.94, 0.2, 0, 2.955, front0 + 0.12); snDrifts(wd, front0 + 0.12, [[dx - 0.6, dx + 0.6]]);
     // floors
     const brickShop = name === 'BUTCHER' || name === 'CHANDLER' || name === 'PAWNBROKER';
     const floorUp = (y0, h, front, seed) => {
       if (brickShop) {   // London stock brick upper storey with sash windows
         put(stockBrick, soot(metricBox(wd + 0.1, h, 0.5), { bottom: 0.8, top: 0.7, strength: 0.6 }), 0, y0 + h / 2, front - 0.25);
         const nc = Math.max(2, Math.round(wd / 1.5));
-        for (let k = 0; k < nc; k++) { const cx = -wd / 2 + (k + 0.5) * wd / nc, sy = y0 + h * 0.55; sash(cx, sy, 0.85, 1.35, rnd() < 0.3, front + 0.012); bx(dress, 1.05, 0.1, 0.14, cx, sy - 0.72, front + 0.07); bx(dress, 1.05, 0.14, 0.1, cx, sy + 0.75, front + 0.05); }
+        for (let k = 0; k < nc; k++) { const cx = -wd / 2 + (k + 0.5) * wd / nc, sy = y0 + h * 0.55; sash(cx, sy, 0.85, 1.35, rnd() < 0.3, front + 0.012); bx(dress, 1.05, 0.1, 0.14, cx, sy - 0.72, front + 0.07); sn(1.0, 0.12, cx, sy - 0.668, front + 0.07); bx(dress, 1.05, 0.14, 0.1, cx, sy + 0.75, front + 0.05); }
         return;
       }
       put(plaster, soot(metricBox(wd + 0.1, h, 0.5), { bottom: 0.8, top: 0.5 }), 0, y0 + h / 2, front - 0.25);
@@ -268,7 +274,7 @@ export function buildLane(scene, colliders) {
           if (forceSil) { silDone = true; const w3 = world(cx, cy - 0.15, zp + 0.035); silCard(0, 0.36, 0.52, w3.x, w3.y, w3.z); }
           rb(oak, wwid + 0.1, 0.05, 0.05, cx, cy + wh / 2, zp + 0.05); rb(oak, wwid + 0.1, 0.05, 0.05, cx, cy - wh / 2, zp + 0.05);
           rb(oak, 0.05, wh, 0.05, cx - wwid / 2, cy, zp + 0.05); rb(oak, 0.05, wh, 0.05, cx + wwid / 2, cy, zp + 0.05); rb(oak, 0.03, wh, 0.04, cx, cy, zp + 0.05);
-          rb(oak, wwid + 0.2, 0.06, 0.13, cx, cy - wh / 2 - 0.05, zp + 0.08);
+          rb(oak, wwid + 0.2, 0.06, 0.13, cx, cy - wh / 2 - 0.05, zp + 0.08); sn(wwid + 0.16, 0.12, cx, cy - wh / 2 - 0.018, zp + 0.08);
         }
       }
     };
@@ -292,13 +298,13 @@ export function buildLane(scene, colliders) {
       { const rp = new THREE.Shape(); rp.moveTo(-3.5, -0.55); rp.lineTo(1.2, -0.55); rp.lineTo(1.2, 0); rp.lineTo(-1.15, 2.2); rp.lineTo(-3.5, 0); rp.lineTo(-3.5, -0.55);
         put(slate, alongX(rp, wd * 0.98), 0, 8.6, 0);   // slate roof pitched back behind the parapet
         const dxx = (i % 2 ? -1 : 1) * wd * 0.2; bx(slateP, 1.1, 1.0, 0.9, dxx, 9.8, -0.25); sash(dxx, 9.85, 0.6, 0.7, rnd() < 0.4, 0.21); }   // flat-roof dormer
-      bx(stockBrick, wd + 0.1, 0.9, 0.5, 0, 8.5, 2.0); bx(dress, wd + 0.3, 0.2, 0.75, 0, 8.05, 2.2); bx(dress, wd + 0.2, 0.18, 0.6, 0, 9.05, 2.0);
+      bx(stockBrick, wd + 0.1, 0.9, 0.5, 0, 8.5, 2.0); bx(dress, wd + 0.3, 0.2, 0.75, 0, 8.05, 2.2); bx(dress, wd + 0.2, 0.18, 0.6, 0, 9.05, 2.0); sn(wd + 0.25, 0.7, 0, 8.152, 2.2, { h: 0.02 }); sn(wd + 0.15, 0.55, 0, 9.142, 2.0, { pad: true, h: 0.022 });
       bx(dark, wd, 8.05, 6, 0, 4.03, -3); bx(dark, wd, 2.6, 0.85, 0, 4.35, 0.425); bx(dark, wd, 3.3, 1.75, 0, 7.3, 0.875); return;   // stepped body: fills behind each jettied storey and the parapet only, never in front of a facade
     }
     const tri = new THREE.Shape(); tri.moveTo(-W / 2, 0); tri.lineTo(W / 2, 0); tri.lineTo(0, gh); tri.lineTo(-W / 2, 0);
     const prism = new THREE.ExtrudeGeometry(tri, { depth: 3.2, bevelEnabled: false }); prism.translate(0, 0, -0.8); put(slate, prism, 0, 8.05, 0);
     { const rl0 = Math.hypot(W / 2, gh), a0 = Math.atan2(gh, W / 2);   // overhanging slate slopes with a fascia board
-      for (const sx of [-1, 1]) { bx(slateP, rl0 + 0.3, 0.07, 3.5, sx * W / 4, 8.05 + gh / 2 + 0.03, 0.95, -sx * a0); bx(oak, rl0 + 0.3, 0.14, 0.04, sx * W / 4, 8.05 + gh / 2 - 0.04, 2.72, -sx * a0); } }
+      for (const sx of [-1, 1]) { bx(slateP, rl0 + 0.3, 0.07, 3.5, sx * W / 4, 8.05 + gh / 2 + 0.03, 0.95, -sx * a0); sn(rl0 * 0.9, 3.2, sx * W / 4, 8.05 + gh / 2 + 0.03 + 0.04, 0.95, { rz: -sx * a0, pad: true, h: 0.02, gaps: 0.3, taper: false, gapF: 0.6 }); bx(oak, rl0 + 0.3, 0.14, 0.04, sx * W / 4, 8.05 + gh / 2 - 0.04, 2.72, -sx * a0); } }
     const inf = new THREE.ShapeGeometry(tri); const inf2 = metricUV(inf, 'z'); put(plaster, colorize(inf2, 0.8, 0.8, 0.8), 0, 8.05, 2.4);
     rb(oak, W, 0.14, 0.09, 0, 8.12, 2.45); rb(oak, 0.12, gh * 0.85, 0.09, 0, 8.05 + gh * 0.45, 2.45);
     for (const sx of [-1, 1]) rb(oak, Math.hypot(W * 0.28, gh * 0.5), 0.09, 0.08, sx * W * 0.2, 8.05 + gh * 0.28, 2.45, -sx * Math.atan2(gh * 0.5, W * 0.28));
@@ -348,6 +354,7 @@ export function buildLane(scene, colliders) {
       if (forceSil) { const w3 = world(cx, y + 0.55, zb + 0.035); silCard(1, 0.5, 0.75, w3.x, w3.y, w3.z); }
       bx(dress, 0.13, wh + 0.12, 0.07, cx - ww / 2 - 0.065, y + wh / 2, zb + 0.235); bx(dress, 0.13, wh + 0.12, 0.07, cx + ww / 2 + 0.065, y + wh / 2, zb + 0.235);
       bx(dress, ww + 0.4, 0.16, 0.09, cx, y + wh + 0.08, zb + 0.245); bx(dress, ww + 0.28, 0.09, 0.16, cx, y - 0.045, zb + 0.28);
+      sn(ww + 0.24, 0.14, cx, y + 0.002, zb + 0.28, { h: 0.016 }); sn(ww + 0.36, 0.08, cx, y + wh + 0.162, zb + 0.245);
     });
     wins.filter(([, , f]) => f === 1).slice(0, 2).forEach(([cx, y], k) => {   // shutters + broken pane
       if (k === 0) { bx(paint, 0.42, wh, 0.04, cx - ww / 2 - 0.25, y + wh / 2, zb + 0.3); put(paint, metricBox(0.42, wh, 0.04), cx + ww / 2 + 0.05, y + wh / 2, zb + 0.34, 0, 0.21, 0); put(paint, metricBox(0.42, wh, 0.04), cx + ww / 2 + 0.28, y + wh / 2 - 0.02, zb + 0.4, 0, 0.21, 0.02); }
@@ -356,12 +363,14 @@ export function buildLane(scene, colliders) {
       }
     });
     if (i === 5 || i === 8) put(boardM, new THREE.PlaneGeometry(0.7, 0.18), tx - 0.95, 1.5, zb + 0.23);
-    for (let f = 1; f < fl; f++) bx(dress, wd + 0.1, 0.1, 0.1, 0, f * fh, 0.3);
+    for (let f = 1; f < fl; f++) { bx(dress, wd + 0.1, 0.1, 0.1, 0, f * fh, 0.3); sn(wd + 0.08, 0.1, 0, f * fh + 0.052, 0.3); }
+    snDrifts(wd, 0.4, [[tx - 0.75, tx + 0.75]].concat(stair ? [[wd / 2 - 2.9, wd / 2]] : []));
+    sn(wd + 0.15, 0.36, 0, hgt + 1.072, 0.2, { pad: true, h: 0.024 });
     bx(dress, wd + 0.3, 0.2, 0.45, 0, hgt + 0.1, 0.2); bx(dress, wd + 0.1, 0.14, 0.55, 0, hgt - 0.12, 0.25);
     bx(stockBrick, wd + 0.1, 0.75, 0.45, 0, hgt + 0.2 + 0.375, 0.2); bx(dress, wd + 0.2, 0.12, 0.4, 0, hgt + 0.2 + 0.75 + 0.06, 0.2);   // parapet + coping
     if (i === 5) for (let k = 0; k < 3; k++) bx(stockBrick, wd * (0.5 - k * 0.16), 0.45, 0.45, 0, hgt + 0.95 + 0.225 + k * 0.45, 0.2);   // 3-step gable end
     for (let k = 0; k < 2; k++) {
-      const sx = (k ? 1 : -1) * wd * 0.3; bx(dress, 1.0, 2.2, 1.0, sx, hgt + 1.1, -0.5);
+      const sx = (k ? 1 : -1) * wd * 0.3; bx(dress, 1.0, 2.2, 1.0, sx, hgt + 1.1, -0.5); sn(0.9, 0.9, sx, hgt + 2.202, -0.5, { pad: true, h: 0.025, taper: false });
       for (let p = 0; p < 3; p++) put(potM, new THREE.CylinderGeometry(0.1, 0.12, 0.45, 6), sx - 0.25 + p * 0.25, hgt + 2.4, -0.5);
     }
     for (const px of [-wd / 2 + 0.25, wd / 2 - 0.25]) bx(iron, 0.12, hgt, 0.12, px, hgt / 2, 0.38);
@@ -403,15 +412,16 @@ export function buildLane(scene, colliders) {
         const w = new THREE.Shape(); w.moveTo(Math.cos(a0) * r0, Math.sin(a0) * r0); w.lineTo(Math.cos(a0) * r1, Math.sin(a0) * r1); w.lineTo(Math.cos(a1) * r1, Math.sin(a1) * r1); w.lineTo(Math.cos(a1) * r0, Math.sin(a1) * r0); w.lineTo(Math.cos(a0) * r0, Math.sin(a0) * r0);
         put(dress, new THREE.ExtrudeGeometry(w, { depth: 0.09, bevelEnabled: false }), cx, y + 1.8, zb + 0.2);
       }
-      bx(dress, ww + 0.2, 0.09, 0.16, cx, y - 0.045, zb + 0.28);
+      bx(dress, ww + 0.2, 0.09, 0.16, cx, y - 0.045, zb + 0.28); sn(ww + 0.16, 0.14, cx, y + 0.002, zb + 0.28, { h: 0.016 });
     });
     for (let k = 0; k <= nc; k++) bx(brickP, 0.4, hgt, 0.14, -wd / 2 + k * wd / nc, hgt / 2, 0.27);
-    for (const y of [4.3, 8.0]) bx(brickP, wd, 0.12, 0.12, 0, y, 0.28);
+    for (const y of [4.3, 8.0]) { bx(brickP, wd, 0.12, 0.12, 0, y, 0.28); sn(wd, 0.12, 0, y + 0.062, 0.28); }
+    snDrifts(wd, 0.42);
     // loading door and hoist beam
     bx(oakPl, 1.0, 2.0, 0.06, cxs[Math.min(1, nc - 1)], 5.0 + 1.0, zb + 0.07);
     rb(oak, 0.22, 0.26, 1.7, cxs[Math.min(1, nc - 1)], 11.5, 0.9); put(iron, new THREE.TorusGeometry(0.14, 0.025, 6, 14), cxs[Math.min(1, nc - 1)], 11.1, 1.5); bx(iron, 0.02, 1.0, 0.02, cxs[Math.min(1, nc - 1)], 10.6, 1.5);
     put(L({ map: paintedSign('TRUMAN BREWERY STORES'), transparent: true, alphaTest: 0.3 }), new THREE.PlaneGeometry(wd * 0.88, wd * 0.88 / 8), 0, 11.3, 0.33);
-    bx(dress, wd + 0.3, 0.25, 0.45, 0, hgt + 0.05, 0.2);
+    bx(dress, wd + 0.3, 0.25, 0.45, 0, hgt + 0.05, 0.2); sn(wd + 0.25, 0.4, 0, hgt + 0.177, 0.2, { pad: true, h: 0.024 });
     // sawtooth slate roof
     const n = Math.round(wd / 2.2), w = wd / n;
     for (let k = 0; k < n; k++) { const t = new THREE.Shape(); t.moveTo(-w / 2, 0); t.lineTo(w / 2, 0); t.lineTo(0, 1.6); t.lineTo(-w / 2, 0); const pr = new THREE.ExtrudeGeometry(t, { depth: 6, bevelEnabled: false }); put(slate, pr, -wd / 2 + w * (k + 0.5), hgt + 0.1, -5.7); }
@@ -446,7 +456,8 @@ export function buildLane(scene, colliders) {
   // ---------- railway arch at the start (glazed white tiles inside, brick outside) ----------
   const archG = new THREE.Group(); archG.position.set(-19, 0, (zf + 0) / 2); scene.add(archG); archG.updateMatrix(); base = archG.matrix;
   const R = 2.3, SPR = 2.0, LEN = 4.2, HALF = (0 - zf) / 2;
-  const tileM = stockBrick.clone(); tileM.side = THREE.DoubleSide; tileM.color.setScalar(1.35); tileM.emissive = new THREE.Color(0x120c07); tileM.emissiveMap = tileM.map;   // stock brick, metric UVs, vertex soot ramp
+  const tileM = pbr('slumped_mortar_brick', { tile: 0.55, tint: 0xa89070, vertexColors: true, normalScale: 1.6 }).clone();   // vault: finer courses + stronger relief than the shared stock brick
+   tileM.side = THREE.DoubleSide; tileM.color.setScalar(1.35); tileM.emissive = new THREE.Color(0x120c07); tileM.emissiveMap = tileM.map;   // stock brick, metric UVs, vertex soot ramp
   const vg = new THREE.CylinderGeometry(R, R, LEN, 28, 1, true, 0, Math.PI); const vuv = vg.attributes.uv; for (let k = 0; k < vuv.count; k++) vuv.setXY(k, vuv.getX(k) * Math.PI * R, vuv.getY(k) * LEN);
   { const vp = vg.attributes.position, a = new Float32Array(vp.count * 3); for (let k = 0; k < vp.count; k++) a.fill(1 - 0.22 * Math.min(1, Math.abs(vp.getX(k)) / R), k * 3, k * 3 + 3); vg.setAttribute('color', new THREE.BufferAttribute(a, 3)); }   // soot: light at the springing, dark at the crown
   put(tileM, vg, 0, SPR, 0, 0, 0, Math.PI / 2);

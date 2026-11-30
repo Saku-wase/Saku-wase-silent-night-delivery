@@ -107,7 +107,10 @@ export function buildLevel(scene0) {
   const nrmPaper = pbr('decrepit_wallpaper', { tile: 0.5 }).normalMap;
   const withRep = (t, tile) => { t.repeat.set(1 / tile, 1 / tile); return t; };
   function paper(t, tint = 0xffffff) {
-    const m = new THREE.MeshLambertMaterial({ map: withRep(t, 0.53), normalMap: nrmPaper, normalScale: new THREE.Vector2(0.3, 0.3), vertexColors: true, color: tint });
+    const m = new THREE.MeshLambertMaterial({ map: withRep(t, 0.53), normalMap: nrmPaper, normalScale: new THREE.Vector2(0.7, 0.7), vertexColors: true, color: tint });
+    // stronger print contrast (stripe / damask against the ground)
+    m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = max(vec3(0.), (diffuseColor.rgb - 0.2) * 1.65 + 0.2);'); };
+    m.customProgramCacheKey = () => 'paperc1';
     m.userData.metric = true; return m;
   }
   function plasterM() { const m = pbr('worn_cracked_plaster', { tile: 1.5, tint: 0x6a6358, vertexColors: true }).clone(); m.userData.metric = true; return m; }
@@ -120,15 +123,17 @@ export function buildLevel(scene0) {
     }
     const m = new THREE.MeshLambertMaterial(o); m.userData.metric = true; return m;
   }
+  // grain (Poly Haven weathered_planks, CC0) on formerly flat-coloured joinery; metric UVs keep the grain at scale
+  const grain = (tint, tile) => { const m = pbr('weathered_planks', { tile, tint, normalScale: 1.2 }).clone(); m.userData.metric = true; return m; };
   const M = {
     wall: paper(parlourPaper()), wallN: paper(nurseryPaper()), wallK: paper(limewash()), wallP: paper(hallPaper(), 0xe6e6e6),
     wallD: paper(diningPaper()), wallH: paper(hallPaper()),
     floor: metricM(boardsTex(), 0.72), tiles: metricM(encaustic(), 0.9, 0.3, true, null, 0x8a8070), slate: metricM(null, 1, 1, false, 'slate_floor', 0x8a8a8a), ceil: metricM(ceilTex(), 1.5, 0, false, null, 0xb0a898),
-    dark: L({ color: 0x1d130c }), wood: L({ color: 0x3a2414 }), woodL: L({ color: 0x5a3a20 }), panel: L({ map: T.panel(18, 1) }),
+    dark: L({ color: 0x1d130c }), wood: grain(0x6a4a30, 0.5), woodL: grain(0x9a7048, 0.5), panel: L({ map: T.panel(18, 1) }),
     brass: L({ color: 0x6a5022 }), marble: L({ color: 0x2c2622 }), sett: L({ color: 0x4a1c1e }), settD: L({ color: 0x381416 }),
     curt: L({ color: 0x4a1618 }), frame: L({ color: 0x24180f }), iron: L({ color: 0x141414 }),
     lace: L({ color: 0xd8d0c2, emissive: 0x2a2724, emissiveIntensity: 1 }), blanket: L({ color: 0x6b7a6a }), red: L({ color: 0x9a2228 }),
-    cream: L({ color: 0xe0d8c8 }), door: L({ color: 0x2e1d10 }), cloth: L({ color: 0xc8c0b0 }),
+    cream: L({ color: 0xe0d8c8 }), door: grain(0x4e3524, 0.7), cloth: L({ color: 0xa69d8a }),
   };
 
   // Turkey carpet, 6 mm thick with fringe at both ends
