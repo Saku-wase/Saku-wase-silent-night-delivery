@@ -125,8 +125,8 @@ const qFactor = () => { const q = typeof window !== 'undefined' ? window.__quali
 export function makeFlakes() {
   const root = new THREE.Group(); root.name = 'flakes';
   const layers = [
-    { N: 300, size: 0.075, fall: [0.55, 0.95], sway: 0.35, op: 0.95, spread: 18 },   // near, big, soft
-    { N: 520, size: 0.04, fall: [0.4, 0.7], sway: 0.2, op: 0.8, spread: 30 },        // far, small
+    { N: 600, size: 0.075, fall: [0.55, 0.95], sway: 0.35, op: 0.95, spread: 18 },   // near, big, soft
+    { N: 1040, size: 0.04, fall: [0.4, 0.7], sway: 0.2, op: 0.8, spread: 30 },        // far, small
   ].map((L, li) => {
     const pos = new Float32Array(L.N * 3), ph = new Float32Array(L.N), sp = new Float32Array(L.N);
     for (let i = 0; i < L.N; i++) { pos[i * 3] = (Math.random() - 0.5) * L.spread; pos[i * 3 + 1] = Math.random() * 14; pos[i * 3 + 2] = (Math.random() - 0.5) * L.spread; ph[i] = Math.random() * 6.28; sp[i] = L.fall[0] + Math.random() * (L.fall[1] - L.fall[0]); }
