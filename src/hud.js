@@ -200,18 +200,20 @@ export function createHUD() {
   <div class="layer" id="flashText" hidden><div class="card" style="background:transparent;pointer-events:none"><div class="flash" id="flashLine">サンタさんだ！</div></div></div>
   `);
   const $ = (id) => document.getElementById(id);
-  let subTimer = null, toastTimer = null;
+  let subTimer = null, toastTimer = null, _pt = null, _rk = null, _ew = null, _nk = null;
   const hud = {
     $, canvas: $('game'), orn, btn,
     show(id, on = true) { $(id).hidden = !on; },
     objectives(list) { $('obj').innerHTML = '<h2>Deliveries</h2><ol>' + list.map(o => `<li class="${o.done ? 'done' : ''}">${o.text}</li>`).join('') + '</ol>'; },
-    prompt(text) { const p = $('prompt'); if (!text) { p.hidden = true; return; } p.hidden = false; p.innerHTML = text; },
-    ring(v) { const r = $('ring'); r.hidden = v <= 0; r.style.setProperty('--p', v.toFixed(3)); },
-    eye(v, awake) { $('eye').hidden = !(v > 0.01 || awake); $('eyefill').setAttribute('width', (64 * Math.min(1, v)).toFixed(1)); },
+    // called every frame by the game loop: only touch the DOM when the value changed
+    prompt(text) { const p = $('prompt'); if (!text) { if (!p.hidden) p.hidden = true; _pt = null; return; } if (text !== _pt) { _pt = text; p.innerHTML = text; } if (p.hidden) p.hidden = false; },
+    ring(v) { const r = $('ring'), h = v <= 0, k = h ? '' : v.toFixed(3); if (r.hidden !== h) r.hidden = h; if (k !== _rk) { _rk = k; if (!h) r.style.setProperty('--p', k); } },
+    eye(v, awake) { const e = $('eye'), h = !(v > 0.01 || awake), w = (64 * Math.min(1, v)).toFixed(1); if (e.hidden !== h) e.hidden = h; if (w !== _ew) { _ew = w; $('eyefill').setAttribute('width', w); } },
     noise(level) {
+      const a = Math.min(1, level * 2).toFixed(2), b = `scale(${(0.3 + level * 0.8).toFixed(2)})`, c = Math.min(1, Math.max(0, level - 0.4) * 2).toFixed(2), d = `scale(${(0.5 + level * 0.6).toFixed(2)})`;
+      const k = a + b + c + d; if (k === _nk) return; _nk = k;
       const spans = $('noise').children;
-      spans[0].style.opacity = Math.min(1, level * 2).toFixed(2); spans[0].style.transform = `scale(${(0.3 + level * 0.8).toFixed(2)})`;
-      spans[1].style.opacity = Math.min(1, Math.max(0, level - 0.4) * 2).toFixed(2); spans[1].style.transform = `scale(${(0.5 + level * 0.6).toFixed(2)})`;
+      spans[0].style.opacity = a; spans[0].style.transform = b; spans[1].style.opacity = c; spans[1].style.transform = d;
     },
     say(who, text, ms = 3800, kid = false) {
       const s = $('sub'); s.hidden = false; s.innerHTML = `<span class="who ${kid ? 'kid' : ''}">${who}</span>${text}`;

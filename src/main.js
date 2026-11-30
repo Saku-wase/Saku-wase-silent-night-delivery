@@ -38,14 +38,16 @@ post.uniforms.lampPos.value[5].copy((scene.getObjectByName('archLamp') || { posi
 const moon = new THREE.DirectionalLight(0x7088b0, 0.9); moon.position.set(22, 30, -20); moon.target.position.set(3, 0, 3); scene.add(moon, moon.target);
 const skyFill = new THREE.HemisphereLight(0x405880, 0x1a1208, 0.6); scene.add(skyFill);
 const puddles = createPuddles(scene, [moon, skyFill, ...ext.lamps]);
+post.pre = puddles.renderReflection;   // reflection rendered before the main pass (see puddles.js)
 
 // ---- graphics quality (src/quality.js): applies live on 'qualitychange'
 let _shadowOn = null, _shadowTy = null;
 function applyQuality() {
   const cfg = post.setLevel(getQuality());
-  const rtp = puddles.mesh.getRenderTarget(); if (rtp) rtp.setSize(cfg.puddle[0], cfg.puddle[1]);
+  const rtp = puddles.mesh.getRenderTarget(); if (rtp && (rtp.width !== cfg.puddle[0] || rtp.height !== cfg.puddle[1])) rtp.setSize(cfg.puddle[0], cfg.puddle[1]);
   const ms = [256, 256, 1024][cfg.shadow];
   for (const k in lights) { const l = lights[k]; if (l.isLight && l.castShadow && l.shadow.mapSize.x !== ms && cfg.shadow > 0) { l.shadow.mapSize.set(ms, ms); if (l.shadow.map) { l.shadow.map.dispose(); l.shadow.map = null; } } }
+  // shadow on/off and the shadow filter are part of every lit program's key: re-resolve materials only when that really changed (all variants are prewarmed, see prewarm())
   if (_shadowOn !== cfg.shadow > 0 || _shadowTy !== cfg.shadow) { _shadowOn = cfg.shadow > 0; _shadowTy = cfg.shadow; scene.traverse(o => { const mm = o.material; if (mm) (Array.isArray(mm) ? mm : [mm]).forEach(x => { x.needsUpdate = true; }); }); }
 }
 window.addEventListener('qualitychange', applyQuality);
@@ -97,7 +99,7 @@ const handPresent = new THREE.Group(); hand.add(handPresent); handPresent.positi
 // rigged arm (public/models/fparms.glb, src/viewmodel.js) replaces the procedural glove above once it has loaded; that one stays as the fallback
 const vm = createViewmodel(camera, handPresent);
 scene.add(vm.climbRoot);
-vm.load().catch(e => console.warn('viewmodel: using the procedural hand', e));
+const vmLoaded = vm.load().catch(e => console.warn('viewmodel: using the procedural hand', e));
 const glove = new THREE.PointLight(0xffa060, 0.09, 0.6, 2); camera.add(glove); glove.position.set(0.1, 0.1, -0.3);
 
 // Santa as seen in the photo
@@ -115,7 +117,7 @@ const avatar = new THREE.Group(); scene.add(avatar); avatar.visible = false;
 
 const interior = new THREE.Group(); interior.name = 'interior'; scene.add(interior);
 // modelled props, Emily's body and Santa's figure for the photograph
-loadProps(scene, level).then(res => {
+const propsLoaded = loadProps(scene, level).then(res => {
   if (res.emily) child.attachModel(res.emily);
   if (res.santa) {
     const r = res.santa.scene; r.traverse(o => { if (o.isMesh) o.castShadow = Math.max(...new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3()).toArray()) >= 0.12; });
@@ -130,7 +132,7 @@ loadProps(scene, level).then(res => {
   const skip = new Set([camera, avatar, vm.climbRoot, stranger2, interior]);
   for (const o of [...scene.children]) {
     if (o.isLight || skip.has(o)) continue;
-    if (o !== level.root && !(!o.visible && o.getObjectByProperty('isPointLight', true))) { const b = new THREE.Box3().setFromObject(o); if (b.isEmpty() || b.min.x < 0.05 || b.max.x > 11.5 || b.min.z < 0.3 || b.max.z > 11.5 || b.max.y >= 6.5) continue; }
+    if (o !== level.root && !o.userData.interior && !(!o.visible && o.getObjectByProperty('isPointLight', true))) { const b = new THREE.Box3().setFromObject(o); if (b.isEmpty() || b.min.x < 0.05 || b.max.x > 11.5 || b.min.z < 0.3 || b.max.z > 11.5 || b.max.y >= 6.5) continue; }
     interior.attach(o);
   }
 });
@@ -197,7 +199,8 @@ hud.$('vol').value = 0.8; hud.$('vol').addEventListener('input', (e) => A.setVol
 hud.$('btnResume').addEventListener('click', () => pause(false));
 hud.$('btnRestart').addEventListener('click', () => location.reload());
 
-hud.$('btnStart').addEventListener('click', () => {
+let gameReady = false;
+function startGame() {
   A.initAudio(); A.musicBox(0, 1);
   hud.show('title', false); hud.show('hud');
   G.phase = 'street'; player.place(START.x, START.z, START.yaw); player.crouch = false; player.eye = 1.55; objectives();
@@ -209,7 +212,8 @@ hud.$('btnStart').addEventListener('click', () => {
     radio('高架をくぐった先、<b>28番地</b>の家に梯子を立てておいた。屋根にのぼれ。', 4200);
     radio('この辺りは物騒だ。寄り道するな。走るなよ、鈴の音はよく響く。', 4200);
   }, 1200);
-});
+}
+hud.$('btnStart').addEventListener('click', () => { if (gameReady) startGame(); });
 hud.$('btnLetter').addEventListener('click', () => { hud.show('letter', false); G.state = 'play'; lock(); if (G.afterLetter) { const f = G.afterLetter; G.afterLetter = null; f(); } });
 hud.$('btnRetry').addEventListener('click', () => {
   hud.show('caught', false); hud.show('hud'); post.uniforms.color.value = 0; post.uniforms.danger.value = 0;
@@ -227,7 +231,7 @@ function showLetter(text, after) {
 }
 
 // ---------- interaction ----------
-const ray = new THREE.Raycaster(); ray.far = 2.1;
+const ray = new THREE.Raycaster(); ray.far = 2.1; const _c0 = new THREE.Vector2(0, 0);
 const LOCKED = {
   cellar: '地下室の扉。鍵がかかっている。<br>……下から、オルゴールの音がする？',
   front_out: '28番地。玄関には鍵がかかっている。<br>サンタは煙突から入るものだ。',
@@ -240,7 +244,7 @@ const LOCKED = {
   mirror: '赤いローブの新人サンタが映っている。<br>顔色が悪い。',
 };
 function interact(dt) {
-  ray.setFromCamera(new THREE.Vector2(0, 0), camera);
+  ray.setFromCamera(_c0, camera);
   const hit = ray.intersectObjects(level.interact, false)[0];
   const a = hit ? hit.object.userData.action : null;
   const press = G.eHeld && !G.ePrev; G.ePrev = G.eHeld;
@@ -502,15 +506,15 @@ child.onBack = () => { radio(['……戻ったな。心臓に悪い。', '寝た
 child.onStir = () => { if (child.stirs === 1) radio('……待て。動くな。寝返りだ。', 3000); };
 
 // ---------- loop ----------
+const flick = (t, k) => Math.sin(t * k) * 0.5 + Math.sin(t * k * 2.37 + 1.3) * 0.3 + Math.sin(t * k * 5.1) * 0.2;
 let last = performance.now();
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000); last = now; G.t += dt;
   const t = G.t;
   // flicker
-  const n = (k) => Math.sin(t * k) * 0.5 + Math.sin(t * k * 2.37 + 1.3) * 0.3 + Math.sin(t * k * 5.1) * 0.2;
-  lights.fire.intensity = 7.5 + n(7) * 1.6; lights.tree.intensity = 6 + n(9) * 0.6; lights.nursery.intensity = 2.4 + n(6) * 0.4;
-  refs.embers.material.color.setHSL(0.05, 1, 0.45 + n(5) * 0.06);
+  lights.fire.intensity = 7.5 + flick(t, 7) * 1.6; lights.tree.intensity = 6 + flick(t, 9) * 0.6; lights.nursery.intensity = 2.4 + flick(t, 6) * 0.4;
+  refs.embers.material.color.setHSL(0.05, 1, 0.45 + flick(t, 5) * 0.06);
   { // phase culling: house geometry and its lights only while inside / descending
     const inHouse = G.phase === 'inside' || G.state === 'descend';
     // A1: interior culled while outside, except when the facade is close (<8 m) and in view, so the front sashes show the room behind them
@@ -530,7 +534,7 @@ function frame(now) {
     interior.visible = inHouse || near || (player.pos.x > -0.5 && player.pos.x < 11.5 && player.pos.z > -1.0 && player.pos.z < 11.5);
     for (const k in lights) { const l = lights[k]; if (k === 'amb' || !l.isLight) continue; if (l.userData.i0 === undefined) l.userData.i0 = l.intensity; if (!inHouse) l.intensity = 0; else if (k !== 'fire' && k !== 'tree' && k !== 'nursery') l.intensity = l.userData.i0; }
   }
-  refs.candleFlames.forEach((f, i) => { f.scale.y = 1 + Math.sin(t * 13 + i) * 0.3; });
+  for (let i = 0; i < refs.candleFlames.length; i++) refs.candleFlames[i].scale.y = 1 + Math.sin(t * 13 + i) * 0.3;
 
   player.locked = vm.locked;
   if (G.state === 'play') {
@@ -570,10 +574,10 @@ function frame(now) {
     // Emily's scripted walk: some time after the first present she goes upstairs to check her stocking
     if (G.patrolT > 0 && child.state === 'sleep') { G.patrolT -= dt; if (G.patrolT <= 0) { G.patrolDone = true; child.patrol('n_stock'); } }
     if (G.hide) hideView(dt);
-    refs.dollHeads.forEach((h, i) => {
-      const target = inN ? Math.atan2(player.pos.x - h.position.x, player.pos.z - h.position.z) : Math.PI / 2;
+    for (let i = 0; i < refs.dollHeads.length; i++) {
+      const h = refs.dollHeads[i], target = inN ? Math.atan2(player.pos.x - h.position.x, player.pos.z - h.position.z) : Math.PI / 2;
       h.rotation.y += (target - h.rotation.y) * Math.min(1, dt * (0.6 + i * 0.15));
-    });
+    }
     // ambience
     const inParlour = room === 'parlour';
     G.crackT -= dt; if (G.crackT < 0) { G.crackT = 0.08 + Math.random() * 0.4; A.crackle(inParlour ? 1 : 0.25); }
@@ -638,12 +642,59 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 
-if (DEBUG) {
-  window.__snd = {
+
+// ---------- shader prewarm ----------
+// Every program the game can ask for is built once, behind the title screen, so nothing compiles mid-play. A program's key depends on:
+// the light count (kept constant: lights are never hidden, only dimmed -- Emily's candle lives at the scene root), scene.fog type (street / house),
+// shadowMap enabled + type (the three quality levels), receiveShadow and the material itself. So: every (quality level x fog) is rendered once with
+// everything visible (also fills the shadow-depth programs and the post/SMAA passes), then the real state is put back.
+puddles.collectLights(scene);   // same light set in the puddle-reflection pass as in the main pass (one render state, no lights-version churn)
+// run fn() with the whole scene temporarily visible / un-culled, the given quality level and fog; the real state is put back afterwards (synchronous, so no frame sees it)
+function withAllVisible(q, fog, fn) {
+  const saved = [], keep = { fog: scene.fog, q: getQuality() };
+  scene.traverse(o => { saved.push(o, o.visible, o.frustumCulled); o.visible = true; o.frustumCulled = false; });
+  const sh = []; for (const k in lights) { const l = lights[k]; if (l.isLight && l.castShadow) sh.push(l, l.shadow.autoUpdate, l.shadow.needsUpdate); }
+  try {
+    post.setLevel(q); scene.fog = fog;
+    for (let i = 0; i < sh.length; i += 3) { sh[i].shadow.autoUpdate = true; sh[i].shadow.needsUpdate = true; }
+    post.renderer.shadowMap.needsUpdate = true;
+    return fn();
+  } finally {
+    for (let i = 0; i < saved.length; i += 3) { saved[i].visible = saved[i + 1]; saved[i].frustumCulled = saved[i + 2]; }
+    for (let i = 0; i < sh.length; i += 3) { sh[i].shadow.autoUpdate = sh[i + 1]; sh[i].shadow.needsUpdate = sh[i + 2]; }
+    scene.fog = keep.fog; post.setLevel(keep.q); post.renderer.shadowMap.needsUpdate = false;
+  }
+}
+const emptyScene = new THREE.Scene();
+function prewarm() {
+  const t0 = performance.now(), btn = hud.$('btnStart'), en = btn.querySelector('.en'), label = en ? en.textContent : '', R = post.renderer;
+  btn.disabled = true; if (en) en.textContent = 'Preparing…';
+  const pending = [], steps = [];
+  for (const q of ['high', 'low', 'medium']) {
+    // every material x (street / house fog) for this level: renderer.compileAsync builds all programs (even of hidden objects); the link runs on the driver's compile threads
+    for (const f of [fogOut, fogIn]) steps.push(() => { pending.push(withAllVisible(q, f, () => R.compileAsync(scene, camera))); });
+  }
+  // Linking is not the only first-use cost: shadow-depth programs only exist once a shadow map is rendered, and drivers finish shaders at the first draw.
+  // So every (level x fog) also gets one real draw of the whole scene into a tiny target of the same format / MSAA, then the post / bloom / SMAA passes once per level.
+  for (const q of ['high', 'low', 'medium']) {
+    steps.push(() => { const t = post.tinyTarget(q); for (const f of [fogOut, fogIn]) withAllVisible(q, f, () => { R.setRenderTarget(t); R.render(scene, camera); R.setRenderTarget(null); }); t.dispose(); t.depthTexture.dispose(); });
+    steps.push(() => withAllVisible(q, fogOut, () => post.render(emptyScene, camera)));
+  }
+  return new Promise((res) => {
+    let i = 0;
+    const next = () => {
+      if (i < steps.length) { try { steps[i++](); } catch (e) { console.warn('prewarm', e); } setTimeout(next, 0); return; }
+      Promise.all(pending).catch(() => {}).then(() => { btn.disabled = false; if (en) en.textContent = label; gameReady = true; prewarm.ms = performance.now() - t0; res(); });
+    };
+    setTimeout(next, 0);
+  });
+}
+const prewarmed = Promise.all([propsLoaded, vmLoaded]).then(() => new Promise(r => setTimeout(r, 50))).then(() => prewarm());
+
+if (DEBUG) { window.__snd = {   // scripts wait for __snd.ready (set once everything is prewarmed) so they start on a settled page
     voiceDebug: A.voiceDebug, voiceTrigger: A.voiceTrigger, voiceRender: A.voiceRender, G, interior, farList: () => _far, player, child, vm, level, camera, renderer: post.renderer, scene,
-    start() { hud.$('btnStart').click(); },
+    ready: false, start() { startGame(); }, prewarmMs: () => prewarm.ms,
     tp(x, z, yaw = 0, y) { player.place(x, z, yaw, y ?? (player.pos.y)); },
     caught, finish, startRoof, startClimb, enterHide, hides: level.hides, inside() { G.state = 'descend'; G.descT = 2.1; },
     done() { G.tree = G.stocking = G.letterRead = true; refs.presentTree.visible = refs.stockingPresent.visible = true; objectives(); },
-  };
-}
+  }; prewarmed.then(() => { window.__snd.ready = true; }); }

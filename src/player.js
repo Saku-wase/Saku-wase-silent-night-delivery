@@ -86,6 +86,6 @@ export function createPlayer(camera, colliders) {
     camera.position.set(p.pos.x, p.pos.y + p.eye + bobY, p.pos.z);
     camera.rotation.set(p.pitch, p.yaw, p.running ? Math.sin(p.bob * 0.5) * 0.012 : 0, 'YXZ');
   };
-  p.eyePos = () => new THREE.Vector3(p.pos.x, p.pos.y + p.eye, p.pos.z);
+  p.eyePos = (v = new THREE.Vector3()) => v.set(p.pos.x, p.pos.y + p.eye, p.pos.z);
   return p;
 }

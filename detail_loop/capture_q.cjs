@@ -6,7 +6,7 @@ const INT=[['int_parlour',3.9,5.0,0, 1.4,0.7,1.8],['int_hall',5.0,0.8,0, 5.3,1.2
 (async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const p=await b.newPage({viewport:{width:1280,height:720}});
 p.on('pageerror',e=>console.log('PAGEERR',e.message));
-await p.goto('http://localhost:'+PORT+'/?debug&q='+Q+(RAW?'&nograde':''),{timeout:180000,waitUntil:'commit'});await p.waitForFunction(()=>window.__snd,null,{timeout:120000});await p.waitForTimeout(1500);
+await p.goto('http://localhost:'+PORT+'/?debug&q='+Q+(RAW?'&nograde':''),{timeout:180000,waitUntil:'commit'});await p.waitForFunction(()=>window.__snd&&window.__snd.ready!==false,null,{timeout:600000});await p.waitForTimeout(1500);
 await p.evaluate(()=>{__snd.start();});await p.waitForTimeout(6000);
 await p.evaluate(()=>{document.getElementById('hud').style.display='none';__snd.player.hidden=true;});
 for(const [n,x,z,y,yaw,pitch] of EXT){await p.evaluate(([x,z,y,yaw,pitch])=>{__snd.tp(x,z,yaw,y);__snd.player.pitch=pitch;__snd.player.crouch=false;},[x,z,y,yaw,pitch]);await p.waitForTimeout(1500);await p.screenshot({path:`${OUT}/${n}.png`});}

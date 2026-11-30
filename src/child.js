@@ -17,7 +17,7 @@ export function createChild(scene, refs, occluders, nav) {
   const lieHead = new THREE.Group(); lieHead.position.set(refs.sx + 0.62, 0.98, refs.sz + 0.02); scene.add(lieHead);
   { const s = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), mat); s.rotation.y = Math.PI; lieHead.add(s); const b = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.05, 0.05), red); b.position.set(0, 0.13, 0.04); lieHead.add(b); }
   // standing / walking
-  const body = new THREE.Group(); body.visible = false; scene.add(body);
+  const body = new THREE.Group(); body.visible = false; body.userData.interior = true; scene.add(body);   // interior: main.js parents it under the culled house group
   const gown = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.3, 0.95, 9), lace); gown.position.y = 0.48; body.add(gown);
   let armL = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.03, 0.42, 5), lace); armL.position.set(-0.15, 0.78, 0); armL.rotation.z = 0.15; body.add(armL);
   let armR = armL.clone(); armR.position.x = 0.15; armR.rotation.z = -0.15; body.add(armR);
@@ -29,7 +29,9 @@ export function createChild(scene, refs, occluders, nav) {
   const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.05, 0.12, 6), new THREE.MeshLambertMaterial({ color: 0x8a6a2a })); stick.position.set(0.17, 0.62, -0.16); body.add(stick);
   const wax = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.14, 6), new THREE.MeshLambertMaterial({ color: 0xe8dcc0 })); wax.position.set(0.17, 0.74, -0.16); body.add(wax);
   const flame = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.04, 0.02), new THREE.MeshBasicMaterial({ color: 0xffd27a })); flame.position.set(0.17, 0.84, -0.16); body.add(flame);
-  const candle = new THREE.PointLight(0xffb060, 0, 5, 1.6); candle.position.set(0.17, 0.9, -0.2); body.add(candle);
+  // the candle light lives at the scene root and follows the body: a light under a hidden group drops out of the renderer's light list,
+  // and a changing light count recompiles every lit shader. Intensity 0 keeps it constant.
+  const candle = new THREE.PointLight(0xffb060, 0, 5, 1.6); scene.add(candle);
 
   // waypoint graph
   const N = {}; nav.nodes.forEach(([k, x, z, f]) => { N[k] = { k, x, z, y: f ? FL2 : 0, f, adj: [] }; });
@@ -51,7 +53,7 @@ export function createChild(scene, refs, occluders, nav) {
     onStir: null, onWake: null, onGetUp: null, onTalk: null, onBack: null,
     get up() { return body.visible; },
     get head() { return body.visible ? walkHead : lieHead; },
-    headPos() { const v = new THREE.Vector3(); (body.visible ? walkHead : lieHead).getWorldPosition(v); return v; },
+    headPos(v = new THREE.Vector3()) { (body.visible ? walkHead : lieHead).getWorldPosition(v); return v; },
     reset(firstSleep = 12) {
       c.state = 'sleep'; c.timer = firstSleep; c.gauge = 0; c.noise = 0; c.yaw = c.targetYaw = 0.55; c.path = []; c.returning = false;
       body.visible = false; lieHead.visible = true; refs.blanket.visible = true; refs.blanket.position.y = 0.62; setFace(false);
@@ -124,15 +126,17 @@ export function createChild(scene, refs, occluders, nav) {
   const LOOK = { window: 0.13, tree: -0.17, fireplace: 0.75, door: -1.5, room: 0.3 };
   const scanOrder = [['room', 'tree'], ['fireplace', 'room'], ['door', 'tree'], ['tree', 'fireplace'], ['room', 'door']]; let scanI = 0, scan = null;
 
+  const _eye = new THREE.Vector3(), _to = new THREE.Vector3(), _fw = new THREE.Vector3(), _hp = new THREE.Vector3(), _hits = [];
   function canSee(player, from, fwdYaw, range, fov) {
     if (!player || player.hidden) return false;
-    const eye = player.eyePos(), to = eye.clone().sub(from), d = to.length();
+    player.eyePos(_eye); _to.subVectors(_eye, from); const d = _to.length();
     if (d > range) return false;
-    const fwd = new THREE.Vector3(-Math.sin(fwdYaw), 0, -Math.cos(fwdYaw));
-    const flat = to.clone().setY(0); if (flat.lengthSq() < 1e-4) return true;
-    if (Math.acos(Math.max(-1, Math.min(1, flat.normalize().dot(fwd)))) > fov) return false;
-    ray.set(from, to.clone().normalize()); ray.far = d - 0.3;
-    return ray.intersectObjects(occluders, false).length === 0;
+    _fw.set(-Math.sin(fwdYaw), 0, -Math.cos(fwdYaw));
+    const fl = Math.hypot(_to.x, _to.z); if (fl * fl < 1e-4) return true;
+    if (Math.acos(Math.max(-1, Math.min(1, (_to.x * _fw.x + _to.z * _fw.z) / fl))) > fov) return false;
+    ray.set(from, _to.normalize()); ray.far = d - 0.3;
+    for (let i = 0; i < occluders.length; i++) { _hits.length = 0; occluders[i].raycast(ray, _hits); if (_hits.length) return false; }   // first hit is enough; no sorted result arrays
+    return true;
   }
 
   c.update = (dt, player, lightMul, t) => {
@@ -184,6 +188,7 @@ export function createChild(scene, refs, occluders, nav) {
 
     // body motion
     candle.intensity = body.visible ? 0.7 + Math.sin(t * 13) * 0.08 + Math.sin(t * 7.3) * 0.05 : 0; flame.scale.y = 1 + Math.sin(t * 15) * 0.3;
+    if (body.visible) { const cf = Math.cos(c.facing), sf = Math.sin(c.facing); candle.position.set(c.pos.x + 0.17 * cf - 0.2 * sf, c.pos.y + 0.9, c.pos.z - 0.17 * sf - 0.2 * cf); }
     if (body.visible) {
       const fy = floorAt(c.pos.x, c.pos.z, c.pos.y); c.pos.y += (fy - c.pos.y) * Math.min(1, dt * 10);
       const moving = c.state === 'walk' && c.path.length;
@@ -199,9 +204,9 @@ export function createChild(scene, refs, occluders, nav) {
 
     // sight
     if (player) {
-      if (c.state === 'awake') c.sees = canSee(player, c.headPos().add(new THREE.Vector3(0, 0.05, 0)), c.yaw, LIE_DIST, LIE_FOV);
+      if (c.state === 'awake') { c.headPos(_hp); _hp.y += 0.05; c.sees = canSee(player, _hp, c.yaw, LIE_DIST, LIE_FOV); }
       else if (body.visible && c.state !== 'getup') {
-        c.sees = canSee(player, c.headPos(), c.facing + c.look, WALK_DIST, WALK_FOV);
+        c.sees = canSee(player, c.headPos(_hp), c.facing + c.look, WALK_DIST, WALK_FOV);
         const close = Math.hypot(player.pos.x - c.pos.x, player.pos.z - c.pos.z);
         if (c.sees && close < 1.4) fill = 3; else if (c.sees && close < 3) fill = 1.4;
         if (c.sees && c.gauge > 0.3 && c.state !== 'alert') { c.state = 'alert'; c.alertT = 0; }

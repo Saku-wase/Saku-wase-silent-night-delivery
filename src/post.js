@@ -131,7 +131,7 @@ export function createPost(canvas) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   const lin = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter };
-  let rt = null, rt2 = null, bA, bB, bC, bD;
+  let rt = null, rt2 = null, bA, bB, bC, bD, smaa = null;
   const uniforms = {
     tDiffuse: { value: null }, tDepth: { value: null }, cn: { value: 0.05 }, cf: { value: 200 }, res: { value: new THREE.Vector2(RES_W, RES_H) }, time: { value: 0 },
     exposure: { value: 1 }, raw: { value: /[?&](raw|nograde)/.test(location.search) ? 1 : 0 }, flash: { value: 0 }, fade: { value: 0 }, color: { value: 0 }, photo: { value: 0 }, danger: { value: 0 }, invProj: { value: new THREE.Matrix4() }, camWorld: { value: new THREE.Matrix4() }, mist: { value: 1 }, lampPos: { value: [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector3(0, -99, 0)) },
@@ -143,7 +143,6 @@ export function createPost(canvas) {
   const brightU = { tex: { value: null }, exposure: uniforms.exposure }, blurU = { tex: { value: null }, dir: { value: new THREE.Vector2() } };
   const brightS = mk(BRIGHT_FS, brightU), blurS = mk(BLUR_FS, blurU);
   const oc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  const smaa = new SMAAPass(RES_W, RES_H); smaa.renderToScreen = true;
   let cfg = LV.medium, W = RES_W, H = RES_H;
 
   function blur(src, dst, horiz) {
@@ -152,17 +151,22 @@ export function createPost(canvas) {
   }
   const mkRT = (w, h, o = {}) => new THREE.WebGLRenderTarget(Math.max(1, w | 0), Math.max(1, h | 0), { ...lin, depthBuffer: false, ...o });
 
+  // every level owns its render targets and SMAA pass: created once on first use, then only swapped (a switch allocates nothing and compiles nothing)
+  const sets = {};
+  function mkSet(q) {
+    const c = LV[q], W = Math.round(RES_W * c.dpr), H = Math.round(RES_H * c.dpr);
+    const sw = Math.round(RES_W * c.scale * c.dpr), sh = Math.round(RES_H * c.scale * c.dpr), r = { cfg: c, W, H };
+    r.rt = new THREE.WebGLRenderTarget(sw, sh, { ...lin, samples: c.samples }); r.rt.depthTexture = new THREE.DepthTexture(sw, sh);
+    r.rt2 = mkRT(W, H, { depthBuffer: false });
+    r.bA = mkRT(sw / 4, sh / 4); r.bB = mkRT(sw / 4, sh / 4); r.bC = mkRT(sw / 8, sh / 8); r.bD = mkRT(sw / 8, sh / 8);
+    if (c.smaa) { r.smaa = new SMAAPass(W, H); r.smaa.renderToScreen = true; }
+    return r;
+  }
   function setLevel(q) {
-    cfg = LV[q] || LV.medium;
-    W = Math.round(RES_W * cfg.dpr); H = Math.round(RES_H * cfg.dpr);
-    renderer.setSize(W, H, false);
-    const sw = Math.round(RES_W * cfg.scale * cfg.dpr), sh = Math.round(RES_H * cfg.scale * cfg.dpr);
-    if (rt) { rt.dispose(); rt.depthTexture.dispose(); rt2.dispose(); bA.dispose(); bB.dispose(); bC.dispose(); bD.dispose(); }
-    rt = new THREE.WebGLRenderTarget(sw, sh, { ...lin, samples: cfg.samples });
-    rt.depthTexture = new THREE.DepthTexture(sw, sh);
-    rt2 = mkRT(W, H, { depthBuffer: false });
-    bA = mkRT(sw / 4, sh / 4); bB = mkRT(sw / 4, sh / 4); bC = mkRT(sw / 8, sh / 8); bD = mkRT(sw / 8, sh / 8);
-    smaa.setSize(W, H);
+    const S = sets[q] || (sets[q] = mkSet(LV[q] ? q : 'medium'));
+    cfg = S.cfg; W = S.W; H = S.H;
+    if (renderer.domElement.width !== W || renderer.domElement.height !== H) renderer.setSize(W, H, false);
+    ({ rt, rt2, bA, bB, bC, bD } = S); smaa = S.smaa || null;
     uniforms.tDiffuse.value = rt.texture; uniforms.tDepth.value = rt.depthTexture; uniforms.res.value.set(W, H);
     uniforms.tBloomA.value = bA.texture; uniforms.tBloomB.value = bD.texture;
     uniforms.aoOn.value = cfg.ao; uniforms.aoN.value = cfg.aoN; uniforms.bloomS.value = cfg.bloomS; uniforms.bloomW.value = cfg.bloomW; uniforms.volOn.value = cfg.vol; uniforms.coneK.value = cfg.coneK;
@@ -172,17 +176,21 @@ export function createPost(canvas) {
     return cfg;
   }
   setLevel('medium');
+  for (const q in LV) sets[q] || (sets[q] = mkSet(q));   // all levels up front (SMAA's lookup images load asynchronously; GL storage is only allocated on first use)
   return {
-    renderer, uniforms, setLevel, get cfg() { return cfg; },
+    renderer, uniforms, setLevel, get cfg() { return cfg; }, pre: null,
+    // a 16x9 target with the same format / MSAA / depth texture as the level's scene target (for prewarming first draws without paying for full-size pixels)
+    tinyTarget(q) { const t = new THREE.WebGLRenderTarget(16, 9, { ...lin, samples: LV[q].samples }); t.depthTexture = new THREE.DepthTexture(16, 9); return t; },   // pre(renderer, scene, camera): runs before the main scene pass (puddle reflection)
     render(scene, camera) {
       uniforms.invProj.value.copy(camera.projectionMatrixInverse); uniforms.camWorld.value.copy(camera.matrixWorld); uniforms.cn.value = camera.near; uniforms.cf.value = camera.far;
+      if (this.pre) this.pre(renderer, scene, camera);
       renderer.setRenderTarget(rt); renderer.render(scene, camera);
       if (cfg.bloomW > 0) {
         brightU.tex.value = rt.texture; renderer.setRenderTarget(bA); renderer.render(brightS, oc);
         blur(bA, bB, true); blur(bB, bA, false);
         blur(bA, bC, true); blur(bC, bD, false); blur(bD, bC, true); blur(bC, bD, false);
       }
-      if (cfg.smaa) { renderer.setRenderTarget(rt2); renderer.render(postScene, oc); renderer.setRenderTarget(null); smaa.render(renderer, null, rt2); }
+      if (cfg.smaa && smaa) { renderer.setRenderTarget(rt2); renderer.render(postScene, oc); renderer.setRenderTarget(null); smaa.render(renderer, null, rt2); }
       else { renderer.setRenderTarget(null); renderer.render(postScene, oc); }
     },
   };

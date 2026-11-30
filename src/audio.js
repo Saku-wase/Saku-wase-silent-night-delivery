@@ -355,7 +355,7 @@ function voiceShriek() {   // "SAN-ta!" — delighted
 }
 
 // ---- scheduler ----
-const V = { prev: null, sleepT: 6, breathT: 2, callT: 3, sig: '', peak: 0, dbg: null, nodeT: 0, pathCache: null };
+const V = { prev: null, sleepT: 6, breathT: 2, callT: 3, sig: '', peak: 0, dbg: null, nodeT: 0, pathCache: null, routeT: 0 };
 const rand = (a, b) => a + Math.random() * (b - a);
 export function voiceTrigger(kind) { if (!ctx) return; ({ breath: vBreath, mumble: vMumble, hum: vHum, whimper: vWhimper, call: vCall, giggle: vGiggle, gasp: vGasp, shriek: voiceShriek })[kind](); }
 
@@ -363,12 +363,17 @@ export function voiceTrigger(kind) { if (!ctx) return; ({ breath: vBreath, mumbl
 const NV = {}; NAV_NODES.forEach(([k, x, z, f]) => { NV[k] = { k, x, z, y: f ? FL2 : 0, adj: [], room: roomAt(x, z, f ? FL2 : 0) }; });
 NAV_EDGES.forEach(([a, b]) => { NV[a].adj.push(NV[b]); NV[b].adj.push(NV[a]); });
 const d3 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z) + Math.abs(a.y - b.y);
+const NV_LIST = Object.values(NV);
 function nearestNode(x, z, y) {
   let best = null, bd = 1e9; const st = stairAt(x, z);
-  for (const n of Object.values(NV)) { const d = Math.hypot(n.x - x, n.z - z) + Math.abs(n.y - y) * (st ? 1 : 3); if (d < bd) { bd = d; best = n; } }
+  for (const n of NV_LIST) { const d = Math.hypot(n.x - x, n.z - z) + Math.abs(n.y - y) * (st ? 1 : 3); if (d < bd) { bd = d; best = n; } }
   return best;
 }
+const _pathMemo = new Map();   // the graph is static: memoise by node pair
 function navPath(from, to) {
+  const key = from.k + '>' + to.k; let hit = _pathMemo.get(key); if (!hit) { hit = navPathSearch(from, to); _pathMemo.set(key, hit); } return hit;
+}
+function navPathSearch(from, to) {
   const dd = new Map([[from, 0]]), prev = new Map(), open = [from];
   while (open.length) {
     open.sort((a, b) => dd.get(a) - dd.get(b)); const u = open.shift(); if (u === to) break;
@@ -413,19 +418,21 @@ export function voiceRoute(her, pl) {
 }
 
 const _fwd = new Vector3(), _up = new Vector3();
-const setP = (param, v, tc = 0.06) => param.setTargetAtTime(v, ctx.currentTime, tc);
+const setP = (param, v, tc = 0.06) => { if (param._v === v) return; param._v = v; param.setTargetAtTime(v, ctx.currentTime, tc); };   // skip automation events when the value did not change
 export function voiceDebug(resetPeak) {
   const d = V.dbg; if (!d) return null; if (resetPeak) V.peak = 0;
   return { ...d, directPannerGain: d.directGain * invGain(d.directDist), peak: V.peak };
 }
 // called every frame. head = Emily's head world position, listener = camera, active = she may speak (inside the house, in play)
+const _her = new Vector3(), _pl = new Vector3(); let _routeAct = null;
 export function voiceUpdate(dt, child, player, camera, active) {
-  const her = child.headPos(), pl = camera.getWorldPosition(new Vector3());
+  const her = child.headPos(_her); camera.getWorldPosition(_pl); const pl = _pl;
   her.fy = child.pos.y; pl.fy = player.pos.y;
-  const r = voiceRoute(her, pl);
+  // the path search over the nav graph runs at ~5 Hz (or at once when she may start/stop speaking); positions below still follow every frame
+  V.routeT -= dt;
+  if (!V.dbg || V.routeT <= 0 || _routeAct !== active) { V.routeT = 0.2; _routeAct = active; V.dbg = voiceRoute(her, pl); if (!active) { V.dbg.silent = true; V.dbg.directGain = V.dbg.portalGain = 0; } }
+  const r = V.dbg;
   r.directDist = Math.hypot(her.x - pl.x, her.y - pl.y, her.z - pl.z);
-  if (!active) { r.silent = true; r.directGain = r.portalGain = 0; }
-  V.dbg = r;
   if (!ctx) return;
   // listener = camera
   const L = ctx.listener; camera.getWorldDirection(_fwd); _up.set(0, 1, 0).applyQuaternion(camera.quaternion);

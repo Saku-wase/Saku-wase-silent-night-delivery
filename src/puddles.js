@@ -121,8 +121,25 @@ export function createPuddles(scene, lights) {
   r.renderOrder = 2;
   scene.add(r);
   lights.forEach(l => l.layers.enable(2));
+  // The reflection used to render from inside the main pass (Reflector.onBeforeRender), i.e. as a nested render call with its own light state;
+  // every shared material then saw a different lights version each call and rebuilt its program parameters twice per frame.
+  // Rendering it before the main pass (same render state, same light set -- see enableLightLayers) removes that churn.
+  const reflect = r.onBeforeRender; r.onBeforeRender = () => {};
+  const fr = new THREE.Frustum(), pm = new THREE.Matrix4(), sph = new THREE.Sphere();
+  const inReflection = new Set(lights), others = [], saved = [];
   return {
     mesh: r,
+    // call once every light exists: lights that were never part of the reflection (ambient, house lamps, glove, candle ...) are kept in the pass at intensity 0
+    // so the light *count* matches the main pass, and the picture is the same as when they were left out
+    collectLights(sc) { others.length = 0; sc.traverse(o => { if (o.isLight && !inReflection.has(o)) { o.layers.enable(2); others.push(o); } }); },
+    renderReflection(renderer, sc, camera) {
+      if (!r.visible) return;
+      camera.updateMatrixWorld(); r.updateMatrixWorld();
+      fr.setFromProjectionMatrix(pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      if (!fr.intersectsSphere(sph.copy(geo.boundingSphere).applyMatrix4(r.matrixWorld))) return;
+      for (let i = 0; i < others.length; i++) { saved[i] = others[i].intensity; others[i].intensity = 0; }
+      try { reflect(renderer, sc, camera); } finally { for (let i = 0; i < others.length; i++) others[i].intensity = saved[i]; }
+    },
     update(t, fog) {
       mat.uniforms.time.value = t;
       if (fog) { mat.uniforms.fogColor.value.copy(fog.color); mat.uniforms.fogDensity.value = fog.density ?? 0.05; }
