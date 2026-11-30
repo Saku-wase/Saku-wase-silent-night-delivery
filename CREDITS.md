@@ -33,4 +33,4 @@ Cinzel, Cormorant Garamond, Cormorant SC, Shippori Mincho B1, Klee One — SIL O
 - Texture `worn_cracked_plaster` — Poly Haven (CC0), https://polyhaven.com/a/worn_cracked_plaster
 - Texture `worn_tile_floor` — Poly Haven (CC0), https://polyhaven.com/a/worn_tile_floor
 - Texture `slate_floor` — Poly Haven (CC0), https://polyhaven.com/a/slate_floor
-- First-person hand base mesh: supplied by the project owner (femalehand.blend), modified
+- First-person hand base mesh: "Female hand" by 3dmakerman (CGTrader, https://www.cgtrader.com/designers/3dmakerman), item https://www.cgtrader.com/items/2484738. Royalty Free License (to confirm on the item page). Modified for this game: mirrored to a right hand, re-rigged, knit glove, sleeve and fur cuff added. Embedded in the game only, never distributed as a standalone file.
