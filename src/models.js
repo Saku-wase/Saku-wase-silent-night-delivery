@@ -175,9 +175,11 @@ export async function loadProps(scene, level, onProgress) {
   const names = Object.keys(PLACE);
   const results = {};
   const files = [...new Set(names.map(n => PLACE[n].file || n))];
-  await Promise.all(files.concat(['chair', 'emily', 'santa']).map(async n => {
-    try { results[n] = await loader.parseAsync(await fetchModel(n), BASE); onProgress && onProgress(n); }
+  const all = files.concat(['chair', 'emily', 'santa']); let got = 0;
+  await Promise.all(all.map(async n => {
+    try { results[n] = await loader.parseAsync(await fetchModel(n), BASE); }
     catch (e) { console.warn('model failed', n, e); }
+    onProgress && onProgress(n, ++got, all.length);
   }));
   for (const n of names) {
     const gltf = results[PLACE[n].file || n]; if (!gltf) continue;

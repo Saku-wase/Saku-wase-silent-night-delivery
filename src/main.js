@@ -15,9 +15,12 @@ import { loadProps } from './models.js';
 import { createPuddles, puddleAt } from './puddles.js';
 import { createViewmodel } from './viewmodel.js';
 import { getQuality, autoTune, bindButtons } from './quality.js';
+import { createLoading } from './loading.js';
 
 const DEBUG = /[?&]debug/.test(location.search);
 const hud = createHUD();
+// let the browser paint the title screen before the heavy synchronous scene build below (top-level await; the timeout covers hidden tabs where rAF never fires)
+await new Promise(r => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 300); });
 const post = createPost(hud.canvas);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0b0907);
@@ -99,7 +102,11 @@ const handPresent = new THREE.Group(); hand.add(handPresent); handPresent.positi
 // rigged arm (public/models/fparms.glb, src/viewmodel.js) replaces the procedural glove above once it has loaded; that one stays as the fallback
 const vm = createViewmodel(camera, handPresent);
 scene.add(vm.climbRoot);
-const vmLoaded = vm.load().catch(e => console.warn('viewmodel: using the procedural hand', e));
+// real loading progress (0..1) for the loading screen: viewmodel 5%, models 50%, shader prewarm steps 40%, final link wait 5%
+const LP = { vm: 0, props: 0, steps: 0, done: 0 };
+let loading = null, wantStart = false;
+function reportProgress() { if (loading) loading.setTarget(0.02 + 0.98 * (0.05 * LP.vm + 0.5 * LP.props + 0.4 * LP.steps + 0.05 * LP.done)); }
+const vmLoaded = vm.load().catch(e => console.warn('viewmodel: using the procedural hand', e)).then(() => { LP.vm = 1; reportProgress(); });
 const glove = new THREE.PointLight(0xffa060, 0.09, 0.6, 2); camera.add(glove); glove.position.set(0.1, 0.1, -0.3);
 
 // Santa as seen in the photo
@@ -117,7 +124,8 @@ const avatar = new THREE.Group(); scene.add(avatar); avatar.visible = false;
 
 const interior = new THREE.Group(); interior.name = 'interior'; scene.add(interior);
 // modelled props, Emily's body and Santa's figure for the photograph
-const propsLoaded = loadProps(scene, level).then(res => {
+const propsLoaded = loadProps(scene, level, (n, k, total) => { LP.props = k / total; reportProgress(); }).then(res => {
+  LP.props = 1; reportProgress();
   if (res.emily) child.attachModel(res.emily);
   if (res.santa) {
     const r = res.santa.scene; r.traverse(o => { if (o.isMesh) o.castShadow = Math.max(...new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3()).toArray()) >= 0.12; });
@@ -213,7 +221,30 @@ function startGame() {
     radio('この辺りは物騒だ。寄り道するな。走るなよ、鈴の音はよく響く。', 4200);
   }, 1200);
 }
-hud.$('btnStart').addEventListener('click', () => { if (gameReady) startGame(); });
+loading = createLoading({ onBegin: () => enterPlay() });
+function enterPlay() { if (G.state !== 'title') return; loading.hide(300); startGame(); }
+// Start: straight into play when everything is already prewarmed, otherwise show the loading screen until it is
+hud.$('btnStart').addEventListener('click', () => {
+  if (gameReady) { startGame(); return; }
+  if (wantStart) return; wantStart = true;
+  hud.show('title', false); loading.show(); reportProgress();
+});
+// end of loading: bar fills, then try to take the pointer lock; when the browser refuses (no fresh user gesture) ask for a click instead
+function finishLoading() {
+  const go = () => {
+    if (G.state !== 'title') return;
+    if (DEBUG || !canvas.requestPointerLock) { enterPlay(); return; }
+    let settled = false;
+    const done = (ok) => { if (settled) return; settled = true; document.removeEventListener('pointerlockchange', onChange); document.removeEventListener('pointerlockerror', onErr); if (ok) enterPlay(); else loading.askClick(); };
+    const onChange = () => done(document.pointerLockElement === canvas), onErr = () => done(false);
+    document.addEventListener('pointerlockchange', onChange); document.addEventListener('pointerlockerror', onErr);
+    try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => done(false)); } catch (e) { done(false); }
+    setTimeout(() => done(document.pointerLockElement === canvas), 500);
+  };
+  let fired = false; const once1 = () => { if (!fired) { fired = true; go(); } };
+  const hold = +((/[?&]loadhold=(\d+)/.exec(location.search) || [])[1] || 0);   // test hook: keep the finished loading screen up for N ms
+  setTimeout(() => { loading.whenFull(once1); setTimeout(once1, 2500); }, hold);
+}
 hud.$('btnLetter').addEventListener('click', () => { hud.show('letter', false); G.state = 'play'; lock(); if (G.afterLetter) { const f = G.afterLetter; G.afterLetter = null; f(); } });
 hud.$('btnRetry').addEventListener('click', () => {
   hud.show('caught', false); hud.show('hud'); post.uniforms.color.value = 0; post.uniforms.danger.value = 0;
@@ -667,8 +698,7 @@ function withAllVisible(q, fog, fn) {
 }
 const emptyScene = new THREE.Scene();
 function prewarm() {
-  const t0 = performance.now(), btn = hud.$('btnStart'), en = btn.querySelector('.en'), label = en ? en.textContent : '', R = post.renderer;
-  btn.disabled = true; if (en) en.textContent = 'Preparing…';
+  const t0 = performance.now(), R = post.renderer;
   const pending = [], steps = [];
   for (const q of ['high', 'low', 'medium']) {
     // every material x (street / house fog) for this level: renderer.compileAsync builds all programs (even of hidden objects); the link runs on the driver's compile threads
@@ -683,8 +713,8 @@ function prewarm() {
   return new Promise((res) => {
     let i = 0;
     const next = () => {
-      if (i < steps.length) { try { steps[i++](); } catch (e) { console.warn('prewarm', e); } setTimeout(next, 0); return; }
-      Promise.all(pending).catch(() => {}).then(() => { btn.disabled = false; if (en) en.textContent = label; gameReady = true; prewarm.ms = performance.now() - t0; res(); });
+      if (i < steps.length) { LP.steps = i / steps.length; reportProgress(); try { steps[i++](); } catch (e) { console.warn('prewarm', e); } setTimeout(next, 0); return; }
+      Promise.all(pending).catch(() => {}).then(() => { LP.steps = 1; LP.done = 1; reportProgress(); gameReady = true; prewarm.ms = performance.now() - t0; res(); if (wantStart) finishLoading(); });
     };
     setTimeout(next, 0);
   });
