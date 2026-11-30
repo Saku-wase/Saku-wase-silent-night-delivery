@@ -41,6 +41,7 @@ html,body{margin:0;height:100%;background:#000;color:var(--ink);font-family:var(
 button{font:inherit;cursor:pointer;color:var(--ink);background:transparent;border:0;border-top:1px solid var(--hair);border-bottom:1px solid var(--hair);
   padding:10px 30px 9px;display:inline-flex;flex-direction:column;align-items:center;gap:2px;min-width:150px;min-height:44px;justify-content:center;position:relative;transition:background .25s,border-color .25s}
 button::before,button::after{content:"";position:absolute;top:50%;width:5px;height:5px;margin-top:-3px;transform:rotate(45deg);background:var(--gold);opacity:.7;transition:opacity .25s}
+.qrow{display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap;margin:10px 0}.qlab{font:500 13px var(--f-jhead);letter-spacing:.14em;color:var(--ink);opacity:.8}.qrow button{min-width:0;padding:6px 16px 5px}.qrow button.on{border-color:var(--gold);background:rgba(190,150,80,.18)}
 button::before{left:9px}button::after{right:9px}
 button .jp{font:500 15px var(--f-jhead);letter-spacing:.16em;margin-right:-.16em}
 button .en{font:400 9.5px var(--f-cap);letter-spacing:.34em;color:var(--mute);margin-right:-.34em;text-transform:uppercase}
@@ -168,6 +169,7 @@ export function createHUD() {
         <span class="k"><kbd>E</kbd></span><span>調べる・隠れる／長押しでプレゼントを置く</span>
         <span class="k"><kbd>Esc</kbd></span><span>一時停止</span>
       </div>
+      <div class="qrow" role="group" aria-label="Graphics quality"><span class="qlab">画質 Quality</span>${['low','medium','high'].map(v=>`<button type="button" data-q="${v}"><span class="en">${v[0].toUpperCase()+v.slice(1)}</span></button>`).join('')}</div>
       ${btn('配達をはじめる', 'Commence', 'primary', 'btnStart')}
       <div class="note">音が出ます。ヘッドホン推奨。</div>
     </div></div>
@@ -179,6 +181,7 @@ export function createHUD() {
       ${orn.divider}
       <label class="sl" for="sens">マウス感度 <input type="range" id="sens" min="0.0008" max="0.005" step="0.0001"></label>
       <label class="sl" for="vol">音量 <input type="range" id="vol" min="0" max="1" step="0.05"></label>
+      <div class="qrow" role="group" aria-label="Graphics quality"><span class="qlab">画質 Quality</span>${['low','medium','high'].map(v=>`<button type="button" data-q="${v}"><span class="en">${v[0].toUpperCase()+v.slice(1)}</span></button>`).join('')}</div>
       <div class="row">${btn('再開', 'Resume', 'primary', 'btnResume')}${btn('最初から', 'Restart', '', 'btnRestart')}</div>
     </div></div>
   </div>

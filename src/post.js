@@ -1,5 +1,6 @@
 // Renders the scene at 512x288 and grades it: sepia x "islands of light in deep black" (style ⑥).
 import * as THREE from 'three';
+import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 
 export const RES_W = 960, RES_H = 540;
 
@@ -8,6 +9,7 @@ const FS = `
 precision highp float;
 uniform sampler2D tDiffuse;uniform sampler2D tDepth;uniform float cn;uniform float cf;uniform vec2 res;uniform float time;
 uniform mat4 invProj;uniform mat4 camWorld;uniform float mist;uniform vec3 lampPos[6];uniform float flash;uniform float fade;uniform float exposure;uniform float raw;uniform float color;uniform float photo;uniform float danger;
+uniform float aoOn;uniform float aoN;uniform float bloomS;uniform float bloomW;uniform float volOn;uniform sampler2D tBloomA;uniform sampler2D tBloomB;uniform float coneK;
 varying vec2 vUv;
 const float BY[16]=float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
 float bayer(vec2 p){int x=int(mod(p.x,4.));int y=int(mod(p.y,4.));return (BY[x+y*4]+.5)/16.;}
@@ -22,25 +24,26 @@ void main(){
   if(raw>.5){gl_FragColor=vec4(pow(max(texture2D(tDiffuse,vUv).rgb*exposure,0.),vec3(1./2.2)),1.);return;}
   vec3 bl=vec3(0.);
   float kk=res.y/288.;
-  {float br=hash(px)*6.28;
+  if(bloomS>.5){float br=hash(px)*6.28;
   for(int j=0;j<3;j++){float rr=(j==0?2.:(j==1?5.:9.))*kk;float wt=(j==0?.5:(j==1?.33:.17));
     for(int i=0;i<8;i++){float a=br+float(i)*.7854;vec2 o=vec2(cos(a),sin(a))*rr/res;
       vec3 s=pow(max(texture2D(tDiffuse,vUv+o).rgb,0.),vec3(1./2.2));bl+=max(s-.40,0.)*wt;}}}
   bl*=vec3(1.1,.92,.75)*.125;
   c+=bl*.24*8.;
+  if(bloomW>0.){c+=(texture2D(tBloomA,vUv).rgb*.6+texture2D(tBloomB,vUv).rgb*.9)*vec3(1.,.82,.58)*bloomW;}
   float l=dot(c,vec3(.3,.59,.11));
   {
     float d0=texture2D(tDepth,vUv).r;
-    if(d0<.9999){
+    if(aoOn>.5&&d0<.9999){
       float z=linZ(d0);float rad=clamp(28./z,2.,22.)*kk;float occ=0.;
       float rot=hash(px)*6.2832;
-      for(int i=0;i<8;i++){
-        float fi=(float(i)+.5)/8.;float a=rot+float(i)*2.39996;
+      for(int i=0;i<16;i++){if(float(i)>=aoN)break;
+        float fi=(float(i)+.5)/aoN;float a=rot+float(i)*2.39996;
         vec2 o=vec2(cos(a),sin(a))*sqrt(fi)*rad/res;
         float dz=z-linZ(texture2D(tDepth,vUv+o).r);
         occ+=step(.03,dz)*step(dz,.6)*(1.-dz/.6);
       }
-      float ao=1.-.6*occ/8.;
+      float ao=1.-.6*occ/aoN;
       c*=mix(1.,ao,smoothstep(0.,.5,1.-l));
       l=dot(c,vec3(.3,.59,.11));
     }
@@ -65,13 +68,21 @@ void main(){
       vec3 lw=vec3(.3,.59,.11);float y0=dot(c,lw),y1=y0+clamp(dot(c-nb,lw),-.06,.06)*0.*fw;y1=max(mix(y1,(y1-.22)*8.+.22,fw),0.);c*=clamp(y1/max(y0,.004),0.,3.);}}
     c=mix(c,mc,min(clamp(fm,0.,.8),(dd<.9999?mix(.8,.15,smoothstep(6.,22.,L)):.8)));
     c*=mix(1.,dd<.9999?.92:1.,smoothstep(12.,34.,L));
-    {float sl=min(L,30.);float sh=0.;const float K=3.;float sk=sqrt(K);
+    if(volOn>.5){float sl=min(L,30.);float sh=0.;float ds=sl/12.;float j0=hash(px+time)*ds;
+      for(int s=0;s<12;s++){float t=j0+float(s)*ds;vec3 p=cp+rd*t;
+        float n3=.55+.9*(.5+.5*sin(p.x*.9+time*.07)*sin(p.z*1.1-time*.05)*sin(p.y*.8+1.3));
+        float dens=exp(-.9*max(p.y,0.))*n3;
+        for(int i=0;i<6;i++){vec3 dl=p-lampPos[i];float d2=dot(dl,dl);float cn2=-dl.y/(sqrt(d2)+1e-4);
+          float cone=smoothstep(-.2,.5,cn2)*smoothstep(.05,.55,cn2);
+          sh+=dens*cone/(1.+1.2*d2)*smoothstep(.2,2.5,t);}}
+      c+=vec3(1.,.66,.34)*min(sh*ds*coneK*mist,.9);}
+    else {float sl=min(L,30.);float sh=0.;const float K=3.;float sk=sqrt(K);
       float nz2=nz;
       for(int i=0;i<6;i++){vec3 o=lampPos[i]-cp;float t0=dot(o,rd);float h2=max(dot(o,o)-t0*t0,0.);float a=sqrt(1.+K*h2);
         float I=(atan(sk*(sl-t0)/a)+atan(sk*t0/a))/(sk*a);
         vec3 q=cp+rd*clamp(t0,0.,sl);vec3 dq=q-lampPos[i];float cone=smoothstep(-.2,.5,-dq.y/(length(dq)+1e-4));
         sh+=I*cone*exp(-length(o)/6.)*smoothstep(7.,10.,length(o))*smoothstep(-.5,3.,t0)*smoothstep(-.32,-.1,rd.y)*(.35+exp(-.9*max(q.y,0.)))*(.55+.9*nz2);}
-      c+=vec3(1.,.66,.34)*min(sh*15.*mist,.6);}
+      c+=vec3(1.,.66,.34)*min(sh*coneK*mist,.6);}
     l=dot(c,vec3(.3,.59,.11));
   }
   vec3 tint=mix(vec3(.74,.84,1.),vec3(1.12,.95,.72),smoothstep(.06,.42,l));
@@ -94,28 +105,84 @@ void main(){
   gl_FragColor=vec4(c,1.);
 }`;
 
+const BVS = `varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`;
+const BRIGHT_FS = `precision highp float;uniform sampler2D tex;uniform float exposure;varying vec2 vUv;
+void main(){vec2 e=vec2(1.)/vec2(textureSize(tex,0));vec3 a=vec3(0.);
+  for(int i=0;i<4;i++){vec2 o=(vec2(float(i&1),float(i>>1))-.5)*e*2.;vec3 s=pow(max(texture2D(tex,vUv+o).rgb*exposure,0.),vec3(1./2.2));a+=max(s-.55,0.)*4.0;}
+  gl_FragColor=vec4(a*.25,1.);}`;
+const BLUR_FS = `precision highp float;uniform sampler2D tex;uniform vec2 dir;varying vec2 vUv;
+void main(){vec3 a=texture2D(tex,vUv).rgb*.227;
+  a+=(texture2D(tex,vUv+dir*1.385).rgb+texture2D(tex,vUv-dir*1.385).rgb)*.316;
+  a+=(texture2D(tex,vUv+dir*3.231).rgb+texture2D(tex,vUv-dir*3.231).rgb)*.070;
+  gl_FragColor=vec4(a,1.);}`;
+
+// per-level settings (see blueprint_h1 WP1)
+const LV = {
+  low:    { scale: 1, dpr: 0.75,   samples: 2, ao: 0, aoN: 8,  bloomS: 0, bloomW: 0,   vol: 0, coneK: 15, smaa: 0, shadow: 0, puddle: [240, 135] },
+  medium: { scale: 1,    dpr: 1,   samples: 4, ao: 1, aoN: 8,  bloomS: 1, bloomW: 1.4, vol: 0, coneK: 22, smaa: 1, shadow: 1, puddle: [480, 270] },
+  high:   { scale: 1,    dpr: 1.25, samples: 4, ao: 1, aoN: 10, bloomS: 1, bloomW: 2.4, vol: 1, coneK: 80, smaa: 1, shadow: 2, puddle: [960, 540] },
+};
+
 export function createPost(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: true });
   renderer.setPixelRatio(1);
-  renderer.setSize(RES_W, RES_H, false);
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
-  const rt = new THREE.WebGLRenderTarget(RES_W, RES_H, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, samples: 4 });
-  rt.depthTexture = new THREE.DepthTexture(RES_W, RES_H);
+  const lin = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter };
+  let rt = null, rt2 = null, bA, bB, bC, bD;
   const uniforms = {
-    tDiffuse: { value: rt.texture }, tDepth: { value: rt.depthTexture }, cn: { value: 0.05 }, cf: { value: 200 }, res: { value: new THREE.Vector2(RES_W, RES_H) }, time: { value: 0 },
+    tDiffuse: { value: null }, tDepth: { value: null }, cn: { value: 0.05 }, cf: { value: 200 }, res: { value: new THREE.Vector2(RES_W, RES_H) }, time: { value: 0 },
     exposure: { value: 1 }, raw: { value: /[?&](raw|nograde)/.test(location.search) ? 1 : 0 }, flash: { value: 0 }, fade: { value: 0 }, color: { value: 0 }, photo: { value: 0 }, danger: { value: 0 }, invProj: { value: new THREE.Matrix4() }, camWorld: { value: new THREE.Matrix4() }, mist: { value: 1 }, lampPos: { value: [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector3(0, -99, 0)) },
+    aoOn: { value: 1 }, aoN: { value: 8 }, bloomS: { value: 1 }, bloomW: { value: 0 }, volOn: { value: 0 }, coneK: { value: 15 }, tBloomA: { value: null }, tBloomB: { value: null },
   };
+  const mk = (fs, u) => { const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ vertexShader: BVS, fragmentShader: fs, uniforms: u, depthTest: false, depthWrite: false })); const sc = new THREE.Scene(); sc.add(q); sc.userData.m = q.material; return sc; };
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, uniforms }));
   const postScene = new THREE.Scene(); postScene.add(quad);
+  const brightU = { tex: { value: null }, exposure: uniforms.exposure }, blurU = { tex: { value: null }, dir: { value: new THREE.Vector2() } };
+  const brightS = mk(BRIGHT_FS, brightU), blurS = mk(BLUR_FS, blurU);
   const oc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const smaa = new SMAAPass(RES_W, RES_H); smaa.renderToScreen = true;
+  let cfg = LV.medium, W = RES_W, H = RES_H;
+
+  function blur(src, dst, horiz) {
+    blurU.tex.value = src.texture; blurU.dir.value.set(horiz ? 1 / src.width : 0, horiz ? 0 : 1 / src.height);
+    renderer.setRenderTarget(dst); renderer.render(blurS, oc);
+  }
+  const mkRT = (w, h, o = {}) => new THREE.WebGLRenderTarget(Math.max(1, w | 0), Math.max(1, h | 0), { ...lin, depthBuffer: false, ...o });
+
+  function setLevel(q) {
+    cfg = LV[q] || LV.medium;
+    W = Math.round(RES_W * cfg.dpr); H = Math.round(RES_H * cfg.dpr);
+    renderer.setSize(W, H, false);
+    const sw = Math.round(RES_W * cfg.scale * cfg.dpr), sh = Math.round(RES_H * cfg.scale * cfg.dpr);
+    if (rt) { rt.dispose(); rt.depthTexture.dispose(); rt2.dispose(); bA.dispose(); bB.dispose(); bC.dispose(); bD.dispose(); }
+    rt = new THREE.WebGLRenderTarget(sw, sh, { ...lin, samples: cfg.samples });
+    rt.depthTexture = new THREE.DepthTexture(sw, sh);
+    rt2 = mkRT(W, H, { depthBuffer: false });
+    bA = mkRT(sw / 4, sh / 4); bB = mkRT(sw / 4, sh / 4); bC = mkRT(sw / 8, sh / 8); bD = mkRT(sw / 8, sh / 8);
+    smaa.setSize(W, H);
+    uniforms.tDiffuse.value = rt.texture; uniforms.tDepth.value = rt.depthTexture; uniforms.res.value.set(W, H);
+    uniforms.tBloomA.value = bA.texture; uniforms.tBloomB.value = bD.texture;
+    uniforms.aoOn.value = cfg.ao; uniforms.aoN.value = cfg.aoN; uniforms.bloomS.value = cfg.bloomS; uniforms.bloomW.value = cfg.bloomW; uniforms.volOn.value = cfg.vol; uniforms.coneK.value = cfg.coneK;
+    renderer.shadowMap.enabled = cfg.shadow > 0;
+    renderer.shadowMap.type = cfg.shadow === 2 ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+    renderer.shadowMap.needsUpdate = true;
+    return cfg;
+  }
+  setLevel('medium');
   return {
-    renderer, uniforms,
+    renderer, uniforms, setLevel, get cfg() { return cfg; },
     render(scene, camera) {
       uniforms.invProj.value.copy(camera.projectionMatrixInverse); uniforms.camWorld.value.copy(camera.matrixWorld); uniforms.cn.value = camera.near; uniforms.cf.value = camera.far;
       renderer.setRenderTarget(rt); renderer.render(scene, camera);
-      renderer.setRenderTarget(null); renderer.render(postScene, oc);
+      if (cfg.bloomW > 0) {
+        brightU.tex.value = rt.texture; renderer.setRenderTarget(bA); renderer.render(brightS, oc);
+        blur(bA, bB, true); blur(bB, bA, false);
+        blur(bA, bC, true); blur(bC, bD, false); blur(bD, bC, true); blur(bC, bD, false);
+      }
+      if (cfg.smaa) { renderer.setRenderTarget(rt2); renderer.render(postScene, oc); renderer.setRenderTarget(null); smaa.render(renderer, null, rt2); }
+      else { renderer.setRenderTarget(null); renderer.render(postScene, oc); }
     },
   };
 }

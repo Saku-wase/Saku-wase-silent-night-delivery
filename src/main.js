@@ -14,6 +14,7 @@ import * as A from './audio.js';
 import { loadProps } from './models.js';
 import { createPuddles, puddleAt } from './puddles.js';
 import { createViewmodel } from './viewmodel.js';
+import { getQuality, autoTune, bindButtons } from './quality.js';
 
 const DEBUG = /[?&]debug/.test(location.search);
 const hud = createHUD();
@@ -37,6 +38,18 @@ post.uniforms.lampPos.value[5].copy((scene.getObjectByName('archLamp') || { posi
 const moon = new THREE.DirectionalLight(0x7088b0, 0.9); moon.position.set(22, 30, -20); moon.target.position.set(3, 0, 3); scene.add(moon, moon.target);
 const skyFill = new THREE.HemisphereLight(0x405880, 0x1a1208, 0.6); scene.add(skyFill);
 const puddles = createPuddles(scene, [moon, skyFill, ...ext.lamps]);
+
+// ---- graphics quality (src/quality.js): applies live on 'qualitychange'
+let _shadowOn = null, _shadowTy = null;
+function applyQuality() {
+  const cfg = post.setLevel(getQuality());
+  const rtp = puddles.mesh.getRenderTarget(); if (rtp) rtp.setSize(cfg.puddle[0], cfg.puddle[1]);
+  const ms = [256, 256, 1024][cfg.shadow];
+  for (const k in lights) { const l = lights[k]; if (l.isLight && l.castShadow && l.shadow.mapSize.x !== ms && cfg.shadow > 0) { l.shadow.mapSize.set(ms, ms); if (l.shadow.map) { l.shadow.map.dispose(); l.shadow.map = null; } } }
+  if (_shadowOn !== cfg.shadow > 0 || _shadowTy !== cfg.shadow) { _shadowOn = cfg.shadow > 0; _shadowTy = cfg.shadow; scene.traverse(o => { const mm = o.material; if (mm) (Array.isArray(mm) ? mm : [mm]).forEach(x => { x.needsUpdate = true; }); }); }
+}
+window.addEventListener('qualitychange', applyQuality);
+applyQuality(); bindButtons(document);
 
 // Santa's glove holding a present (first-person)
 const hand = new THREE.Group(); camera.add(hand); hand.position.set(0.33, -0.30, -0.62); hand.rotation.set(-0.12, -0.35, 0.05); hand.scale.setScalar(0.55);
@@ -316,7 +329,7 @@ function takePhoto() {
   post.render(scene, photoCam);
   const src = post.renderer.domElement;
   const c = document.createElement('canvas'); c.width = 480; c.height = 360;
-  const g = c.getContext('2d'); const cw = RES_H * 4 / 3; g.drawImage(src, (RES_W - cw) / 2, 0, cw, RES_H, 0, 0, 480, 360);
+  const g = c.getContext('2d'); const ks = src.width / RES_W; const cw = RES_H * 4 / 3; g.drawImage(src, (RES_W - cw) / 2 * ks, 0, cw * ks, RES_H * ks, 0, 0, 480, 360);
   G.photoURL = c.toDataURL('image/png');
   avatar.visible = false; hand.visible = !vm.ready; vm.root.visible = vm.ready; flashLight.intensity = 0; post.uniforms.photo.value = 0; hd.visible = hv;
 }
@@ -619,6 +632,7 @@ function frame(now) {
   if (G.phase !== 'inside' && ext.snow.visible) ext.snow.update(dt, camera.position.x, camera.position.y, camera.position.z, t);
   if (G.state === 'play' && G.phase === 'inside') post.uniforms.fade.value = Math.max(0, post.uniforms.fade.value - dt * 1.5);
   A.voiceUpdate(dt, child, player, camera, G.phase === 'inside' && (G.state === 'play' || G.state === 'caught_anim'));
+  autoTune(dt, G.state === 'play');
   post.uniforms.time.value = t; puddles.update(t, scene.fog);
   post.render(scene, camera);
 }
