@@ -128,9 +128,23 @@ function fanTex() {   // soft radial falloff for the hearth glow
   const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
   gr.addColorStop(0, '#fff'); gr.addColorStop(1, '#000'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c);
 }
+// linen wrinkles: long soft creases + weave noise as a tangent-space normal map
+let foldN = null;
+function foldNormal() {
+  if (foldN) return foldN;
+  const S = 256, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'), id = g.createImageData(S, S), h = new Float32Array(S * S);
+  const ph = [0.7, 2.1, 4.3, 5.2];
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const u = x / S * 6.2832, v = y / S * 6.2832;
+    h[y * S + x] = Math.sin(u * 3 + Math.sin(v * 2 + ph[0]) * 1.4) * 0.6 + Math.sin(u * 7 + v * 1 + ph[1]) * 0.25 + Math.sin(v * 5 + Math.sin(u * 3) + ph[2]) * 0.25 + (Math.sin(x * 2.1) * Math.sin(y * 2.3)) * 0.05; }
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const dx = h[y * S + (x + 1) % S] - h[y * S + (x + S - 1) % S], dy = h[((y + 1) % S) * S + x] - h[((y + S - 1) % S) * S + x];
+    const nx = -dx * 3.0, ny = -dy * 3.0, l = Math.hypot(nx, ny, 1), o = (y * S + x) * 4; id.data[o] = (nx / l * 0.5 + 0.5) * 255; id.data[o + 1] = (ny / l * 0.5 + 0.5) * 255; id.data[o + 2] = (1 / l * 0.5 + 0.5) * 255; id.data[o + 3] = 255; }
+  g.putImageData(id, 0, 0); foldN = new THREE.CanvasTexture(c); foldN.wrapS = foldN.wrapT = THREE.RepeatWrapping; return foldN;
+}
 // R4 per-model repairs, applied to the placed group before it is merged
 function fixup(n, g, scene, level) {
-  if (n === 'sideboard') {   // 'knob' is a big oval boss that reads as a slab; hide it and the pale mirror slab (material colour ~ 0x6a7a82)
+  if (n === 'diningtable') {   // linen was blown out by the candles: darker, rougher cloth so the folds read
+    g.traverse(o => { if (o.isMesh && o.material && o.material.name === 'damask') { o.material = o.material.clone(); o.material.color.setScalar(0.6); o.material.roughness = 1; o.material.normalMap = foldNormal(); o.material.normalScale = new THREE.Vector2(3.4, 3.4); o.material.needsUpdate = true; } });
+  } else if (n === 'sideboard') {   // 'knob' is a big oval boss that reads as a slab; hide it and the pale mirror slab (material colour ~ 0x6a7a82)
     const kill = [];
     g.traverse(o => { if (o.isMesh && (o.name === 'mirror' || o.name === 'knob' || (!Array.isArray(o.material) && o.material.color && Math.abs(o.material.color.getHex() - 0x6a7a82) < 0x101010))) kill.push(o); });
     kill.forEach(o => o.removeFromParent());

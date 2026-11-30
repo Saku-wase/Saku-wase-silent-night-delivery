@@ -5,6 +5,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { tex, rnd } from './textures.js';
 import { pbr, metricBox, metricUV } from './pbr.js';
 import { W, HW, FL2 } from './level.js';
+import * as SN from './snow.js';
 import { buildLane, LANE_Z, roundSign, policeNotice } from './lane.js';
 
 export const STREET = { x0: -21, x1: 30, zNear: 0, zFar: LANE_Z };
@@ -103,8 +104,9 @@ export function buildExterior(scene, colliders, interact) {
     (bufs[key] ||= []).push(g);
   };
   const glassMat = new THREE.MeshStandardMaterial({ color: 0x141a1a, roughness: 0.32, metalness: 0, normalMap: rippleN, normalScale: new THREE.Vector2(0.05, 0.05), transparent: true, opacity: 0.82, depthWrite: false });
+  SN.frostGlass(glassMat);
   const mats = {
-    brick: pbr('slumped_mortar_brick', { tile: 1, tint: 0xc8b088, vertexColors: true }),
+    brick: SN.clingSnow(pbr('slumped_mortar_brick', { tile: 1, tint: 0xc8b088, vertexColors: true }).clone(), 1),
     stone: pbr('stone_tiles_02', { tile: 1, tint: 0xb5ab98 }),
     paint0: L({ color: 0x9a9484 }), paint1: L({ color: 0x2c3a30 }), paint2: L({ color: 0x4a2222 }),
     door0: L({ color: 0x0e0d0c }), door1: L({ color: 0x1d2a22 }), door2: L({ color: 0x3a1416 }),
@@ -259,10 +261,11 @@ float rvn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh2(
       });
     }
     put('stone', prof(sillPts, w + 0.16), cx, yb - 0.11, Fz);
+    SN.slab(w + 0.14, 0.13, cx, yb + 0.018, Fz - 0.005, { ry: Math.PI, h: 0.016 });
     if (o.rooms) { const c = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.2).rotateY(Math.PI), L({ map: roomsTex })); c.position.set(cx + w * 0.12, cy + 0.1, zc + 0.045); scene.add(c); }
     if (o.cracked) { const c = new THREE.Mesh(new THREE.PlaneGeometry(iw * 0.8, h * 0.8).rotateY(Math.PI), new THREE.MeshLambertMaterial({ map: crackTex, transparent: true, alphaTest: 0.1, depthWrite: false })); c.position.set(cx, cy, zc - 0.005); scene.add(c); }
-    if (o.lintel) { put('stone', BG(w + 0.3, 0.2, 0.14), cx, yt + 0.1, Fz + 0.045); put('stone', BG(0.16, 0.26, 0.16), cx, yt + 0.12, Fz + 0.045); }
-    else { const n = Math.max(3, Math.round(w / 0.105)), bw = (w + 0.06) / n; for (let k = 0; k < n; k++) put('brick', BG(bw - 0.006, 0.23, 0.12), a - 0.03 + bw * (k + 0.5), yt + 0.115, Fz + 0.04); }
+    if (o.lintel) { put('stone', BG(w + 0.3, 0.2, 0.14), cx, yt + 0.1, Fz + 0.045); put('stone', BG(0.16, 0.26, 0.16), cx, yt + 0.12, Fz + 0.045); SN.slab(w + 0.28, 0.12, cx, yt + 0.2, Fz + 0.045, { ry: Math.PI }); }
+    else { SN.slab(w + 0.04, 0.11, cx, yt + 0.232, Fz + 0.04, { ry: Math.PI }); const n = Math.max(3, Math.round(w / 0.105)), bw = (w + 0.06) / n; for (let k = 0; k < n; k++) put('brick', BG(bw - 0.006, 0.23, 0.12), a - 0.03 + bw * (k + 0.5), yt + 0.115, Fz + 0.04); }
     streaks.push([a - 0.08, yb], [b + 0.08, yb]);
   }
   const roomsTex = canv(128, 86, (g, w, h) => { g.fillStyle = '#c9b88a'; g.fillRect(0, 0, w, h); g.strokeStyle = '#6a5a3a'; g.lineWidth = 2; g.strokeRect(4, 4, w - 8, h - 8); g.fillStyle = '#1e1810'; g.font = 'bold 22px Georgia'; g.textAlign = 'center'; g.fillText('ROOMS', w / 2, 36); g.fillText('TO LET', w / 2, 64); });
@@ -286,7 +289,7 @@ float rvn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh2(
     const colw = (lw - 0.3) / 2;
     [-1, 1].forEach(s => { const px = cx + s * (colw / 2 + 0.05 + 0.05); put(dn, BG(colw, 0.62, 0.015), px, yl + 0.1 + 0.31 + 0.1, zc - 0.0325); put(dn, BG(colw, 0.62, 0.015), px, yh - 0.1 - 0.31 - 0.08, zc - 0.0325); });
     // semicircular fanlight in a painted surround, 5 radial bars
-    const fan = () => { const s = new THREE.Shape(); s.absarc(0, 0, R, 0, Math.PI, false); s.lineTo(R, 0); return new THREE.ShapeGeometry(s, 12); };
+    const fan = () => { const s = new THREE.Shape(); s.absarc(0, 0, R, 0, Math.PI, false); s.lineTo(R, 0); const g = new THREE.ShapeGeometry(s, 12), u = g.attributes.uv, q = g.attributes.position; for (let k = 0; k < u.count; k++) u.setXY(k, q.getX(k) / (2 * R) + 0.5, q.getY(k) / R); return g; };
     put('glass', fan().rotateY(Math.PI), cx, 2.33, zc + 0.02);
     if (lit) put('amber', fan().rotateY(Math.PI), cx, 2.33, -0.2);
     for (let k = 1; k <= 5; k++) put(pn, BG(R, 0.02, 0.025).translate(R / 2, 0, 0).rotateZ(k * Math.PI / 6), cx, 2.33, zc - 0.005);
@@ -302,6 +305,8 @@ float rvn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh2(
     const top = doorTop(w);
     put('stone', BG(w + 0.42, 0.12, 0.09), cx, top + 0.06, Fz + 0.005); put('stone', BG(w + 0.46, 0.05, 0.14), cx, top + 0.145, Fz - 0.03); put('stone', BG(w + 0.52, 0.04, 0.2), cx, top + 0.19, Fz - 0.08);
     put('stone', BG(w + 0.1, 0.31, 0.25), cx, 0.155, -0.425); put('stone', BG(w + 0.2, 0.25, 0.37), cx, 0.125, -0.485); put('stone', BG(w + 0.3, 0.19, 0.49), cx, 0.095, -0.545);
+    SN.slab(w + 0.5, 0.18, cx, top + 0.212, Fz - 0.08, { ry: Math.PI, h: 0.016 });
+    SN.slab(w + 0.1, 0.22, cx, 0.31, -0.425, { ry: Math.PI, h: 0.02 }); SN.slab(w + 0.2, 0.1, cx, 0.25, -0.61, { ry: Math.PI, h: 0.016 }); SN.slab(w + 0.3, 0.1, cx, 0.19, -0.73, { ry: Math.PI, h: 0.016 });
     wreathBits.push([cx, 1.75, Fz + 0.01]);
   }
   // drainpipe with collars, hopper head and shoe
@@ -368,6 +373,7 @@ float rvn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh2(
     [-1.2, -1.45].forEach(z => put('brass', BG(0.012, 0.16, 0.012), sx, 3.87, z));
     const rs = roundSign('THE|BELL'), gold = L({ color: 0x8a6a2a });
     const s = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.04, 16), [gold, L({ map: rs }), L({ map: rs })]); s.rotation.z = Math.PI / 2; s.position.set(sx, 3.45, -1.4); scene.add(s);
+    SN.slab(W - 0.1, 0.26, cx, 3.44, zf - 0.17, { ry: Math.PI, h: 0.016 }); SN.slab(0.1, 0.05, sx, 3.785, -1.4, { rz: 0, pad: true, h: 0.02, taper: false });
     const l = new THREE.PointLight(0xffb060, 4, 6, 1.6); l.position.set(x0 + 2.7, 1.5, -1.3); scene.add(l); pubLights.push(l);
     colliders.push({ x0, x1: x0 + W, z0: -0.7, z1: 0, y0: 0, y1: 4 });
   }
@@ -377,10 +383,12 @@ float rvn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh2(
   // continuous plinth (chamfered), string course at 3.0 m, cornice with dentils and jointed coping
   { const gaps = [[11, 16.5]]; for (let i = -5; i <= 6; i++) if (i !== 0 && i !== 1 && i !== 2) gaps.push([i * W + 0.36, i * W + 1.59]); gaps.push([4.76, 6.24]);
     gaps.sort((a, b) => a[0] - b[0]); let cur = -27.5;
-    const seg = (a, b) => { if (b - a > 0.05) put('stone', prof([[-0.05, 0], [0.03, 0], [0.03, 0.72], [0, 0.78], [-0.05, 0.78]], b - a), (a + b) / 2, 0, Fz); };
+    const seg = (a, b) => { if (b - a > 0.05) { put('stone', prof([[-0.05, 0], [0.03, 0], [0.03, 0.72], [0, 0.78], [-0.05, 0.78]], b - a), (a + b) / 2, 0, Fz); SN.slab(b - a, 0.08, (a + b) / 2, 0.78, Fz - 0.005, { ry: Math.PI, h: 0.014 }); } };
     gaps.forEach(([a, b]) => { seg(cur, a); cur = b; }); seg(cur, 38.5);
     const sc = [[-27.5, 11], [16.5, 38.5]]; sc.forEach(([a, b]) => put('stone', prof([[-0.05, 0], [0.05, 0], [0.05, 0.04], [0.07, 0.07], [0.07, 0.12], [-0.05, 0.12]], b - a), (a + b) / 2, 3.0, Fz));
     put('stone', prof([[-0.05, 0], [0.1, 0], [0.1, 0.04], [0.16, 0.07], [0.16, 0.12], [0.24, 0.15], [0.24, 0.2], [0.2, 0.24], [0.2, 0.3], [-0.05, 0.3]], 66), 5.5, 6.4, Fz);
+    sc.forEach(([a, b]) => SN.slab(b - a, 0.12, (a + b) / 2, 3.12, Fz - 0.01, { ry: Math.PI }));
+    SN.slab(66, 0.24, 5.5, 6.7, Fz - 0.07, { ry: Math.PI, h: 0.02 }); SN.slab(66, 0.46, 5.5, 6.87, Fz + 0.06, { ry: Math.PI, h: 0.022, pad: true, step: 0.3 });
     for (let x = -27.4; x < 38.5; x += 0.14) put('stone', BG(0.07, 0.06, 0.06), x, 6.5, Fz - 0.19);
     for (let x = -27.5; x < 38.5; x += 0.9) put('stone', BG(0.88, 0.07, 0.5), x + 0.45, 6.835, Fz + 0.06);
   }
@@ -390,6 +398,7 @@ float rvn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh2(
     const bk = new THREE.Mesh(metricBox(66, 0.12, len), slateM); bk.position.set(5.5, (ROOF_Y + RIDGE_Y) / 2, RIDGE_Z * 1.5); bk.rotation.x = ang; scene.add(bk);
     const sg = new THREE.PlaneGeometry(66, len * 0.4).rotateX(-Math.PI / 2);
     const snowR = new THREE.Mesh(sg, new THREE.MeshLambertMaterial({ map: snowRoofTex, alphaTest: 0.5, color: 0xd0d6dc })); snowR.position.set(0, 0.07, -len / 2 + len * 0.2); front.add(snowR);
+    SN.slab(66, 0.2, 5.5, RIDGE_Y + 0.13, RIDGE_Z, { pad: true, h: 0.022, step: 0.25, ry: 0 });
     const rt = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.075, 0.075, 0.45, 6).rotateZ(Math.PI / 2), L({ color: 0x2a2c30 }), 144), m4 = new THREE.Matrix4();
     for (let k = 0; k < 144; k++) { m4.makeTranslation(-27.3 + k * 0.4585, RIDGE_Y + 0.05, RIDGE_Z); rt.setMatrixAt(k, m4); } scene.add(rt);
     // stacks (oversailing courses + cap) and instanced lathe pots with a soot gradient
@@ -399,14 +408,14 @@ float rvn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh2(
     const pots = new THREE.InstancedMesh(potG, L({ color: 0x8a4a2a, vertexColors: true }), 13 * 5 + 25); let pi = 0; const smokeG = [], dormG = [];
     for (let i = -5; i <= 7; i++) {
       const x = i * W, z = CHIMNEY.z, base = roofY(CHIMNEY.z);
-      put('brick', BG(1.0, 3.6, 1.3), x, base + 1.4, z); put('brick', BG(1.08, 0.1, 1.38), x, base + 2.9, z); put('brick', BG(1.14, 0.1, 1.44), x, base + 3.05, z); put('stone', BG(1.2, 0.1, 1.5), x, base + 3.25, z);
+      put('brick', BG(1.0, 3.6, 1.3), x, base + 1.4, z); put('brick', BG(1.08, 0.1, 1.38), x, base + 2.9, z); put('brick', BG(1.14, 0.1, 1.44), x, base + 3.05, z); put('stone', BG(1.2, 0.1, 1.5), x, base + 3.25, z); SN.slab(1.08, 1.34, x, base + 3.302, z, { pad: true, h: 0.025, taper: false });
       const np = 3 + ((i + 9) % 3), x0p = x - (np - 1) * 0.1;
       for (let k = 0; k < np; k++) { const hh = [0.3, 0.45, 0.6][(i + k + 9) % 3]; m4.compose(new THREE.Vector3(x0p + k * 0.2, base + 3.3, z + (k % 2 ? 0.15 : -0.15)), new THREE.Quaternion(), new THREE.Vector3(1, hh / 0.45, 1)); pots.setMatrixAt(pi++, m4); }
       smokeG.push(new THREE.PlaneGeometry(1.2, 2.5).translate(x, base + 3.3 + 1.25 + 0.4, z - 0.1), new THREE.PlaneGeometry(1.2, 2.5).rotateY(Math.PI / 2).translate(x, base + 3.3 + 1.25 + 0.4, z - 0.1));
       if (((i + 5) % 3) === 0) { const dg = new THREE.PlaneGeometry(0.6, 0.8).rotateX(-Math.PI / 2).rotateX(-Math.atan2(RIDGE_Y - ROOF_Y, RIDGE_Z)); dg.translate(x + 2.8, roofY(3.6) + 0.1, 3.6); dormG.push(dg); }
     }
     [8.25, 13.75, 19.25, 24.75, 30.25].forEach((x, si) => {
-      put('brick', BG(0.9, 2.4, 0.6), x, 7.7, -0.15); put('brick', BG(1.0, 0.12, 0.7), x, 8.75, -0.15); put('brick', BG(1.06, 0.12, 0.74), x, 8.86, -0.15); put('stone', BG(0.96, 0.06, 0.72), x, 9.1, -0.15);
+      put('brick', BG(0.9, 2.4, 0.6), x, 7.7, -0.15); put('brick', BG(1.0, 0.12, 0.7), x, 8.75, -0.15); put('brick', BG(1.06, 0.12, 0.74), x, 8.86, -0.15); put('stone', BG(0.96, 0.06, 0.72), x, 9.1, -0.15); SN.slab(0.86, 0.6, x, 9.132, -0.15, { pad: true, h: 0.022, taper: false });
       const np = 3;
       for (let k = 0; k < np; k++) { const hh = k === 1 ? 0.6 : [0.3, 0.4][(si + k) % 2]; m4.compose(new THREE.Vector3(x - (np - 1) * 0.1 + k * 0.2, 9.13, -0.15 + (k % 2 ? 0 : 0.12)), new THREE.Quaternion(), new THREE.Vector3(1, hh / 0.45, 1)); pots.setMatrixAt(pi++, m4); }
       smokeG.push(new THREE.PlaneGeometry(1.2, 2.5).translate(x, 9.13 + 1.65, -0.25), new THREE.PlaneGeometry(1.2, 2.5).rotateY(Math.PI / 2).translate(x, 9.13 + 1.65, -0.25));
@@ -447,6 +456,13 @@ float rvn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh2(
     for (let k = 0; k < 6; k++) { const a = k * 1.1 + 0.3; put('red', new THREE.SphereGeometry(0.018, 5, 4), x + Math.cos(a) * 0.2, y + Math.sin(a) * 0.2, z - 0.15); }
   });
   flush();
+  { // small drifts against the wall base (pavement top 0.12), not across doorways; the carriageway stays wet
+    const doors = []; for (let i = -5; i <= 6; i++) { if (i === 0 || i === 1) continue; doors.push([i * W + 0.4, i * W + 1.6]); } doors.push([4.8, 6.2]);
+    const gapsD = doors.sort((a, b) => a[0] - b[0]); let cur = -27.4;
+    const run = (a, b) => { if (b - a > 0.5) SN.drift(b - a, 0.3, 0.06, (a + b) / 2, 0.12, Fz - 0.03, { ry: Math.PI }); };
+    for (const [a, b] of gapsD) { run(cur, a); cur = b; } run(cur, 38);
+  }
+  SN.flush(scene);
 
   // the ladder the boss left against No. 28 (chamfered rails, round rungs)
   const ladder = new THREE.Group(); scene.add(ladder);
@@ -477,6 +493,7 @@ float rvn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh2(
     lanterns.forEach(([x, side, light], i) => {
       const wz = side > 0 ? Fz : LANE_Z + 0.75, out = side > 0 ? -0.55 : 0.55, y = 3.1;
       m4.compose(new THREE.Vector3(x, y, wz + out), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), side > 0 ? Math.PI : 0), new THREE.Vector3(1, 1, 1)); ironI.setMatrixAt(i, m4); glI.setMatrixAt(i, m4); maI.setMatrixAt(i, m4);
+      SN.add(new THREE.CylinderGeometry(0.02, 0.125, 0.058, 4).rotateY(Math.PI / 4), x, y + 0.254, wz + out);
       const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.6, fog: false }));
       s.position.set(x, y, wz + out); s.scale.set(0.8, 0.8, 1); s.layers.enable(2); scene.add(s);
       const lz = wz + out, dir = lz > -2.3 ? -1 : 1, rz = lz + dir * 0.85, ry = roadH(Math.min(1.25, Math.abs(rz + 2.3))) + 0.006;   // reflection streak lies on the road, long axis toward the road centre
@@ -490,22 +507,10 @@ float rvn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh2(
   sky.position.set(3, 30, -5); sky.layers.enable(2); scene.add(sky);
   skyTex.wrapS = THREE.RepeatWrapping; skyTex.repeat.set(2, 1);
 
-  // falling snow (follows the player while outside)
-  const N = 380, pos = new Float32Array(N * 3);
-  for (let i = 0; i < N; i++) { pos[i * 3] = (Math.random() - 0.5) * 30; pos[i * 3 + 1] = Math.random() * 14; pos[i * 3 + 2] = (Math.random() - 0.5) * 30; }
-  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const snow = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xd8dde2, size: 2, sizeAttenuation: false, transparent: true, opacity: 0.85 }));
-  scene.add(snow);
-  snow.update = (dt, cx, cy, cz, t) => {
-    const a = sg.attributes.position.array;
-    for (let i = 0; i < N; i++) {
-      a[i * 3 + 1] -= dt * (0.6 + (i % 5) * 0.12); a[i * 3] += Math.sin(t * 0.7 + i) * dt * 0.2;
-      if (a[i * 3 + 1] < 0) a[i * 3 + 1] += 14;
-    }
-    sg.attributes.position.needsUpdate = true;
-    snow.position.set(cx, cy - 7, cz);
-    if (smokeTex) smokeTex.offset.y = -t * 0.01;
-  };
+  // falling snow (follows the player while outside): two depth layers of soft flakes, plus breath puffs
+  const snow = SN.makeFlakes(); scene.add(snow);
+  const flakeUpdate = snow.update;
+  snow.update = (dt, cx, cy, cz, t, cam) => { flakeUpdate(dt, cx, cy, cz, t, cam); if (smokeTex) smokeTex.offset.y = -t * 0.01; };
 
   return { lamps, snow, ladder: { x: lb.x, z: lb.z }, stranger: laneParts.stranger, pub: { x: 2 * W + W / 2, z: -1.0 } };
 }

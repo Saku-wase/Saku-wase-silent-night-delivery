@@ -101,10 +101,13 @@ def kitchentable():
     for k in range(1, 5): box('joint', (0.004, 0.9, 0.003), (-0.7 + k * 0.28, 0, 0.7815), dark, 0)
     box('apronF', (1.24, 0.03, 0.1), (0, -0.37, 0.67), leg, 0.004); box('apronB', (1.24, 0.03, 0.1), (0, 0.37, 0.67), leg, 0.004)
     box('apronL', (0.03, 0.72, 0.1), (-0.62, 0, 0.67), leg, 0.004); box('apronR', (0.03, 0.72, 0.1), (0.62, 0, 0.67), leg, 0.004)
+    turned = [(0.0, 0.0), (0.028, 0.0), (0.034, 0.02), (0.026, 0.06), (0.03, 0.12), (0.036, 0.16), (0.03, 0.2), (0.026, 0.3), (0.03, 0.42), (0.027, 0.5), (0.034, 0.58), (0.037, 0.62), (0.032, 0.66), (0.034, 0.72), (0.034, 0.735), (0.0, 0.735)]
     for sx in (-1, 1):
-        for sy in (-1, 1): box('leg', (0.065, 0.065, 0.73), (sx * 0.6, sy * 0.38, 0.365), leg, 0.006)
+        for sy in (-1, 1): lathe('leg', turned, leg, seg=14, loc=(sx * 0.6, sy * 0.38, 0.0))
     box('stretch', (1.2, 0.04, 0.04), (0, 0, 0.16), leg, 0.004)
-    box('drawer', (0.4, 0.015, 0.09), (-0.2, -0.388, 0.67), dark, 0.003); sphere('dk', 0.014, (-0.2, -0.4, 0.67), dark, seg=8, rings=6)
+    for sx in (-1, 1): box('stretchS', (0.03, 0.72, 0.035), (sx * 0.6, 0, 0.16), leg, 0.004)
+    box('topedge', (1.42, 0.92, 0.012), (0, 0, 0.735), dark, 0.004)
+    box('drawer', (0.4, 0.015, 0.09), (-0.2, -0.388, 0.67), dark, 0.003); torus('dkring', 0.016, 0.004, (-0.2, -0.402, 0.665), W('brass_k', '#b08a3c', 0.3, 1.0), rot=(PI / 2, 0, 0), maj=12, mn=5); sphere('dk', 0.012, (-0.2, -0.397, 0.67), W('brass_k', '#b08a3c', 0.3, 1.0), seg=8, rings=6)
     # loaf
     sphere('loaf', 0.1, (0.38, 0.05, 0.8), crust, scale=(1.5, 0.85, 0.7), seg=16, rings=10)
     for k in (-1, 0, 1): box('score', (0.01, 0.12, 0.012), (0.38 + k * 0.07, 0.05, 0.855), crumb, 0.003, rot=(0, 0, 0.5))
@@ -456,6 +459,21 @@ def kitchenrange():
     for s in (-1, 1): box('rackpost', (0.02, 0.02, 0.22), (s * 0.5, 0.15, 1.63), wood, 0.002)
     box('rackrail', (1.0, 0.02, 0.02), (0, 0.15, 1.74), wood, 0.002)
     for i in range(3): cyl('plate', 0.1, 0.012, (-0.32 + i * 0.32, 0.17, 1.62), plate, rot=(PI / 2 - 0.3, 0, 0), verts=20)
+    # refinement: ball feet, framed oven door with hinge lugs + rivet rows, hob rings, steel trim, door vents
+    for sx in (-1, 1):
+        for sy in (-1, 1): sphere('foot', 0.035, (sx * 0.55, sy * 0.25, 0.035), iron, scale=(1, 1, 0.8), seg=10, rings=6)
+    box('kick', (1.16, 0.02, 0.07), (0, -0.285, 0.115), steel, 0.004)
+    for z in (0.28, 0.72):
+        box('ovenframeH', (0.44, 0.012, 0.025), (-0.38, -0.325, z), steel, 0.003)
+    for x in (-0.585, -0.175): box('ovenframeV', (0.025, 0.012, 0.47), (x, -0.325, 0.5), steel, 0.003)
+    for z in (0.3, 0.7): cyl('hinge', 0.014, 0.05, (-0.6, -0.31, z), steel, rot=(PI / 2, 0, 0), verts=8)
+    for k in range(4): box('vent', (0.14, 0.006, 0.01), (-0.38, -0.332, 0.62 + k * 0.025), fb, 0)
+    for x in (-0.55, -0.2):
+        for z in (0.3, 0.38, 0.46, 0.54, 0.62, 0.7): sphere('rivet', 0.007, (x, -0.33, z), steel, seg=6, rings=4)
+    for x, y in ((-0.1, 0.0), (0.1, 0.0), (0.4, -0.05)): torus('hobring', 0.095, 0.007, (x, y, 0.918), steel, maj=20, mn=5)
+    box('fbtrimT', (0.38, 0.012, 0.02), (0.0, -0.322, 0.745), steel, 0.003); box('fbtrimB', (0.38, 0.012, 0.02), (0.0, -0.322, 0.375), steel, 0.003)
+    for s in (-1, 1): box('fbtrimS', (0.02, 0.012, 0.38), (s * 0.18, -0.322, 0.56), steel, 0.003)
+    box('hobedge', (1.22, 0.62, 0.012), (0, -0.005, 0.92), steel, 0.004)
     finalize(); export('kitchenrange')
 
 def gasbracket():
