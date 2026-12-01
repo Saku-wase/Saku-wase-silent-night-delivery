@@ -78,36 +78,49 @@ function mergeAll(list) {
 }
 
 // ---------- frost on the outside of window glass ----------
-// edge and corner dendrites; returns { map (alpha: clear centre -> opaque frost), emissive (frost brightness) }
-export function frostTextures(size = 256) {
-  const draw = (g, w, h, alphaMode) => {
-    g.fillStyle = alphaMode ? '#d1d1d1' : '#000'; g.fillRect(0, 0, w, h);
-    const frostCol = alphaMode ? '#ffffff' : '#e6edf6';
-    // soft edge band
-    for (const [x0, y0, x1, y1, gx0, gy0, gx1, gy1] of [[0, 0, w, 26, 0, 0, 0, 26], [0, h - 26, w, h, 0, h, 0, h - 26], [0, 0, 26, h, 0, 0, 26, 0], [w - 26, 0, w, h, w, 0, w - 26, 0]]) {
-      const gr = g.createLinearGradient(gx0, gy0, gx1, gy1); gr.addColorStop(0, frostCol); gr.addColorStop(1, alphaMode ? '#d1d1d1' : '#000'); g.fillStyle = gr; g.globalAlpha = alphaMode ? 1 : 0.8; g.fillRect(x0, y0, x1 - x0, y1 - y0); g.globalAlpha = 1;
-    }
-    // corner clouds
-    for (const [cx, cy] of [[0, 0], [w, 0], [0, h], [w, h]]) { const gr = g.createRadialGradient(cx, cy, 0, cx, cy, w * 0.4); gr.addColorStop(0, frostCol); gr.addColorStop(0.5, alphaMode ? '#e8e8e8' : '#8b97a8'); gr.addColorStop(1, alphaMode ? '#d1d1d1' : '#000'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }
-    // fern crystals growing inward from edges and corners
-    g.strokeStyle = frostCol; g.lineCap = 'round';
-    const fern = (x, y, ang, len, wd, depth) => {
-      if (len < 4 || depth > 3) return; const x2 = x + Math.cos(ang) * len, y2 = y + Math.sin(ang) * len;
-      g.lineWidth = wd; g.globalAlpha = alphaMode ? 1 : 0.85; g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke();
-      for (let k = 1; k <= 3; k++) { const t = k / 3.4, bx = x + (x2 - x) * t, by = y + (y2 - y) * t; for (const s of [-1, 1]) fern(bx, by, ang + s * (0.8 + rnd() * 0.3), len * (0.42 - 0.04 * k), wd * 0.7, depth + 1); }
-      fern(x2, y2, ang + (rnd() - 0.5) * 0.4, len * 0.4, wd * 0.8, depth + 1);
+// fine frost, corners and bottom edge only: a soft noisy haze plus thousands of tiny crystals, peak coverage ~0.45, clear centre.
+// returns { alpha (glass opacity: 0.82 clear, a little denser under frost), emissive (reflected light on the frost) }
+export const FROST_PEAK = 0.45;
+export function frostTextures(size = 512) {
+  const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  let cov = null;   // Float32 coverage 0..1, built once, shared by both maps
+  const build = (w, h) => {
+    cov = new Float32Array(w * h);
+    const field = (x, y) => {   // edge proximity: bottom strip, four corners, faint sides / top
+      const u = x / w, v = y / h, bot = sm(0.24, 0, 1 - v), top = 0.3 * sm(0.08, 0, v), side = 0.4 * sm(0.07, 0, Math.min(u, 1 - u));
+      let corner = 0; for (const [cx, cy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) corner = Math.max(corner, sm(0.34, 0, Math.hypot(u - cx, (v - cy) * 0.9)));
+      return Math.max(bot, corner, top, side);
     };
-    for (let i = 0; i < 20; i++) { const side = i % 4, t = rnd(); const x = side === 0 ? t * w : side === 1 ? t * w : side === 2 ? 0 : w, y = side === 0 ? 0 : side === 1 ? h : t * h;
-      const ang = side === 0 ? Math.PI / 2 : side === 1 ? -Math.PI / 2 : side === 2 ? 0 : Math.PI; fern(x, y, ang + (rnd() - 0.5) * 0.7, 26 + rnd() * 40, 1.6, 0); }
-    for (const [cx, cy, a] of [[0, 0, Math.PI / 4], [w, 0, 3 * Math.PI / 4], [0, h, -Math.PI / 4], [w, h, -3 * Math.PI / 4]]) for (let i = 0; i < 5; i++) fern(cx, cy, a + (rnd() - 0.5) * 1.1, 36 + rnd() * 50, 2, 0);
-    g.globalAlpha = 1;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const f = field(x, y); if (f <= 0) continue;
+      const n = vnoise(x / 22, y / 22) * 0.5 + vnoise(x / 8, y / 8) * 0.3 + hash(x, y) * 0.2;   // slight noise
+      cov[y * w + x] = Math.max(0, Math.min(1, (f * 1.25 - 0.18 + (n - 0.5) * 0.7))) * 0.55;
+    }
+    // many tiny six-armed crystals, dropped where the field is strong
+    const stamp = (cx, cy, r, k) => { for (let a = 0; a < 3; a++) { const an = rnd() * Math.PI; for (let i = -r; i <= r; i += 0.7) { const px = Math.round(cx + Math.cos(an) * i), py = Math.round(cy + Math.sin(an) * i); if (px < 0 || py < 0 || px >= w || py >= h) continue; const j = py * w + px; cov[j] = Math.min(1, cov[j] + k * (1 - Math.abs(i) / (r + 1))); } } };
+    const N = Math.round(w * h / 28);
+    for (let i = 0; i < N; i++) { const x = rnd() * w, y = rnd() * h, f = field(x, y); if (rnd() > f * f * 1.1) continue; stamp(x, y, 1.5 + rnd() * 3.2, 0.25 + rnd() * 0.3); }
+    // peak normalisation: the densest spot reaches FROST_PEAK
+    let mx = 0; for (let i = 0; i < cov.length; i++) mx = Math.max(mx, cov[i]); for (let i = 0; i < cov.length; i++) cov[i] = cov[i] / (mx || 1) * FROST_PEAK;
+  };
+  const draw = (g, w, h, alphaMode) => {
+    if (!cov) build(w, h);
+    const id = g.createImageData(w, h);
+    for (let i = 0; i < cov.length; i++) {
+      const c = cov[i], o = i * 4;
+      if (alphaMode) { const v = 209 + c * 0.35 * 255; id.data[o] = id.data[o + 1] = id.data[o + 2] = Math.min(255, v); }
+      else { id.data[o] = 214 * c; id.data[o + 1] = 226 * c; id.data[o + 2] = 242 * c; }
+      id.data[o + 3] = 255;
+    }
+    g.putImageData(id, 0, 0);
   };
   const a = canvasTex(size, size, (g, w, h) => draw(g, w, h, true), false), e = canvasTex(size, size, (g, w, h) => draw(g, w, h, false), true);
   a.wrapS = a.wrapT = e.wrapS = e.wrapT = THREE.ClampToEdgeWrapping;
-  return { alpha: a, emissive: e };
+  const stats = () => { const w = size, lo = Math.floor(w * 0.25), hi = Math.floor(w * 0.75); let sc = 0, nc = 0, sa = 0; for (let y = lo; y < hi; y++) for (let x = lo; x < hi; x++) { sc += cov[y * w + x]; nc++; } for (let i = 0; i < cov.length; i++) sa += cov[i]; return { centreMean: sc / nc, allMean: sa / cov.length, peak: FROST_PEAK }; };
+  return { alpha: a, emissive: e, stats };
 }
 export function frostGlass(mat) {   // mat: MeshStandardMaterial that is transparent
-  const f = frostTextures();
+  const f = frostTextures(); mat.userData.frostStats = f.stats;
   // the alpha map's green channel scales opacity: centre 0.82 (as before), frosted edges ~1
   mat.alphaMap = f.alpha; mat.opacity = 1; mat.emissiveMap = f.emissive; mat.emissive = new THREE.Color(0xffffff); mat.emissiveIntensity = 1.0; mat.needsUpdate = true; return mat;
 }

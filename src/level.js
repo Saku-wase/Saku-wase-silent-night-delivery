@@ -38,6 +38,28 @@ export const ROOMS = {
   parents: { x0: HALL.x1, x1: HW, z0: 0, z1: 5.5, fl: 1 }, bath: { x0: HALL.x1, x1: HW, z0: 5.5, z1: D, fl: 1 },
   landing: { x0: HALL.x0, x1: HALL.x1, z0: 0, z1: D, fl: 1 },
 };
+// Hinged room doors (every doorway in the house except the locked ones). ax 'z': wall runs along z at x=pos; ax 'x': wall runs along x at z=pos.
+// hinge: which end of the opening carries the hinge; sw: swing side (+1 / -1 along the wall normal); open: initial state
+export const DOOR_DEFS = [
+  { name: 'd_parlour', ax: 'z', pos: HALL.x0, a: 3.4, b: 4.3, fl: 0, hinge: 'a', sw: -1, open: true },
+  { name: 'd_study', ax: 'z', pos: HALL.x0, a: 7.6, b: 8.5, fl: 0, hinge: 'b', sw: -1, open: false },
+  { name: 'd_dining', ax: 'z', pos: HALL.x1, a: 1.4, b: 2.3, fl: 0, hinge: 'a', sw: 1, open: true },
+  { name: 'd_kitchen', ax: 'z', pos: HALL.x1, a: 9.0, b: 9.9, fl: 0, hinge: 'b', sw: 1, open: false },
+  { name: 'd_ps', ax: 'x', pos: 5.5, a: 1.5, b: 2.4, fl: 0, hinge: 'a', sw: 1, open: true },
+  { name: 'd_dk', ax: 'x', pos: 5.5, a: 7.6, b: 8.5, fl: 0, hinge: 'b', sw: 1, open: true },
+  { name: 'd_nursery', ax: 'z', pos: HALL.x0, a: 3.4, b: 4.3, fl: 1, hinge: 'a', sw: -1, open: true },
+  { name: 'd_playroom', ax: 'z', pos: HALL.x0, a: 8.6, b: 9.5, fl: 1, hinge: 'b', sw: -1, open: false },
+  { name: 'd_bath', ax: 'z', pos: HALL.x1, a: 9.0, b: 9.9, fl: 1, hinge: 'b', sw: 1, open: false },
+  { name: 'd_np', ax: 'x', pos: 5.5, a: 1.5, b: 2.4, fl: 1, hinge: 'a', sw: 1, open: true },
+];
+export const DOOR_OPEN = {};   // name -> openness 0..1 (read by the voice model)
+// parameter 0..1 where the segment crosses the doorway, or -1
+export function doorCross(def, x0, z0, x1, z1) {
+  const [p0, p1, q0, q1] = def.ax === 'z' ? [x0 - def.pos, x1 - def.pos, z0, z1] : [z0 - def.pos, z1 - def.pos, x0, x1];
+  if (p0 === p1 || p0 * p1 > 0) return -1;
+  const s = p0 / (p0 - p1), q = q0 + (q1 - q0) * s;
+  return q >= def.a && q <= def.b ? s : -1;
+}
 export function roomAt(x, z, y) {
   const fl = y > FL2 / 2 ? 1 : 0;
   for (const [k, r] of Object.entries(ROOMS)) if (r.fl === fl && x >= r.x0 && x < r.x1 && z >= r.z0 && z < r.z1) return k;
@@ -389,24 +411,52 @@ export function buildLevel(scene0) {
   // ---------- animated doors (under-stair cupboard, cellar) ----------
   const doors = {}; let keyMesh = null, keyFlame = null, cellarGlow = null;
   const decalMEarly = (t, o = {}) => new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, color: 0xffffff, ...o });
-  function buildDoor(name, o) {   // hinge at (px, pz); the leaf runs along z from the hinge in direction s; it swings out into the hall (-x for the cupboard, +x for the cellar)
-    const { px, pz, w, h, s, action, label, panels, col = null, t = 0.05, openAng = 1.75 } = o;
-    const pivot = new THREE.Group(); pivot.position.set(px, 0, pz); scene.add(pivot);
-    const leaf = box(t, h, w, M.door, 0, h / 2, s * w / 2, { col: false, occ: false, parent: pivot });
-    leaf.userData = { action, label }; interact.push(leaf);
+  // Hinged leaf. The hinge is at (hx, hz); u = unit vector along the wall from the hinge across the opening; n = unit vector the leaf swings towards when open.
+  // The leaf is built along local +z inside two groups (pivot: placement + wall direction, swing: the animated angle).
+  function buildDoor(name, o) {
+    const { hx, hz, ux, uz, nx, nz, w, h, y0 = 0, action = 'door', label = '扉', panels, col = null, t = 0.05, openAng = 1.65, def = null, open0 = false } = o;
+    const phi = Math.atan2(ux, uz), sgn = (nx * Math.cos(phi) - nz * Math.sin(phi)) >= 0 ? 1 : -1;
+    const pivot = new THREE.Group(); pivot.position.set(hx, y0, hz); pivot.rotation.y = phi; scene.add(pivot);
+    const swing = new THREE.Group(); pivot.add(swing);
+    const leaf = box(t, h, w, M.door, 0, h / 2, w / 2, { col: false, occ: false, parent: swing });
     const pg = [], bg = [];
-    for (const [zc, yc, pw, ph] of panels) for (const sd of [1, -1]) { const g = new THREE.BoxGeometry(0.014, ph, pw); g.translate(sd * (t / 2 + 0.005), yc, s * zc); finish(g, pg); }
+    for (const [zc, yc, pw, ph] of panels) for (const sd of [1, -1]) { const g = new THREE.BoxGeometry(0.014, ph, pw); g.translate(sd * (t / 2 + 0.005), yc, zc); finish(g, pg); }
     for (const sd of [1, -1]) {
-      let g = new THREE.SphereGeometry(0.028, 8, 6); g.translate(sd * (t / 2 + 0.03), h * 0.46, s * (w - 0.09)); finish(g, bg);
-      g = new THREE.BoxGeometry(0.008, 0.1, 0.04); g.translate(sd * (t / 2 + 0.006), h * 0.46, s * (w - 0.09)); finish(g, bg);
-      for (const yy of [0.14, h - 0.16]) { g = new THREE.BoxGeometry(0.012, 0.1, 0.035); g.translate(sd * (t / 2 + 0.006), yy, s * 0.035); finish(g, bg); }
+      let g = new THREE.SphereGeometry(0.028, 8, 6); g.translate(sd * (t / 2 + 0.03), h * 0.46, w - 0.09); finish(g, bg);
+      g = new THREE.BoxGeometry(0.008, 0.1, 0.04); g.translate(sd * (t / 2 + 0.006), h * 0.46, w - 0.09); finish(g, bg);
+      for (const yy of [0.14, h - 0.16]) { g = new THREE.BoxGeometry(0.012, 0.1, 0.035); g.translate(sd * (t / 2 + 0.006), yy, 0.035); finish(g, bg); }
     }
-    for (const [g, m] of [[pg, L({ color: 0x3a2514 })], [bg, M.brass]]) { const mm = new THREE.Mesh(mergeGeometries(g, false), m); mm.receiveShadow = true; pivot.add(mm); }
-    const d = { name, pivot, leaf, t: 0, open: false, col, keep: col ? { y0: col.y0, y1: col.y1 } : null, moving: false };
-    const apply = () => { const e = d.t * d.t * (3 - 2 * d.t); pivot.rotation.y = -openAng * e; };
-    d.set = (v, instant = false) => { d.open = v; if (instant) { d.t = v ? 1 : 0; apply(); } if (col) { col.y0 = v ? -9 : d.keep.y0; col.y1 = v ? -9 : d.keep.y1; } };
-    d.update = (dt) => { const goal = d.open ? 1 : 0; d.moving = d.t !== goal; if (d.moving) { d.t += Math.sign(goal - d.t) * dt / 1.5; if ((goal - d.t) * (goal ? 1 : -1) <= 0) d.t = goal; apply(); } };
+    for (const [g, m] of [[pg, L({ color: 0x3a2514 })], [bg, M.brass]]) { const mm = new THREE.Mesh(mergeGeometries(g, false), m); mm.receiveShadow = true; swing.add(mm); }
+    const d = { name, pivot, leaf, t: 0, open: false, col, keep: col ? { y0: col.y0, y1: col.y1 } : null, moving: false, def, open0, hx, hz, ux, uz, nx, nz, w, blockCheck: null };
+    leaf.userData = { action, label, door: d }; interact.push(leaf);
+    let inOcc = false;
+    const sync = () => {
+      DOOR_OPEN[name] = d.t;
+      if (col) { const solid = !d.open && d.t === 0; col.y0 = solid ? d.keep.y0 : -9; col.y1 = solid ? d.keep.y1 : -9; }   // the closed leaf blocks; an open one never does
+      const want = !d.open && d.t < 0.05; if (want !== inOcc) { inOcc = want; if (want) occluders.push(leaf); else occluders.splice(occluders.indexOf(leaf), 1); }   // a closed leaf hides Emily's view
+    };
+    const apply = () => { const e = d.t * d.t * (3 - 2 * d.t); swing.rotation.y = sgn * openAng * e; sync(); };
+    d.set = (v, instant = false) => { d.open = v; if (instant) { d.t = v ? 1 : 0; apply(); } else sync(); };
+    d.reset = () => d.set(open0, true);
+    d.update = (dt) => {
+      const goal = d.open ? 1 : 0; d.moving = d.t !== goal; if (!d.moving) return;
+      let nt = d.t + Math.sign(goal - d.t) * dt / 0.6; if ((goal - nt) * (goal ? 1 : -1) <= 0) nt = goal;
+      if (!goal && nt < 0.04 && d.blockCheck && d.blockCheck(d)) nt = 0.04;   // never click shut on somebody standing in the doorway
+      d.t = nt; apply();
+    };
+    // can the door be closed now? pts: [{x, z}] people near the swing area (hinge frame: s along the wall, q towards the swing side)
+    d.swingBlocked = (pts, r = 0.3) => pts.some(p => { const rx = p.x - hx, rz = p.z - hz, s = rx * ux + rz * uz, q = rx * nx + rz * nz; return s > -r && s < w + r && ((q > -r && q < w + r && Math.hypot(s, q) < w + r) || Math.abs(q) < r + 0.05); });
+    d.reset(); DOOR_OPEN[name] = d.t;
     doors[name] = d; return d;
+  }
+  const roomDoors = [];
+  for (const def of DOOR_DEFS) {
+    const base = def.fl ? FL2 : 0, W_ = def.b - def.a - 0.02, hingeAt = def.hinge === 'a' ? def.a + 0.01 : def.b - 0.01, dir = def.hinge === 'a' ? 1 : -1;
+    const col = def.ax === 'z' ? { x0: def.pos - 0.04, x1: def.pos + 0.04, z0: def.a, z1: def.b } : { x0: def.a, x1: def.b, z0: def.pos - 0.04, z1: def.pos + 0.04 };
+    Object.assign(col, { y0: base, y1: base + 2.2, crouchPass: false }); colliders.push(col);
+    const o = def.ax === 'z' ? { hx: def.pos, hz: hingeAt, ux: 0, uz: dir, nx: def.sw, nz: 0 } : { hx: hingeAt, hz: def.pos, ux: dir, uz: 0, nx: 0, nz: def.sw };
+    roomDoors.push(buildDoor(def.name, { ...o, w: W_, h: 2.18, y0: base, label: '扉', def, open0: def.open, col, t: 0.045, openAng: 1.65,
+      panels: [[0.23, 0.55, 0.3, 0.8], [0.63, 0.55, 0.3, 0.8], [0.23, 1.58, 0.3, 0.5], [0.63, 1.58, 0.3, 0.5]] }));
   }
   const stoneD = metricM(null, 1, 1, false, 'slate_floor', 0x8a8a8a); stoneD.emissive.setHex(0x2a1e14);   // dark, but the shaft stays readable (no light reaches it)
 
@@ -429,11 +479,11 @@ export function buildLevel(scene0) {
     deco(0.022, 0.022, 0.84, ropeM, 4.14, 1.42, zc); deco(0.01, 0.12, 0.01, ropeM, 4.14, 1.33, zc - 0.1); deco(0.01, 0.12, 0.01, ropeM, 4.14, 1.33, zc + 0.1);
     deco(0.02, 0.2, 0.36, L({ map: keepOutTex() }), 4.135, 1.17, zc);
     colliders.push({ x0: 4.1, x1: 4.3, z0: 9.05, z1: 9.85, y0: 0, y1: 2.1, crouchPass: false }); }
-  buildDoor('cellar', { px: 4.3, pz: 9.85, w: 0.8, h: 2.1, s: -1, action: 'cellar', label: '地下室の扉', panels: [[0.4, 0.55, 0.5, 0.8], [0.4, 1.55, 0.5, 0.8]] });
+  buildDoor('cellar', { hx: 4.3, hz: 9.85, ux: 0, uz: -1, nx: 1, nz: 0, w: 0.8, h: 2.1, action: 'cellar', label: '地下室の扉', openAng: 1.75, panels: [[0.4, 0.55, 0.5, 0.8], [0.4, 1.55, 0.5, 0.8]] });
 
   // under-stair cupboard: lining, door in the panelling (hinged at the stair-foot side), clutter, scrawl, and the cellar key on a nail lit by a stub candle
   const closetCol = { x0: G_.x0 - TW / 2, x1: G_.x0 + TW / 2, z0: CD0, z1: CD1, y0: 0, y1: CDH, crouchPass: false }; colliders.push(closetCol);
-  { buildDoor('closet', { px: G_.x0, pz: CD0, w: CD1 - CD0, h: CDH, s: 1, action: 'closet', label: '階段下の物置', panels: [[0.35, 0.34, 0.46, 0.48], [0.35, 0.93, 0.46, 0.3]],
+  { buildDoor('closet', { hx: G_.x0, hz: CD0, ux: 0, uz: 1, nx: -1, nz: 0, w: CD1 - CD0, h: CDH, action: 'closet', label: '階段下の物置', openAng: 1.75, panels: [[0.35, 0.34, 0.46, 0.48], [0.35, 0.93, 0.46, 0.3]],
       col: closetCol });
     deco(0.024, CDH + 0.05, 0.05, M.woodL, G_.x0 - TW / 2 - 0.012, (CDH + 0.05) / 2, CD0 - 0.025); deco(0.024, CDH + 0.05, 0.05, M.woodL, G_.x0 - TW / 2 - 0.012, (CDH + 0.05) / 2, CD1 + 0.025);
     deco(0.024, 0.05, CD1 - CD0 + 0.1, M.woodL, G_.x0 - TW / 2 - 0.012, CDH + 0.025, (CD0 + CD1) / 2);
@@ -822,6 +872,6 @@ export function buildLevel(scene0) {
   return {
     root, doors, portraitTex: ptexA, colliders, occluders, interact, hides, lights, props, refs,
     spawn: { x: 1.0, z: fz, yaw: -1.95 },
-    nav: { nodes: NAV_NODES, edges: NAV_EDGES },
+    nav: { nodes: NAV_NODES, edges: NAV_EDGES, doors: roomDoors },
   };
 }

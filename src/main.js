@@ -16,9 +16,13 @@ import { createPuddles, puddleAt } from './puddles.js';
 import { createViewmodel } from './viewmodel.js';
 import { getQuality, autoTune, bindButtons } from './quality.js';
 import { createLoading } from './loading.js';
+import { createIntro } from './intro.js';
 
 const DEBUG = /[?&]debug/.test(location.search);
 const hud = createHUD();
+// opening logo sequence: skipped with ?debug / ?nointro, and after the Restart button's reload
+let _restarted = false; try { _restarted = !!sessionStorage.getItem('snd_restart'); sessionStorage.removeItem('snd_restart'); } catch (e) { /* ignore */ }
+if (!DEBUG && !/[?&]nointro/.test(location.search) && !_restarted) createIntro();
 // let the browser paint the title screen before the heavy synchronous scene build below (top-level await; the timeout covers hidden tabs where rAF never fires)
 await new Promise(r => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 300); });
 const post = createPost(hud.canvas);
@@ -169,9 +173,9 @@ function objectives() {
 
 function resetWorld(fromCheckpoint) {
   const cp = fromCheckpoint && G.checkpoint;
-  if (!cp) { G.tree = false; G.stocking = false; G.letterRead = false; G.hasKey = false; G.cellarOpen = false; level.doors.closet.set(false, true); }
+  if (!cp) { G.tree = false; G.stocking = false; G.letterRead = false; G.hasKey = false; G.cellarOpen = false; }
   else { G.hasKey = !!cp.hasKey; G.cellarOpen = !!cp.cellarOpen; }          // the key / open cellar only survive a checkpoint saved after they happened
-  level.refs.key.visible = !G.hasKey; level.doors.cellar.set(G.cellarOpen, true); A.musicLevel(G.cellarOpen ? 1.5 : 0.5);
+  level.refs.key.visible = !G.hasKey; for (const k in level.doors) if (k !== 'cellar') level.doors[k].reset(); level.doors.cellar.set(G.cellarOpen, true); A.musicLevel(G.cellarOpen ? 1.5 : 0.5);
   refs.presentTree.visible = G.tree; refs.stockingPresent.visible = G.stocking; refs.letter.visible = !G.letterRead;
   if (cp) player.place(cp.x, cp.z, cp.yaw, cp.y || 0); else player.place(level.spawn.x, level.spawn.z, level.spawn.yaw);
   player.crouch = true; player.eye = 0.8;
@@ -208,7 +212,7 @@ function pause(on) {
 hud.$('sens').value = player.sens; hud.$('sens').addEventListener('input', (e) => { player.sens = +e.target.value; });
 hud.$('vol').value = 0.8; hud.$('vol').addEventListener('input', (e) => A.setVolume(+e.target.value));
 hud.$('btnResume').addEventListener('click', () => pause(false));
-hud.$('btnRestart').addEventListener('click', () => location.reload());
+hud.$('btnRestart').addEventListener('click', () => { try { sessionStorage.setItem('snd_restart', '1'); } catch (e) { /* ignore */ } location.reload(); });
 
 let gameReady = false;
 function startGame() {
@@ -279,23 +283,30 @@ const LOCKED = {
 };
 const OUTSIDE_ACTIONS = new Set(['front_out', 'ladder']);
 // door creaks go down the same path as a creaking board: heard by Emily (child.hear) and shown on the noise meter
-function doorNoise(loud, x, z) {
-  A.creak(loud * 1.6); setTimeout(() => A.creak(loud * 1.2), 520); setTimeout(() => A.creak(loud * 0.9), 1000);
-  child.hear({ kind: 'creak', loud, x, y: 0.2, z }); G.noiseHud = Math.max(G.noiseHud, loud * 1.5);
+function doorNoise(loud, x, z, fl = 0) {
+  loud *= player.crouch ? 0.45 : 1;
+  A.creak(loud * 1.6); setTimeout(() => A.creak(loud * 0.8), 300);
+  child.hear({ kind: 'creak', loud, x, y: fl * FL2 + 0.2, z }); G.noiseHud = Math.max(G.noiseHud, loud * 1.5);
 }
 const wallBetween = (d) => { const b = ray.intersectObjects(level.occluders, false); return b.length > 0 && b[0].distance < d - 0.05; };   // the key must be in line of sight, not behind the panelling
-function openCloset() {
-  level.doors.closet.set(true); doorNoise(0.3, 5.75, 7.0);
-  once('closet', () => hud.toast('階段下の物置。扉が低い。しゃがまないと入れない。', 3400));
+function toggleDoor(d, kind) {
+  if (d.open) {
+    const who = [{ x: player.pos.x, z: player.pos.z }]; if (child.up) who.push({ x: child.pos.x, z: child.pos.z });
+    if (Math.abs(player.pos.y - (d.def && d.def.fl ? FL2 : 0)) < 1.5 && d.swingBlocked(who, 0.35)) { hud.toast('扉の動く場所に立っていて、閉められない。', 2200); return; }
+  }
+  const v = !d.open, mx = d.hx + d.ux * d.w / 2, mz = d.hz + d.uz * d.w / 2, fl = d.def ? d.def.fl : 0;
+  d.set(v);
+  if (kind === 'closet') { doorNoise(0.3, mx, mz); if (v) once('closet', () => hud.toast('階段下の物置。扉が低い。しゃがまないと入れない。', 3400)); }
+  else if (kind === 'cellar') {
+    G.cellarOpen = v; doorNoise(0.4, mx, mz); A.musicLevel(v ? 1.5 : 0.5);
+    if (v) { A.keyGet(); hud.toast('鍵が回った。扉が軋みながら開く。', 3000);
+      once('cellarOpen', () => { radio('……下から、はっきり聞こえるな。オルゴールだ。', 3800); radio('縄に札が下がっている。立入禁止だ。降りるなよ、新入り。', 4200); }); }
+  } else doorNoise(v ? 0.28 : 0.22, mx, mz, fl);
 }
+for (const k in level.doors) { const d = level.doors[k]; d.blockCheck = (dd) => { const c = dd.col; if (!c) return false; const hit = (x, z, r) => { const cx = Math.max(c.x0 - 0.05, Math.min(x, c.x1 + 0.05)), cz = Math.max(c.z0 - 0.05, Math.min(z, c.z1 + 0.05)); return (x - cx) ** 2 + (z - cz) ** 2 < r * r; }; return hit(player.pos.x, player.pos.z, 0.32) || (child.up && hit(child.pos.x, child.pos.z, 0.35)); }; }
 function takeKey() {
   G.hasKey = true; level.refs.key.visible = false; A.keyGet(); objectives(); hud.toast('地下室の鍵を手に入れた', 2600);
   once('key', () => { radio('……鍵か。そんな所にしまってあったとはな。', 3400); radio('ホール奥、書斎側の壁の扉が地下室だ。開けるかどうかは、お前が決めろ。', 4400); });
-}
-function openCellar() {
-  G.cellarOpen = true; A.keyGet(); level.doors.cellar.set(true); doorNoise(0.4, 4.3, 9.45); A.musicLevel(1.5);
-  hud.toast('鍵が回った。扉が軋みながら開く。', 3000);
-  once('cellarOpen', () => { radio('……下から、はっきり聞こえるな。オルゴールだ。', 3800); radio('縄に札が下がっている。立入禁止だ。降りるなよ、新入り。', 4200); });
 }
 function interact(dt) {
   ray.setFromCamera(_c0, camera);
@@ -324,12 +335,10 @@ function interact(dt) {
   } else if (a === 'fireplace') {
     if (G.tree && G.stocking) { prompt = '<kbd>E</kbd>煙突をのぼって帰る'; if (press) finish(); }
     else { prompt = '<kbd>E</kbd>暖炉'; if (press) hud.toast('まだ配り終わっていない。'); }
-  } else if (a === 'closet') {
-    if (!level.doors.closet.open) { prompt = '<kbd>E</kbd>階段下の物置を開ける'; if (press) openCloset(); }
   } else if (a === 'key') {
     if (level.doors.closet.open && level.doors.closet.t > 0.6 && !G.hasKey && !wallBetween(hit.distance)) { prompt = '<kbd>E</kbd>地下室の鍵を取る'; if (press) takeKey(); }
-  } else if (a === 'cellar' && G.hasKey) {
-    if (!G.cellarOpen) { prompt = '<kbd>E</kbd>地下室の扉を開ける'; if (press) openCellar(); }
+  } else if (a === 'door' || a === 'closet' || (a === 'cellar' && G.hasKey)) {
+    const d = hit.object.userData.door; prompt = d.open ? '<kbd>E</kbd>扉を閉める' : '<kbd>E</kbd>扉を開ける'; if (press) toggleDoor(d, a);
   } else if (a && LOCKED[a]) { prompt = `<kbd>E</kbd>${hit.object.userData.label}`; if (press) hud.toast(LOCKED[a], 3400); }
   hud.prompt(prompt);
   if (hold && G.eHeld) {
@@ -563,6 +572,7 @@ function hideView() {
 // ---------- callbacks from the child ----------
 const SLEEP_TALK = ['むにゃ……サンタさん……つかまえた……', '……くつした……いちばん……おおきいの……', '……いっしょに……あそぼ……ずっと……', '……あたらしい……おにんぎょう……'];
 child.onTalk = () => { if (G.phase === 'inside' && roomAt(player.pos.x, player.pos.z, player.pos.y) === 'parlour') hud.say('エミリー（寝言）', SLEEP_TALK[Math.floor(Math.random() * SLEEP_TALK.length)], 3000, true); };
+child.onDoor = (d) => { const mx = d.hx + d.ux * d.w / 2, mz = d.hz + d.uz * d.w / 2, dd = Math.hypot(mx - player.pos.x, mz - player.pos.z) * (Math.abs((d.def.fl ? FL2 : 0) - player.pos.y) > 1.5 ? 2 : 1); if (G.phase === 'inside') A.creak(Math.min(0.9, 1.2 / (1 + dd * 0.6))); };
 child.onGetUp = () => { A.creak(0.8); radio(G.said.getup ? '起きたぞ！ 隠れろ！' : 'まずい、起きたぞ！ どこかに隠れろ！ 衣装だんすでも、ベッドの下でもいい！', 3600); G.said.getup = true; };
 child.onBack = () => { radio(['……戻ったな。心臓に悪い。', '寝たか。……今のうちだ。', 'よし、ソファに戻った。'][child.stirs % 3], 2800); };
 child.onStir = () => { if (child.stirs === 1) radio('……待て。動くな。寝返りだ。', 3000); };

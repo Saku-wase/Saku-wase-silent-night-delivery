@@ -1,6 +1,6 @@
 // Every sound is synthesised with Web Audio: no recordings, no licences to check.
 import { Vector3 } from 'three';
-import { NAV_NODES, NAV_EDGES, roomAt, stairAt, FL2 } from './level.js';
+import { NAV_NODES, NAV_EDGES, roomAt, stairAt, FL2, DOOR_DEFS, DOOR_OPEN, doorCross } from './level.js';
 let ctx = null, master = null, musicBus = null, sfxBus = null, noiseBuf = null;
 let volume = 0.8;
 
@@ -44,6 +44,14 @@ export function splash(vol = 1) {
   noise(t, 0.16, 'bandpass', 1400 + Math.random() * 500, 1.2, 0.14 * vol);
   noise(t + 0.02, 0.1, 'highpass', 4200, 0.8, 0.07 * vol);
   noise(t, 0.12, 'lowpass', 500, 1, 0.12 * vol);
+}
+// distant sleigh bells for the logo sequence: a faint, filtered shake that swells and drifts away. Plays only when the context is already running.
+export function introBells() {
+  if (!ctx || ctx.state !== 'running') return; const t = now(), lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5200; lp.connect(sfxBus);
+  for (let i = 0; i < 26; i++) {
+    const tt = t + i * 0.085 + Math.random() * 0.05, f = 2300 + Math.random() * 1800, k = Math.sin(Math.PI * i / 26) * 0.7 + 0.1, g = ctx.createGain(); g.connect(lp);
+    for (const [m, p, d] of [[1, 0.03, 0.3], [2.76, 0.015, 0.16], [4.1, 0.008, 0.1]]) { const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f * m; const e = ctx.createGain(); env(e, tt, 0.004, p * k, d); o.connect(e); e.connect(g); o.start(tt); o.stop(tt + d + 0.05); }
+  }
 }
 export function bells(vol = 1) {
   if (!ctx) return; const t = now();
@@ -391,7 +399,7 @@ const EYE = 1.5;
 export function voiceRoute(her, pl) {
   const rh = roomAt(her.x, her.z, her.fy), rp = roomAt(pl.x, pl.z, pl.fy);   // fy = feet height (room / floor tests)
   const out = { herRoom: rh, playerRoom: rp, same: rh === rp, silent: rh === 'outside' || rp === 'outside', doors: 0, floorChange: false, pathLen: 0, portal: null, portalName: null,
-    directGain: 0, portalGain: 0, cutoff: 18000, directCutoff: 18000 };
+    closedDoors: 0, directGain: 0, portalGain: 0, cutoff: 18000, directCutoff: 18000 };
   const dist = Math.hypot(her.x - pl.x, her.y - pl.y, her.z - pl.z);
   if (out.silent) return out;
   if (out.same) { out.pathLen = dist; out.directGain = 1; return out; }
@@ -407,7 +415,10 @@ export function voiceRoute(her, pl) {
   const cand = [pts[i], pts[i - 1]].filter(p => p && p.name && isPortalName(p.name));
   const portal = cand[0] || (pts[i - 1] && pts[i - 1].name ? pts[i - 1] : pts[i]);
   out.portal = { x: portal.x, y: portal.y + EYE, z: portal.z }; out.portalName = portal.name;
-  out.portalGain = invGain(len) * Math.pow(0.8, out.doors) * (out.floorChange ? 0.7 : 1);
+  // closed doors on the path: extra gain loss and lowpass on top of the plain doorway
+  let closed = 0; for (let k = 1; k < pts.length; k++) for (const df of DOOR_DEFS) { if ((pts[k].y > 1.45 ? 1 : 0) !== df.fl || (pts[k - 1].y > 1.45 ? 1 : 0) !== df.fl) continue; if ((DOOR_OPEN[df.name] ?? 1) < 0.5 && doorCross(df, pts[k - 1].x, pts[k - 1].z, pts[k].x, pts[k].z) >= 0) closed++; }
+  out.closedDoors = closed;
+  out.portalGain = invGain(len) * Math.pow(0.8, out.doors) * (out.floorChange ? 0.7 : 1) * Math.pow(0.4, closed);
   // the portal panner has no distance rolloff, so the path-length attenuation above is the whole story
   const n = out.doors;
   out.cutoff = out.floorChange ? 800 * Math.pow(0.9, Math.max(0, n - 1)) : n === 1 ? 2500 : n === 2 ? 1200 : Math.max(500, 1200 * Math.pow(0.75, n - 2));
@@ -415,6 +426,7 @@ export function voiceRoute(her, pl) {
   // portal sound so the door direction stays the dominant cue
   const leak = Math.pow(10, -18 / 20) * Math.pow(0.5, n - 1) * (out.floorChange ? 0.25 : 1);
   out.directGain = Math.min(leak, 0.5 * out.portalGain / Math.max(1e-4, invGain(dist)));
+  out.cutoff = Math.max(300, out.cutoff * Math.pow(0.45, closed));
   out.directCutoff = out.floorChange ? 250 : 400;
   return out;
 }

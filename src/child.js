@@ -2,7 +2,7 @@
 // (by a waypoint graph, up and down both staircases) to see what it was, looks around, then goes back to bed.
 import * as THREE from 'three';
 import { faceTex } from './textures.js';
-import { floorAt, stairAt, FL2 } from './level.js';
+import { floorAt, stairAt, FL2, doorCross } from './level.js';
 
 const LIE_DIST = 8, LIE_FOV = Math.PI / 4, WALK_DIST = 7, WALK_FOV = Math.PI * 0.28, FILL_TIME = 0.7;
 const SPEED = 0.85, HURRY = 1.3;
@@ -50,7 +50,7 @@ export function createChild(scene, refs, occluders, nav) {
   const c = {
     state: 'sleep', timer: 12, gauge: 0, noise: 0, yaw: 0.55, targetYaw: 0.55, stirs: 0, sees: false,
     pos: new THREE.Vector3(N.settee.x, 0, N.settee.z), facing: 0, look: 0, path: [], speed: SPEED, returning: false, alertT: 0, talkT: 30, goal: null,
-    onStir: null, onWake: null, onGetUp: null, onTalk: null, onBack: null,
+    onDoor: null, doorT: 0, onStir: null, onWake: null, onGetUp: null, onTalk: null, onBack: null,
     get up() { return body.visible; },
     get head() { return body.visible ? walkHead : lieHead; },
     headPos(v = new THREE.Vector3()) { (body.visible ? walkHead : lieHead).getWorldPosition(v); return v; },
@@ -111,6 +111,16 @@ export function createChild(scene, refs, occluders, nav) {
     if (st) { const [a, b] = STAIR_ENDS[st.name].map(k => N[k]); const p = { x: c.pos.x, z: c.pos.z, y: c.pos.y }; return dist(p, a) < dist(p, b) ? a : b; }
     return nearest(c.pos.x, c.pos.z, c.pos.y);
   }
+  // a closed (or still swinging shut) door within 0.6 m ahead on the way to node n
+  const doorList = nav.doors || [];
+  function blockingDoor(n) {
+    const fl = c.pos.y > 1.4 ? 1 : 0, len = Math.hypot(n.x - c.pos.x, n.z - c.pos.z);
+    for (const d of doorList) {
+      if (d.def.fl !== fl || d.t >= 0.55 && d.open) continue;
+      const sc = doorCross(d.def, c.pos.x, c.pos.z, n.x, n.z); if (sc >= 0 && sc * len < 0.6) return d;
+    }
+    return null;
+  }
   function goTo(node, speed) { c.path = route(startNode(), node).slice(); c.speed = speed; c.state = 'walk'; }
   function standUp() {
     lieHead.visible = false; refs.blanket.visible = false; body.visible = true; setFace(true);
@@ -165,6 +175,7 @@ export function createChild(scene, refs, occluders, nav) {
     } else if (c.state === 'walk') {
       const n = c.path[0];
       if (!n) { c.state = 'look'; c.timer = c.returning ? 0.2 : 3.2; }
+      else if (blockingDoor(n)) { c.state = 'opendoor'; c.doorT = 0.5; c.doorWho = blockingDoor(n); c.doorFired = false; }
       else {
         const dx = n.x - c.pos.x, dz = n.z - c.pos.z, d = Math.hypot(dx, dz);
         if (d < 0.08) c.path.shift();
@@ -174,6 +185,10 @@ export function createChild(scene, refs, occluders, nav) {
         }
         c.look = Math.sin(t * 0.9) * 0.25;
       }
+    } else if (c.state === 'opendoor') {
+      const d = c.doorWho; c.doorT -= dt; c.look *= 0.9;
+      if (!d.open && c.doorT <= 0) { d.set(true); if (c.onDoor) c.onDoor(d); }
+      if (d.open && d.t >= 0.55) c.state = 'walk';   // she walks on once the leaf has swung clear (it may stay open)
     } else if (c.state === 'look') {
       c.look = Math.sin((3.2 - c.timer) * 1.6) * 1.1;
       if (c.timer <= 0) {
