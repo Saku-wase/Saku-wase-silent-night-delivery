@@ -597,6 +597,7 @@ function frame(now) {
     for (const k in lights) { const l = lights[k]; if (k === 'amb' || !l.isLight) continue; if (l.userData.i0 === undefined) l.userData.i0 = l.intensity; if (!inHouse) l.intensity = 0; else if (k !== 'fire' && k !== 'tree' && k !== 'nursery') l.intensity = l.userData.i0; }
   }
   for (const k in level.doors) level.doors[k].update(dt);
+  refs.cellarGlow.visible = level.doors.cellar.t > 0.15; refs.cellarGlow.material.opacity = 0.9 + flick(t, 8) * 0.3;
   for (let i = 0; i < refs.candleFlames.length; i++) refs.candleFlames[i].scale.y = 1 + Math.sin(t * 13 + i) * 0.3;
 
   player.locked = vm.locked;
