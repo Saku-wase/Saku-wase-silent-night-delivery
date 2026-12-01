@@ -111,6 +111,8 @@ const JINGLE = [[64, 1], [64, 1], [64, 2], [64, 1], [64, 1], [64, 2], [64, 1], [
 
 let musicTimer = null, musicGen = 0;
 export function stopMusic() { musicGen++; if (musicTimer) clearTimeout(musicTimer); musicTimer = null; }
+export function musicLevel(v) { if (musicBus) musicBus.gain.setTargetAtTime(v, now(), 0.5); }   // 0.5 = normal; louder once the cellar door is open
+export function keyGet() { if (!ctx) return; const t = now(); noise(t, 0.06, 'highpass', 5000, 3, 0.08); tone(t + 0.02, 1760, 0.35, 'sine', 0.05); tone(t + 0.09, 2349, 0.45, 'sine', 0.035); tone(t + 0.16, 1568, 0.5, 'triangle', 0.02); }
 export function musicBox(detuneCents = 0, tempo = 1) {
   if (!ctx) return; stopMusic(); const gen = musicGen;
   const beat = 0.42 / tempo;

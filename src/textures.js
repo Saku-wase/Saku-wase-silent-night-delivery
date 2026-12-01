@@ -349,3 +349,50 @@ export const fanTex = () => tex(256, 80, (g) => {
   for (let i = 0; i <= 8; i++) { const a = Math.PI * (i / 8); g.beginPath(); g.moveTo(128, 80); g.lineTo(128 + Math.cos(a) * 200, 80 - Math.sin(a) * 200); g.stroke(); }
   g.lineWidth = 3; for (const r of [28, 56]) { g.beginPath(); g.arc(128, 80, r, Math.PI, 0); g.stroke(); }
 });
+
+// under-stair cupboard: a child's crayon / chalk scrawl on bare boards (transparent PNG-style canvas, laid over the panelling)
+export const scrawlTex = () => tex(512, 512, (g, w, h) => {
+  g.clearRect(0, 0, w, h); g.lineCap = 'round'; g.lineJoin = 'round';
+  const wob = (v, a = 3) => v + (rnd() - 0.5) * a;
+  const stroke = (pts, col, lw) => { for (let pass = 0; pass < 2; pass++) { g.strokeStyle = col; g.lineWidth = lw * (pass ? 0.55 : 1); g.globalAlpha = pass ? 0.9 : 0.75; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(wob(x), wob(y)) : g.moveTo(wob(x), wob(y)))); g.stroke(); } g.globalAlpha = 1; };
+  const CH = '#d9d3c0', RED = '#b02a24', YEL = '#cdb860';
+  const scribble = (x0, y0, x1, y1, n, col, lw) => { const pts = []; for (let i = 0; i < n; i++) pts.push([i % 2 ? x1 : x0, y0 + (y1 - y0) * i / (n - 1)]); stroke(pts, col, lw); };
+  // "DON'T GO DOWN" in wobbly red crayon capitals
+  g.fillStyle = RED; g.strokeStyle = RED; g.textBaseline = 'alphabetic';
+  const word = (s, x, y, size) => { g.font = `bold ${size}px "Comic Sans MS","Chalkboard SE",cursive`; for (const ch of s) { g.save(); g.translate(x, y + (rnd() - 0.5) * 8); g.rotate((rnd() - 0.5) * 0.28); g.fillText(ch, 0, 0); g.lineWidth = 2; g.strokeText(ch, 1, 1); g.restore(); x += g.measureText(ch).width * (0.92 + rnd() * 0.18); } };
+  word("DON'T GO", 34, 82, 76); word('DOWN', 60, 168, 86);
+  stroke([[360, 100], [362, 170], [364, 232]], RED, 9); stroke([[330, 200], [363, 238], [396, 196]], RED, 9);   // arrow pointing down
+  // stick family, chalk: tall, small, tiny, holding hands
+  const fig = (x, y, s, col) => { g.strokeStyle = col; g.fillStyle = col; stroke([[x - 10 * s, y - 26 * s], [x, y - 36 * s], [x + 10 * s, y - 26 * s], [x, y - 16 * s], [x - 10 * s, y - 26 * s]], col, 3.5);
+    stroke([[x, y - 16 * s], [x, y + 28 * s]], col, 3.5); stroke([[x, y + 28 * s], [x - 12 * s, y + 52 * s]], col, 3.5); stroke([[x, y + 28 * s], [x + 12 * s, y + 52 * s]], col, 3.5); };
+  fig(60, 330, 1.25, CH); fig(150, 360, 0.9, CH); fig(205, 380, 0.6, CH);
+  stroke([[72, 345], [128, 362]], CH, 3); stroke([[160, 372], [196, 384]], CH, 3);
+  stroke([[40, 410], [60, 436], [30, 456], [75, 470]], CH, 3);   // the tall one has no face, just a scrawl
+  // crude Santa: red hat, round face, X eyes, frown, scribbled beard
+  const sx = 340, sy = 345;
+  g.fillStyle = RED; g.globalAlpha = 0.8; g.beginPath(); g.moveTo(sx - 52, sy - 30); g.lineTo(sx + 4, sy - 120); g.lineTo(sx + 56, sy - 28); g.closePath(); g.fill(); g.globalAlpha = 1;
+  scribble(sx - 46, sy - 74, sx + 46, sy - 34, 9, RED, 6);
+  g.strokeStyle = CH; stroke([[sx - 60, sy - 30], [sx + 64, sy - 28]], CH, 9);
+  g.beginPath(); stroke(Array.from({ length: 18 }, (_, i) => [sx + Math.cos(i / 17 * 6.5) * 56, sy + 22 + Math.sin(i / 17 * 6.5) * 52]), CH, 4);
+  for (const ex of [-22, 22]) { stroke([[sx + ex - 9, sy + 2], [sx + ex + 9, sy + 20]], YEL, 5); stroke([[sx + ex + 9, sy + 2], [sx + ex - 9, sy + 20]], YEL, 5); }   // X eyes
+  stroke([[sx - 26, sy + 58], [sx - 10, sy + 44], [sx + 10, sy + 44], [sx + 26, sy + 58]], RED, 5);   // down-turned mouth
+  scribble(sx - 44, sy + 70, sx + 44, sy + 120, 11, CH, 3.5);   // beard
+  stroke([[sx + 70, sy + 20], [sx + 120, sy + 90], [sx + 100, sy + 130]], CH, 4); g.strokeStyle = CH; stroke(Array.from({ length: 14 }, (_, i) => [sx + 96 + Math.cos(i / 13 * 6.3) * 28, sy + 140 + Math.sin(i / 13 * 6.3) * 30]), CH, 3.5);   // the sack
+  // tally marks
+  for (let i = 0; i < 4; i++) stroke([[420 + i * 14, 300], [424 + i * 14, 350]], CH, 3);
+  stroke([[414, 342], [478, 308]], CH, 3);
+  for (let i = 0; i < 3; i++) stroke([[420 + i * 14, 372], [424 + i * 14, 420]], CH, 3);
+  // crayon grain: knock little holes out of every stroke
+  g.globalCompositeOperation = 'destination-out';
+  for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(0,0,0,${0.25 + rnd() * 0.5})`; g.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 3, 1 + rnd() * 2); }
+  g.globalCompositeOperation = 'source-over';
+});
+// hand-painted KEEP OUT board on a rope
+export const keepOutTex = () => tex(256, 128, (g, w, h) => {
+  g.fillStyle = '#6a4c2c'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(${rnd() < .5 ? '110,80,48' : '30,18,8'},.25)`; g.fillRect(rnd() * w, rnd() * h, 30 + rnd() * 90, 1.5); }
+  g.fillStyle = '#c9bfa4'; g.fillRect(10, 12, w - 20, h - 24);
+  g.fillStyle = '#9a1c18'; g.font = 'bold 54px Georgia,serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('KEEP', w / 2, 44); g.fillText('OUT', w / 2, 92);
+  g.fillStyle = 'rgba(0,0,0,.45)'; for (const [x, y] of [[20, 22], [w - 20, 22], [20, h - 22], [w - 20, h - 22]]) { g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill(); }
+  g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(0,0,0,${rnd() * 0.5})`; g.fillRect(rnd() * w, rnd() * h, 2, 1 + rnd() * 3); } g.globalCompositeOperation = 'source-over';
+});

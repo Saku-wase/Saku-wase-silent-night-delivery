@@ -6,7 +6,7 @@
 //                 front (z 0..5.5)                                back (z 5.5..11)
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { T, rugTex, brickTex, windowTex, faceTex, blobTex, parlourPaper, nurseryPaper, diningPaper, hallPaper, limewash, boardsTex, encaustic, carpetTex, ceilTex, haloTex, stainTex, stripTex, moonPoolTex, deskTex, ragTex, runnerTex, portraitTex, newsTex, cardTex, dollFacade, hallDoorTex, fanTex } from './textures.js';
+import { T, rugTex, brickTex, windowTex, faceTex, blobTex, parlourPaper, nurseryPaper, diningPaper, hallPaper, limewash, boardsTex, encaustic, carpetTex, ceilTex, haloTex, stainTex, stripTex, moonPoolTex, deskTex, ragTex, runnerTex, portraitTex, newsTex, cardTex, dollFacade, hallDoorTex, fanTex, scrawlTex, keepOutTex } from './textures.js';
 import { pbr, metricBox, metricUV } from './pbr.js';
 
 export const W = 5.5;            // one terrace plot (used by the street)
@@ -140,7 +140,10 @@ export function buildLevel(scene0) {
   const rugM = L({ map: carpetTex() }), fringeM = L({ color: 0xb8a888 });
   function rug(w, d, x, y, z) { deco(w, 0.007, d, rugM, x, y + 0.0035, z).receiveShadow = true; deco(w, 0.005, 0.07, fringeM, x, y + 0.0025, z - d / 2 - 0.035); deco(w, 0.005, 0.07, fringeM, x, y + 0.0025, z + d / 2 + 0.035); }
   // ---------- floors & ceilings ----------
-  plane(HALL.x0, 5.5, M.floor, HALL.x0 / 2, 0, 2.75); plane(HALL.x0, 5.5, M.floor, HALL.x0 / 2, 0, 8.25);
+  plane(HALL.x0, 5.5, M.floor, HALL.x0 / 2, 0, 2.75);
+  // study floor with a hole for the cellar-head well in its south-east corner (x PX..HALL.x0, z PZ0..PZ1)
+  const PX = 3.22, PZ0 = 8.97, PZ1 = 9.93;
+  plane(HALL.x0, PZ0 - 5.5, M.floor, HALL.x0 / 2, 0, (5.5 + PZ0) / 2); plane(PX, PZ1 - PZ0, M.floor, PX / 2, 0, (PZ0 + PZ1) / 2); plane(HALL.x0, D - PZ1, M.floor, HALL.x0 / 2, 0, (PZ1 + D) / 2);
   plane(HW - HALL.x1, 5.5, M.floor, (HALL.x1 + HW) / 2, 0, 2.75); plane(HW - HALL.x1, 5.5, M.slate, (HALL.x1 + HW) / 2, 0, 8.25);
   plane(HALL.x1 - HALL.x0, D, M.tiles, (HALL.x0 + HALL.x1) / 2, 0, D / 2);
   const slab = (x0, x1, z0, z1) => {
@@ -179,11 +182,23 @@ export function buildLevel(scene0) {
   // ground floor
   wallX(-TW / 2, 0, HW, 0, M.wall, [[0.9, 2.7, 0.8, 2.4], [8.3, 10.1, 0.8, 2.4]], FL2, [1]);                    // parlour bay, dining window (front door is solid)
   wallX(D + TW / 2, 0, HW, 0, M.wallK, [[1.2, 3.0, 0.9, 2.2], [7.2, 8.6, 0.9, 2.2]], FL2, [-1]);                 // study, kitchen windows
-  wallZ(HALL.x0, 0, D, 0, M.wallH, [DOOR(3.4), DOOR(7.6)]);                                         // parlour, study
+  wallZ(HALL.x0, 0, D, 0, M.wallH, [DOOR(3.4), DOOR(7.6), [9.05, 9.85, 0, 2.1]]);                                         // parlour, study
   wallZ(HALL.x1, 0, D, 0, M.wallH, [DOOR(1.4), DOOR(9.0)]);                                         // dining, kitchen
   wallX(5.5, 0, HALL.x0, 0, M.wall, [DOOR(1.5)]);                                                   // parlour | study
   wallX(5.5, HALL.x1, HW, 0, M.wallD, [DOOR(7.6)]);                                                 // dining | kitchen
-  box(TW, FL2, G_.z1 - G_.z0, M.panel, G_.x0, FL2 / 2, (G_.z0 + G_.z1) / 2);                       // under the grand stair
+  // under the grand stair: panelling with a crouch-height cupboard door (z CD0..CD1, 1.25 m high), a sealed back panel at the stair head
+  const CD0 = 6.65, CD1 = 7.35, CDH = 1.25;
+  { const parts = [];
+    const piece = (x0, x1, y0, y1, z0, z1, cy1 = y1) => {   // box with panel-texture UVs in metres (18 panels per 4 m of wall), so cutting the wall keeps the pattern
+      const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0); g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+      const uv = g.attributes.uv, n = g.attributes.normal, p = g.attributes.position;
+      for (let i = 0; i < uv.count; i++) { const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)); uv.setXY(i, ax > 0.5 ? p.getZ(i) / 4 : p.getX(i) / 4, ay > 0.5 ? p.getZ(i) / 4 : p.getY(i) / FL2); }
+      parts.push(g);
+      colliders.push({ x0, x1, z0, z1, y0, y1: cy1, crouchPass: false });
+    };
+    piece(G_.x0 - TW / 2, G_.x0 + TW / 2, 0, FL2, G_.z0, CD0); piece(G_.x0 - TW / 2, G_.x0 + TW / 2, 0, FL2, CD1, G_.z1); piece(G_.x0 - TW / 2, G_.x0 + TW / 2, CDH, FL2, CD0, CD1);
+    piece(G_.x0 - TW / 2, G_.x1, 0, FL2, G_.z1, G_.z1 + 0.1, 2.3);   // collider stops below the stair head, so a player climbing the top treads is not stopped by it;                                      // back of the cupboard (nothing is reachable from the hall behind the stair any more)
+    const wm = new THREE.Mesh(mergeGeometries(parts, false), M.panel); wm.receiveShadow = true; scene.add(wm); occluders.push(wm); }
   box(TW, FL2, BK.z1 - 7.0, M.panel, BK.x0, FL2 / 2, (7.0 + BK.z1) / 2);                            // back stair side (open for its first steps)
   // first floor
   wallX(-TW / 2, 0, HW, 1, M.wallN, [[1.0, 2.6, 0.8, 2.3], [5.0, 6.0, 0.9, 2.2], [8.4, 10.0, 0.8, 2.3]], FL2, [1]);
@@ -318,6 +333,21 @@ export function buildLevel(scene0) {
   stepsMerged(runG, runnerM); stepsMerged(rodG, brassM); stepsMerged(stringG, strCap); stepsMerged(capG, L({ color: 0x4a2412 }));
   { const im = new THREE.InstancedMesh(balGeo, M.wood, balPos.length); balPos.forEach(([x, y, z, h], i) => { tmpO.position.set(x, y, z); tmpO.scale.set(1, h / 0.8, 1); tmpO.updateMatrix(); im.setMatrixAt(i, tmpO.matrix); }); scene.add(im); }
   CREAKY_BOARDS.forEach(b => plane(0.22, 0.8, L({ color: 0x5a4028 }), b.x, b.y + 0.004, b.z));
+  // stair undersides. stairAt/floorAt keep the space under a flight at ground level, so it needs its own colliders: one stepped box per tread,
+  // solid where a crouched player (1.0 m) would not fit, crouch-only where a standing one (1.7 m) would not. Boxes sit 0.45 m below the tread line,
+  // so a player riding the ramp (feet lag the surface a little) never clips them.
+  const soffitG = [];
+  STAIRS.forEach(s => {
+    const run = (s.z1 - s.z0) / s.steps, rise = FL2 / s.steps, L2 = s.z1 - s.z0;
+    for (let i = 0; i < s.steps; i++) {
+      const soff = i * rise - 0.45, c = { x0: s.x0, x1: s.x1, z0: s.z0 + i * run, z1: s.z0 + (i + 1) * run };
+      if (soff < 1.0) { if (soff > 0.05) colliders.push({ ...c, y0: 0, y1: soff, crouchPass: false }); }
+      else if (soff < 1.7) colliders.push({ ...c, y0: soff, y1: soff + 0.05, crouchPass: true });
+    }
+    const ang = Math.atan2(FL2, L2), g = new THREE.BoxGeometry(s.x1 - s.x0, 0.05, Math.hypot(L2, FL2));   // sloped soffit plank closing the underside
+    g.rotateX(-ang); g.translate((s.x0 + s.x1) / 2, FL2 / 2 - 0.05, (s.z0 + s.z1) / 2); finish(g, soffitG);
+  });
+  { const m = new THREE.Mesh(mergeGeometries(soffitG, false), L({ color: 0x2a1c12 })); m.receiveShadow = true; scene.add(m); }
 
   // ---------- windows ----------
   const winYard = windowTex('yard'), streetCard = windowTex('street'); const sashG = [];
@@ -355,7 +385,88 @@ export function buildLevel(scene0) {
   doorMesh(1.0, 2.3, 5.5, 1.15, 0.04, 0, 'locked_front', '玄関');
   doorMesh(0.7, 2.1, 9.35, 1.05, D - 0.04, 0, 'locked_back', '勝手口');
   doorMesh(0.9, 2.2, HALL.x1 - 0.08, FL2 + 1.1, 1.85, Math.PI / 2, 'parents', '両親の寝室');
-  const cellar = doorMesh(0.7, 2.0, HALL.x0 + 0.08, 1.0, 10.3, Math.PI / 2, 'cellar', '地下室の扉');
+
+  // ---------- animated doors (under-stair cupboard, cellar) ----------
+  const doors = {}; let keyMesh = null, keyFlame = null;
+  const decalMEarly = (t, o = {}) => new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, color: 0xffffff, ...o });
+  function buildDoor(name, o) {   // hinge at (px, pz); the leaf runs along z from the hinge in direction s; it swings out into the hall (-x for the cupboard, +x for the cellar)
+    const { px, pz, w, h, s, action, label, panels, col = null, t = 0.05, openAng = 1.75 } = o;
+    const pivot = new THREE.Group(); pivot.position.set(px, 0, pz); scene.add(pivot);
+    const leaf = box(t, h, w, M.door, 0, h / 2, s * w / 2, { col: false, occ: false, parent: pivot });
+    leaf.userData = { action, label }; interact.push(leaf);
+    const pg = [], bg = [];
+    for (const [zc, yc, pw, ph] of panels) for (const sd of [1, -1]) { const g = new THREE.BoxGeometry(0.014, ph, pw); g.translate(sd * (t / 2 + 0.005), yc, s * zc); finish(g, pg); }
+    for (const sd of [1, -1]) {
+      let g = new THREE.SphereGeometry(0.028, 8, 6); g.translate(sd * (t / 2 + 0.03), h * 0.46, s * (w - 0.09)); finish(g, bg);
+      g = new THREE.BoxGeometry(0.008, 0.1, 0.04); g.translate(sd * (t / 2 + 0.006), h * 0.46, s * (w - 0.09)); finish(g, bg);
+      for (const yy of [0.14, h - 0.16]) { g = new THREE.BoxGeometry(0.012, 0.1, 0.035); g.translate(sd * (t / 2 + 0.006), yy, s * 0.035); finish(g, bg); }
+    }
+    for (const [g, m] of [[pg, L({ color: 0x3a2514 })], [bg, M.brass]]) { const mm = new THREE.Mesh(mergeGeometries(g, false), m); mm.receiveShadow = true; pivot.add(mm); }
+    const d = { name, pivot, leaf, t: 0, open: false, col, keep: col ? { y0: col.y0, y1: col.y1 } : null, moving: false };
+    const apply = () => { const e = d.t * d.t * (3 - 2 * d.t); pivot.rotation.y = -openAng * e; };
+    d.set = (v, instant = false) => { d.open = v; if (instant) { d.t = v ? 1 : 0; apply(); } if (col) { col.y0 = v ? -9 : d.keep.y0; col.y1 = v ? -9 : d.keep.y1; } };
+    d.update = (dt) => { const goal = d.open ? 1 : 0; d.moving = d.t !== goal; if (d.moving) { d.t += Math.sign(goal - d.t) * dt / 1.5; if ((goal - d.t) * (goal ? 1 : -1) <= 0) d.t = goal; apply(); } };
+    doors[name] = d; return d;
+  }
+  const stoneD = metricM(null, 1, 1, false, 'slate_floor', 0x4a4a4a); stoneD.emissive.setHex(0x14161c);   // dark, but the shaft stays readable (no light reaches it)
+
+  // cellar head: a stone-lined well in the study corner behind the hall's west wall (floor hole above), door opens out into the hall.
+  // Dark steps drop away behind a rope with a KEEP OUT board; boards are nailed across the flight lower down. A collider seals the opening.
+  box(0.08, CEIL, PZ1 - PZ0, M.wallK, PX + 0.04, CEIL / 2, (PZ0 + PZ1) / 2);
+  box(HALL.x0 - TW / 2 - PX, CEIL, 0.08, M.wallK, (PX + HALL.x0 - TW / 2) / 2, CEIL / 2, PZ0 + 0.04);
+  box(HALL.x0 - TW / 2 - PX, CEIL, 0.08, M.wallK, (PX + HALL.x0 - TW / 2) / 2, CEIL / 2, PZ1 - 0.04);
+  { const zc = (9.05 + 9.85) / 2, xm = (PX + 0.08 + HALL.x0) / 2;
+    deco(0.02, CEIL + 1.7, 0.8, stoneD, PX + 0.09, (CEIL - 1.7) / 2, zc); deco(HALL.x0 - PX - 0.08, CEIL + 1.7, 0.02, stoneD, xm, (CEIL - 1.7) / 2, 9.06); deco(HALL.x0 - PX - 0.08, CEIL + 1.7, 0.02, stoneD, xm, (CEIL - 1.7) / 2, 9.84);
+    deco(HALL.x0 - PX - 0.08, 0.02, 0.8, stoneD, xm, CEIL - 0.011, zc);
+    for (let i = 0; i < 4; i++) { const top = -0.28 * (i + 1), x1 = HALL.x0 - 0.24 * i; deco(0.24, top + 1.7, 0.78, stoneD, x1 - 0.12, (top - 1.7) / 2, zc); }
+    const plankM = L({ color: 0x6a5238, emissive: 0x1c1610 }), planks = (rx) => { const b = deco(0.03, 0.13, 1.64, plankM, 3.78, 0.025, zc); b.rotation.x = rx; };
+    planks(-1.085); planks(1.085);
+    const ropeM = L({ color: 0x7a6a4a, emissive: 0x1c1810 });
+    { const gl = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.4), new THREE.MeshBasicMaterial({ map: haloTex('110,140,220', 0.22), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false })); gl.rotation.y = Math.PI / 2; gl.position.set(PX + 0.1, -0.7, zc); gl.renderOrder = 3; scene.add(gl); }   // a cold glimmer from far below
+    deco(0.022, 0.022, 0.84, ropeM, 4.14, 1.42, zc); deco(0.01, 0.12, 0.01, ropeM, 4.14, 1.33, zc - 0.1); deco(0.01, 0.12, 0.01, ropeM, 4.14, 1.33, zc + 0.1);
+    deco(0.02, 0.2, 0.36, L({ map: keepOutTex() }), 4.135, 1.17, zc);
+    colliders.push({ x0: 4.1, x1: 4.3, z0: 9.05, z1: 9.85, y0: 0, y1: 2.1, crouchPass: false }); }
+  buildDoor('cellar', { px: 4.3, pz: 9.85, w: 0.8, h: 2.1, s: -1, action: 'cellar', label: '地下室の扉', panels: [[0.4, 0.55, 0.5, 0.8], [0.4, 1.55, 0.5, 0.8]] });
+
+  // under-stair cupboard: lining, door in the panelling (hinged at the stair-foot side), clutter, scrawl, and the cellar key on a nail lit by a stub candle
+  const closetCol = { x0: G_.x0 - TW / 2, x1: G_.x0 + TW / 2, z0: CD0, z1: CD1, y0: 0, y1: CDH, crouchPass: false }; colliders.push(closetCol);
+  { buildDoor('closet', { px: G_.x0, pz: CD0, w: CD1 - CD0, h: CDH, s: 1, action: 'closet', label: '階段下の物置', panels: [[0.35, 0.34, 0.46, 0.48], [0.35, 0.93, 0.46, 0.3]],
+      col: closetCol });
+    deco(0.024, CDH + 0.05, 0.05, M.woodL, G_.x0 - TW / 2 - 0.012, (CDH + 0.05) / 2, CD0 - 0.025); deco(0.024, CDH + 0.05, 0.05, M.woodL, G_.x0 - TW / 2 - 0.012, (CDH + 0.05) / 2, CD1 + 0.025);
+    deco(0.024, 0.05, CD1 - CD0 + 0.1, M.woodL, G_.x0 - TW / 2 - 0.012, CDH + 0.025, (CD0 + CD1) / 2);
+    const rise = FL2 / G_.steps, run = (G_.z1 - G_.z0) / G_.steps, ix0 = G_.x0 + TW / 2, ix1 = HALL.x1 - TW / 2, icx = (ix0 + ix1) / 2;
+    deco(ix1 - ix0, 0.012, 2.1, M.floor, icx, 0.006, 6.95);                                                 // bare boards over the hall tiles
+    deco(ix1 - ix0, 1.28, 0.04, M.wood, icx, 0.64, 5.87);                                                    // bulkhead closing the low end under the flight
+    for (let i = 6; i < G_.steps; i++) deco(0.02, i * rise - 0.1, run, M.wood, ix1 - 0.01, (i * rise - 0.1) / 2, G_.z0 + (i + 0.5) * run);   // east wall lining, stepped under the soffit
+    // clutter, one vertex-coloured mesh
+    const cl = [], vc = (g, hex, rx = 0, ry = 0, rz = 0, x = 0, y = 0, z = 0) => { g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv'); g.rotateX(rx); g.rotateY(ry); g.rotateZ(rz); g.translate(x, y, z); const c = new THREE.Color(hex), q = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < q.length; i += 3) { q[i] = c.r; q[i + 1] = c.g; q[i + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(q, 3)); cl.push(g); };
+    const Bx = (w, h, d) => new THREE.BoxGeometry(w, h, d), Cy = (r0, r1, h, n = 8) => new THREE.CylinderGeometry(r0, r1, h, n);
+    vc(Cy(0.011, 0.011, 1.55, 6), 0x5a4026, -0.05, 0, 0.07, 5.95, 0.78, 7.88); vc(Bx(0.16, 0.3, 0.05), 0x8a6a2a, -0.05, 0, 0.07, 5.93, 0.15, 7.9); vc(Bx(0.17, 0.03, 0.06), 0x2a2018, -0.05, 0, 0.07, 5.93, 0.31, 7.89);   // broom
+    vc(Cy(0.15, 0.12, 0.28, 12), 0x5c5c58, 0, 0, 0, 6.42, 0.14, 7.62); vc(new THREE.CircleGeometry(0.135, 12), 0x0a0a0a, -Math.PI / 2, 0, 0, 6.42, 0.279, 7.62); vc(new THREE.TorusGeometry(0.14, 0.006, 4, 10, Math.PI), 0x3a3a38, 0, 0, 0.4, 6.42, 0.28, 7.62);   // bucket + handle
+    vc(Bx(0.09, 0.035, 0.26), 0x2a1a10, 0, 0.3, 0, 6.12, 0.018, 7.42); vc(Cy(0.05, 0.056, 0.24, 8), 0x2a1a10, 0, 0, 0, 6.13, 0.15, 7.34);   // boot, standing
+    vc(Bx(0.09, 0.035, 0.26), 0x3a2616, 0, -0.5, 0, 6.3, 0.04, 6.62); vc(Cy(0.05, 0.056, 0.24, 8), 0x3a2616, 0, 0, Math.PI / 2, 6.38, 0.056, 6.7);   // boot, fallen
+    vc(Bx(0.04, 0.05, 0.5), 0x2a1a10, 0, 0, 0, 6.65, 1.2, 6.55);                                                                             // coat-hook rail
+    for (const z of [6.35, 6.55, 6.75]) vc(Cy(0.007, 0.007, 0.06, 5), 0x1a1a1a, 0, 0, Math.PI / 2, 6.62, 1.2, z);
+    vc(Bx(0.07, 0.62, 0.3), 0x2b2622, 0, 0, 0, 6.6, 0.86, 6.55); vc(Bx(0.06, 0.48, 0.07), 0x2b2622, 0, 0, 0.05, 6.585, 0.82, 6.37); vc(Bx(0.06, 0.48, 0.07), 0x2b2622, 0, 0, 0.05, 6.585, 0.82, 6.73);   // a long coat
+    vc(Bx(0.05, 0.36, 0.18), 0x3a1818, 0, 0, 0, 6.63, 1.0, 6.78);                                                                           // a child's red coat, hung beside it
+    vc(Cy(0.017, 0.017, 0.07, 8), 0xd8cfb0, 0, 0, 0, 6.6, 0.645, 7.05); vc(Cy(0.03, 0.02, 0.01, 8), 0xc8bf9e, 0, 0, 0, 6.6, 0.612, 7.05);       // stub candle and its wax
+    vc(Cy(0.004, 0.004, 0.05, 5), 0x1a1a1a, 0, 0, Math.PI / 2, 6.655, 1.105, 7.05);                                                         // nail
+    // the doll's arm: porcelain, broken at the elbow, lace cuff, curled fingers
+    {  const parts = []; const add = (g, hex, x = 0) => { g.translate(x, 0, 0); parts.push([g, hex]); };
+      add(Cy(0.017, 0.014, 0.18, 8).rotateZ(Math.PI / 2), 0xd9c4b0, 0); add(Bx(0.05, 0.016, 0.045), 0xe0cdb9, 0.115); add(Cy(0.02, 0.02, 0.035, 8).rotateZ(Math.PI / 2), 0xe6e0d0, -0.07); add(Cy(0.012, 0.014, 0.012, 6).rotateZ(Math.PI / 2), 0x2a1c14, -0.095);
+      for (let k = 0; k < 4; k++) add(Bx(0.035, 0.008, 0.008).translate(0, 0, (k - 1.5) * 0.011), 0xdcc8b4, 0.158);
+      parts.forEach(([g, hex]) => vc(g, hex, 0, 0.6, 0, 6.3, 0.022, 7.28)); }
+    { const m = new THREE.Mesh(mergeGeometries(cl, false), L({ vertexColors: true })); m.receiveShadow = true; scene.add(m); }
+    // key: ring, shaft, two teeth in one mesh; hidden on pickup
+    { const parts = [new THREE.TorusGeometry(0.03, 0.007, 6, 12).rotateY(Math.PI / 2).translate(0, 0.075, 0), new THREE.CylinderGeometry(0.006, 0.006, 0.15, 6), new THREE.BoxGeometry(0.008, 0.03, 0.03).translate(0, -0.06, 0.016), new THREE.BoxGeometry(0.008, 0.015, 0.022).translate(0, -0.028, 0.013)];
+      const km = new THREE.Mesh(mergeGeometries(parts.map(g => g.index ? g.toNonIndexed() : g), false), L({ color: 0xc09a40, emissive: 0x3a2808 })); km.position.set(6.648, 1.0, 7.05); scene.add(km); keyMesh = km; }
+    hit(0.14, 0.3, 0.16, 6.64, 0.98, 7.05, 'key', '地下室の鍵');
+    // candle flame (animated with the others) and the warm glow it throws up the wall onto the key
+    const flame = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.035, 0.02), B({ color: 0xffd27a })); flame.position.set(6.6, 0.7, 7.05); scene.add(flame); keyFlame = flame;
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.95), new THREE.MeshBasicMaterial({ map: haloTex('255,160,70', 0.7), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false })); glow.rotation.y = -Math.PI / 2; glow.position.set(6.672, 0.85, 7.05); glow.renderOrder = 3; scene.add(glow);
+    // the child's scrawl on the back panel
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.78, 0.78), decalMEarly(scrawlTex(), { color: 0xa09888 })); scr.rotation.y = Math.PI; scr.position.set(icx, 0.92, 7.99); scr.renderOrder = 2; scene.add(scr);
+  }
 
   // ---------- parlour: fireplace (the way in and out), candle tree, Emily's settee ----------
   const fz = 2.6;
@@ -447,7 +558,7 @@ export function buildLevel(scene0) {
   { const lg = new THREE.LatheGeometry([[0.001, 0.0], [0.06, 0.0], [0.07, 0.02], [0.03, 0.12], [0.012, 0.16], [0.012, 0.2]].map(([r, y]) => new THREE.Vector2(r, y)), 14); const lamp = new THREE.Mesh(lg, M.brass); lamp.position.set(2.4, 0.804, 8.6); scene.add(lamp);
     const sh = new THREE.Mesh(new THREE.LatheGeometry([[0.03, 0.17], [0.11, 0.17], [0.13, 0.24], [0.08, 0.31], [0.03, 0.31]].map(([r, y]) => new THREE.Vector2(r, y)), 14), B({ color: 0x9bd29a, side: THREE.DoubleSide })); sh.position.set(2.4, 0.804, 8.6); scene.add(sh); } TAG = null;
   TAG = 'clock'; const clock = box(0.55, 2.1, 0.45, M.wood, 3.85, 1.05, 10.6); deco(0.36, 0.36, 0.02, M.cream, 3.85, 1.75, 10.36); deco(0.02, 0.5, 0.02, M.brass, 3.85, 1.2, 10.36); TAG = null;
-  hides.push({ id: 'clock', label: '柱時計の中', x: 3.85, z: 10.6, y: 0, yaw: 0, exit: { x: 3.4, z: 9.7 }, mesh: clock });
+  hides.push({ id: 'clock', label: '柱時計の中', x: 3.85, z: 10.6, y: 0, yaw: 0, exit: { x: 3.3, z: 10.25 }, mesh: clock });
   rug(2.2, 1.6, 2.2, 0, 8.3);
 
   // ---------- dining room ----------
@@ -702,10 +813,11 @@ export function buildLevel(scene0) {
       list.forEach(o => root.remove(o));
     });
   }
-  const refs = { embers, candleFlames, blanket, pillow, presentTree, stocking, letter, stockingPresent, dollHeads, bigHead, lantern, pies, sherry, milk, fz, tx, tz, sx, sz };
+  candleFlames.push(keyFlame);
+  const refs = { key: keyMesh, embers, candleFlames, blanket, pillow, presentTree, stocking, letter, stockingPresent, dollHeads, bigHead, lantern, pies, sherry, milk, fz, tx, tz, sx, sz };
   bake();
   return {
-    root, portraitTex: ptexA, colliders, occluders, interact, hides, lights, props, refs,
+    root, doors, portraitTex: ptexA, colliders, occluders, interact, hides, lights, props, refs,
     spawn: { x: 1.0, z: fz, yaw: -1.95 },
     nav: { nodes: NAV_NODES, edges: NAV_EDGES },
   };

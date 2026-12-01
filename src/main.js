@@ -149,7 +149,7 @@ let _far = null, _inShadow = true, _frontMode = false; const NEAR_Z = 1.9;
 const _fr = new THREE.Frustum(), _pm = new THREE.Matrix4(), _hb = new THREE.Box3(new THREE.Vector3(0.05, 0, 0.3), new THREE.Vector3(11.5, 6.5, 11.5));
 // ---------- game state ----------
 const G = {
-  state: 'title', t: 0, playT: 0, tree: false, stocking: false, letterRead: false, checkpoint: null,
+  state: 'title', t: 0, playT: 0, tree: false, stocking: false, letterRead: false, hasKey: false, cellarOpen: false, checkpoint: null,
   spotted: 0, holdT: 0, eHeld: false, ePrev: false, noiseHud: 0, said: {}, caughtT: 0, photoURL: null, inNursery: false,
   heartT: 0, crackT: 0, breathT: 0, endStep: 0, phase: 'street', roofT: 0, hoofT: 12, lookYaw: 0, lookPitch: 0,
 };
@@ -163,12 +163,15 @@ function objectives() {
     { text: 'ツリーの下にプレゼント', done: G.tree },
     { text: '二階・子ども部屋の靴下', done: G.stocking },
     { text: '暖炉から煙突で帰る', done: false },
+    ...(G.hasKey ? [{ text: '地下室の鍵', done: true }] : []),
   ]);
 }
 
 function resetWorld(fromCheckpoint) {
   const cp = fromCheckpoint && G.checkpoint;
-  if (!cp) { G.tree = false; G.stocking = false; G.letterRead = false; }
+  if (!cp) { G.tree = false; G.stocking = false; G.letterRead = false; G.hasKey = false; G.cellarOpen = false; level.doors.closet.set(false, true); }
+  else { G.hasKey = !!cp.hasKey; G.cellarOpen = !!cp.cellarOpen; }          // the key / open cellar only survive a checkpoint saved after they happened
+  level.refs.key.visible = !G.hasKey; level.doors.cellar.set(G.cellarOpen, true); A.musicLevel(G.cellarOpen ? 1.5 : 0.5);
   refs.presentTree.visible = G.tree; refs.stockingPresent.visible = G.stocking; refs.letter.visible = !G.letterRead;
   if (cp) player.place(cp.x, cp.z, cp.yaw, cp.y || 0); else player.place(level.spawn.x, level.spawn.z, level.spawn.yaw);
   player.crouch = true; player.eye = 0.8;
@@ -275,6 +278,25 @@ const LOCKED = {
   mirror: '赤いローブの新人サンタが映っている。<br>顔色が悪い。',
 };
 const OUTSIDE_ACTIONS = new Set(['front_out', 'ladder']);
+// door creaks go down the same path as a creaking board: heard by Emily (child.hear) and shown on the noise meter
+function doorNoise(loud, x, z) {
+  A.creak(loud * 1.6); setTimeout(() => A.creak(loud * 1.2), 520); setTimeout(() => A.creak(loud * 0.9), 1000);
+  child.hear({ kind: 'creak', loud, x, y: 0.2, z }); G.noiseHud = Math.max(G.noiseHud, loud * 1.5);
+}
+const wallBetween = (d) => { const b = ray.intersectObjects(level.occluders, false); return b.length > 0 && b[0].distance < d - 0.05; };   // the key must be in line of sight, not behind the panelling
+function openCloset() {
+  level.doors.closet.set(true); doorNoise(0.3, 5.75, 7.0);
+  once('closet', () => hud.toast('階段下の物置。扉が低い。しゃがまないと入れない。', 3400));
+}
+function takeKey() {
+  G.hasKey = true; level.refs.key.visible = false; A.keyGet(); objectives(); hud.toast('地下室の鍵を手に入れた', 2600);
+  once('key', () => { radio('……鍵か。そんな所にしまってあったとはな。', 3400); radio('ホール奥、書斎側の壁の扉が地下室だ。開けるかどうかは、お前が決めろ。', 4400); });
+}
+function openCellar() {
+  G.cellarOpen = true; A.keyGet(); level.doors.cellar.set(true); doorNoise(0.4, 4.3, 9.45); A.musicLevel(1.5);
+  hud.toast('鍵が回った。扉が軋みながら開く。', 3000);
+  once('cellarOpen', () => { radio('……下から、はっきり聞こえるな。オルゴールだ。', 3800); radio('縄に札が下がっている。立入禁止だ。降りるなよ、新入り。', 4200); });
+}
 function interact(dt) {
   ray.setFromCamera(_c0, camera);
   // street-side actions only while outside, house actions only while inside (the ray used to reach the curtain hide through the front sash)
@@ -302,6 +324,12 @@ function interact(dt) {
   } else if (a === 'fireplace') {
     if (G.tree && G.stocking) { prompt = '<kbd>E</kbd>煙突をのぼって帰る'; if (press) finish(); }
     else { prompt = '<kbd>E</kbd>暖炉'; if (press) hud.toast('まだ配り終わっていない。'); }
+  } else if (a === 'closet') {
+    if (!level.doors.closet.open) { prompt = '<kbd>E</kbd>階段下の物置を開ける'; if (press) openCloset(); }
+  } else if (a === 'key') {
+    if (level.doors.closet.open && level.doors.closet.t > 0.6 && !G.hasKey && !wallBetween(hit.distance)) { prompt = '<kbd>E</kbd>地下室の鍵を取る'; if (press) takeKey(); }
+  } else if (a === 'cellar' && G.hasKey) {
+    if (!G.cellarOpen) { prompt = '<kbd>E</kbd>地下室の扉を開ける'; if (press) openCellar(); }
   } else if (a && LOCKED[a]) { prompt = `<kbd>E</kbd>${hit.object.userData.label}`; if (press) hud.toast(LOCKED[a], 3400); }
   hud.prompt(prompt);
   if (hold && G.eHeld) {
@@ -310,11 +338,11 @@ function interact(dt) {
       G.holdT = 0; hud.ring(0); A.place();
       if (hold === 'tree') {
         G.tree = true; refs.presentTree.visible = true; G.patrolT = 18;
-        G.checkpoint = { x: player.pos.x, z: player.pos.z, yaw: player.yaw };
+        G.checkpoint = { x: player.pos.x, z: player.pos.z, yaw: player.yaw, hasKey: G.hasKey, cellarOpen: G.cellarOpen };
         radio('よし。次は二階だ。'); radio('階段は<b>三段目と七段目</b>がきしむ。覚えておけ。', 4200);
       } else {
         G.stocking = true; refs.stockingPresent.visible = true;
-        G.checkpoint = { x: player.pos.x, z: player.pos.z, yaw: player.yaw, y: FL2 };
+        G.checkpoint = { x: player.pos.x, z: player.pos.z, yaw: player.yaw, y: FL2, hasKey: G.hasKey, cellarOpen: G.cellarOpen };
         radio('上出来だ。暖炉へ戻れ。来た道を帰るんだ。');
       }
       vm.completePlace(hold, !(G.tree && G.stocking));
@@ -568,6 +596,7 @@ function frame(now) {
     interior.visible = inHouse || near || (player.pos.x > -0.5 && player.pos.x < 11.5 && player.pos.z > -1.0 && player.pos.z < 11.5);
     for (const k in lights) { const l = lights[k]; if (k === 'amb' || !l.isLight) continue; if (l.userData.i0 === undefined) l.userData.i0 = l.intensity; if (!inHouse) l.intensity = 0; else if (k !== 'fire' && k !== 'tree' && k !== 'nursery') l.intensity = l.userData.i0; }
   }
+  for (const k in level.doors) level.doors[k].update(dt);
   for (let i = 0; i < refs.candleFlames.length; i++) refs.candleFlames[i].scale.y = 1 + Math.sin(t * 13 + i) * 0.3;
 
   player.locked = vm.locked;
