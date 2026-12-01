@@ -274,9 +274,12 @@ const LOCKED = {
   dolls: '同じ顔の人形が、みんなこっちを見ている。',
   mirror: '赤いローブの新人サンタが映っている。<br>顔色が悪い。',
 };
+const OUTSIDE_ACTIONS = new Set(['front_out', 'ladder']);
 function interact(dt) {
   ray.setFromCamera(_c0, camera);
-  const hit = ray.intersectObjects(level.interact, false)[0];
+  // street-side actions only while outside, house actions only while inside (the ray used to reach the curtain hide through the front sash)
+  const outside = G.phase !== 'inside', hits = ray.intersectObjects(level.interact, false);
+  let hit = null; for (let i = 0; i < hits.length; i++) { const ac = hits[i].object.userData.action; if (OUTSIDE_ACTIONS.has(ac) === outside) { hit = hits[i]; break; } }
   const a = hit ? hit.object.userData.action : null;
   const press = G.eHeld && !G.ePrev; G.ePrev = G.eHeld;
   let prompt = null, hold = null;
@@ -579,7 +582,7 @@ function frame(now) {
     }
     G.noiseHud = Math.max(0, G.noiseHud - dt * 1.2); hud.noise(G.noiseHud);
     if (!G.hide) interact(dt);
-    if (child.update(dt, G.phase === 'inside' ? player : null, lightMul(), t) && G.phase === 'inside') caught();
+    if (G.phase === 'inside' && child.update(dt, player, lightMul(), t)) caught();   // Emily only lives while you are in the house: no stirring, waking or voice from the street
     if (G.phase === 'street') {
       G.hoofT -= dt; if (G.hoofT < 0) { G.hoofT = 22 + Math.random() * 15; A.hooves(); }
       // muffled singing from the public house
@@ -662,7 +665,6 @@ function frame(now) {
     // slow drift down the foggy street behind the title card
     camera.position.set(-19.6 + Math.sin(t * 0.08) * 0.4, 1.65, -2.3);
     camera.rotation.set(0.06, -Math.PI / 2 + Math.sin(t * 0.12) * 0.08, 0, 'YXZ');
-    child.update(dt, null, 1, t);
   }
   if (G.phase !== 'inside' && ext.snow.visible) ext.snow.update(dt, camera.position.x, camera.position.y, camera.position.z, t, camera);
   if (G.state === 'play' && G.phase === 'inside') post.uniforms.fade.value = Math.max(0, post.uniforms.fade.value - dt * 1.5);
