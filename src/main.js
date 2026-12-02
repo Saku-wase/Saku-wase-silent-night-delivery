@@ -153,7 +153,7 @@ let _far = null, _inShadow = true, _frontMode = false; const NEAR_Z = 1.9;
 const _fr = new THREE.Frustum(), _pm = new THREE.Matrix4(), _hb = new THREE.Box3(new THREE.Vector3(0.05, 0, 0.3), new THREE.Vector3(11.5, 6.5, 11.5));
 // ---------- game state ----------
 const G = {
-  state: 'title', t: 0, playT: 0, tree: false, stocking: false, letterRead: false, hasKey: false, cellarOpen: false, checkpoint: null,
+  state: 'title', t: 0, playT: 0, tree: false, stocking: false, letterRead: false, clues: {}, ledger: [], gift: null, hasKey: false, cellarOpen: false, checkpoint: null,
   spotted: 0, holdT: 0, eHeld: false, ePrev: false, noiseHud: 0, said: {}, caughtT: 0, photoURL: null, inNursery: false,
   heartT: 0, crackT: 0, breathT: 0, endStep: 0, phase: 'street', roofT: 0, hoofT: 12, lookYaw: 0, lookPitch: 0,
 };
@@ -166,6 +166,7 @@ function objectives() {
   hud.objectives([
     { text: 'ツリーの下にプレゼント', done: G.tree },
     { text: '二階・子ども部屋の靴下', done: G.stocking },
+    { text: `帳簿の手がかり ${G.ledger.length} / ${N_CLUES}`, done: G.ledger.length >= N_CLUES },
     { text: '暖炉から煙突で帰る', done: false },
     ...(G.hasKey ? [{ text: '地下室の鍵', done: true }] : []),
   ]);
@@ -173,10 +174,10 @@ function objectives() {
 
 function resetWorld(fromCheckpoint) {
   const cp = fromCheckpoint && G.checkpoint;
-  if (!cp) { G.tree = false; G.stocking = false; G.letterRead = false; G.hasKey = false; G.cellarOpen = false; }
+  if (!cp) { G.tree = false; G.stocking = false; G.letterRead = false; G.hasKey = false; G.cellarOpen = false; G.clues = {}; G.ledger = []; G.gift = null; }   // read clues, the ledger and the chosen gift survive a checkpoint restart (they are knowledge / already placed); a restart without a checkpoint wipes them with the rest
   else { G.hasKey = !!cp.hasKey; G.cellarOpen = !!cp.cellarOpen; }          // the key / open cellar only survive a checkpoint saved after they happened
   level.refs.key.visible = !G.hasKey; for (const k in level.doors) if (k !== 'cellar') level.doors[k].reset(); level.doors.cellar.set(G.cellarOpen, true); A.musicLevel(G.cellarOpen ? 1.5 : 0.5);
-  refs.presentTree.visible = G.tree; refs.stockingPresent.visible = G.stocking; refs.letter.visible = !G.letterRead;
+  refs.presentTree.visible = G.tree; refs.stockingPresent.visible = G.stocking; refs.setGift(G.gift); refs.letter.visible = !G.letterRead; epilogueRestore(); closeMenus();
   if (cp) player.place(cp.x, cp.z, cp.yaw, cp.y || 0); else player.place(level.spawn.x, level.spawn.z, level.spawn.yaw);
   player.crouch = true; player.eye = 0.8;
   child.reset(cp ? 9 : 14); if (G.hide) leaveHide(true); G.patrolT = G.tree && !G.patrolDone ? 18 : -1;
@@ -189,6 +190,9 @@ function lock() { if (!DEBUG && canvas.requestPointerLock) { try { const r = can
 addEventListener('keydown', (e) => {
   player.keys[e.code] = true;
   if (e.code === 'KeyE') G.eHeld = true;
+  if (e.code === 'Tab') { e.preventDefault(); if (!e.repeat) { if (G.state === 'play' && G.phase === 'inside') openLedger(); else if (G.state === 'ledger') closeLedger(); } }
+  if (G.state === 'ledger' && e.code === 'Escape') closeLedger();
+  if (G.state === 'sack' && /^[1-4]$/.test(e.key)) chooseGift(GIFTS[+e.key - 1].id);
   if (e.code === 'Escape' && G.state === 'play' && DEBUG) pause(true);
   if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
 });
@@ -268,6 +272,60 @@ function showLetter(text, after) {
   hud.$('letterText').innerHTML = text; hud.show('letter'); G.afterLetter = after;
 }
 
+
+// ---------- Good or Naughty?: clues, Santa's ledger (Tab), the sack menu ----------
+const N_CLUES = 8;
+const CLUES = {
+  1: { mark: '悪い？', cls: 'bad', line: '花瓶を割った', text: '母の書き置き\n「おばあさまの花瓶を割った\nエミリーは、クリスマスの\nプディング抜き」<small>母</small>' },
+  2: { mark: '？', cls: 'q', line: '猫の足跡……？', text: '割れた花瓶のかけらに、泥のついた小さな足跡と、灰色の毛がついている。\n……猫の足跡？' },
+  3: { mark: 'いい', cls: 'good', line: '毎日お手伝い', text: 'エミリーのお手伝い表\n12月は、毎日金の星がついている。\n（24日の欄だけ、まだ空いている）' },
+  4: { mark: '悪い', cls: 'bad', line: '人形の髪を切った', text: '棚の人形と同じ顔の人形。\n髪だけが、ざくざくに切り落とされている。\n床に、小さな裁縫ばさみ。' },
+  5: { mark: '願い', cls: 'wish', line: 'やわらかい人形', text: 'サンタさんへ\nあたらしい　おにんぎょうが\nほしいです<small>エミリー</small>', back: '<span style="font-size:.78em">（うらに、ちいさな字で）\nメイベルみたいな、\nやわらかいの。\nかたいお人形はこわい</span>' },
+  6: { mark: 'いい', cls: 'good', line: '猫をかばって黙っていた', text: '枕の下の紙きれ\n「おかあさまに　かびんのこと\nいえなかった。\nねこちゃんが　おこられるから。」<small>エミリー</small>' },
+  7: { mark: 'いい', cls: 'good', line: 'おこづかいを寄付', text: '小さな缶。ふたに、\n「まずしい人へ　エミリーより」\n中に、銅貨が数枚。' },
+  8: { mark: '悪い', cls: 'bad', line: '砂糖菓子をつまみ食い', text: '子ども用の小さなエプロン。ポケットから、ねずみの形の砂糖菓子の包み紙がのぞいている。\n\n留められたメモ：\n「砂糖菓子のねずみが　また足りない」<small>料理番</small>' },
+};
+const GIFTS = [
+  { id: 'rag', name: '手編みの布人形', desc: '毛糸の髪の、やわらかな人形。少し不格好だが、ひとりの夜にも抱いていられる。' },
+  { id: 'book', name: '絵本', desc: '雪の夜の物語。誰の手にもやさしい、無難な贈り物だ。' },
+  { id: 'porcelain', name: '陶器の人形', desc: '棚の人形たちと同じ顔。冷たく、硬く、よく出来ている。' },
+  { id: 'coal', name: '石炭', desc: '悪い子への贈り物。黒く、重く、冷たい。' },
+];
+hud.$('gifts').innerHTML = GIFTS.map((g, i) => `<button type="button" class="gift" data-g="${g.id}"><kbd>${i + 1}</kbd><span class="jp">${g.name}</span><span class="ds">${g.desc}</span></button>`).join('');
+hud.$('gifts').addEventListener('click', (e) => { const b = e.target.closest('button.gift'); if (b && G.state === 'sack') chooseGift(b.dataset.g); });
+function ledgerHTML() {
+  let h = ''; for (let i = 0; i < N_CLUES; i++) { const c = CLUES[G.ledger[i]]; h += c ? `<li class="found ${c.cls}"><span class="mk">${c.mark}</span><span class="tx">${c.line}</span></li>` : '<li class="blank"><span class="mk">・</span><span class="tx">……</span></li>'; }
+  return h;
+}
+function renderLedger() { hud.$('ledgerLines').innerHTML = ledgerHTML(); hud.$('ledgerCount').textContent = `${G.ledger.length} / ${N_CLUES}`; hud.$('sackLines').innerHTML = ledgerHTML(); hud.$('sackCount').textContent = `${G.ledger.length} / ${N_CLUES}`; }
+function openLedger() {
+  G.state = 'ledger'; player.keys = {}; G.eHeld = false; hud.prompt(null); hud.ring(0); renderLedger(); hud.show('ledger'); if (document.exitPointerLock) document.exitPointerLock();
+}
+function closeLedger() { hud.show('ledger', false); G.state = 'play'; lock(); }
+hud.$('btnLedger').addEventListener('click', () => { if (G.state === 'ledger') closeLedger(); });
+function openSack() {
+  G.state = 'sack'; player.keys = {}; G.eHeld = false; G.holdT = 0; hud.prompt(null); hud.ring(0); renderLedger(); hud.show('sack'); if (document.exitPointerLock) document.exitPointerLock();
+}
+function chooseGift(id) {
+  G.gift = id; G.stocking = true; refs.setGift(id); refs.stockingPresent.visible = true; A.place();
+  G.checkpoint = { x: player.pos.x, z: player.pos.z, yaw: player.yaw, y: FL2, hasKey: G.hasKey, cellarOpen: G.cellarOpen };
+  hud.show('sack', false); G.state = 'play'; lock(); objectives(); vm.carry = !(G.tree && G.stocking);
+  radio('上出来だ。暖炉へ戻れ。来た道を帰るんだ。');
+}
+function closeMenus() { hud.show('ledger', false); hud.show('sack', false); }
+function readClue(id) {
+  const c = CLUES[id], first = !G.clues[id];
+  if (first) { G.clues[id] = true; G.ledger.push(id); objectives(); }
+  if (id === 6) { const x = 2.3, z = 4.2; A.rustle(); child.hear({ kind: 'creak', loud: 0.3, x, y: 0.5, z }); G.noiseHud = Math.max(G.noiseHud, 0.4); }   // the diary page rustles right beside the sleeper
+  const done = () => {
+    if (!first) return;
+    hud.toast(`帳簿に書き足した　${G.ledger.length} / ${N_CLUES}`, 2800);
+    once('ledgerHelp', () => { radio('見つけたことは、帳簿に書いておいた。<b>Tab</b>で開ける。', 4200); radio('子どもの良し悪しは、靴下に入れるもので決まる。……よく読んでおけ。', 4400); });
+    if (G.ledger.length >= N_CLUES) once('allClues', () => radio('帳簿が埋まったな。あとは、靴下に何を入れるかだ。', 3800));
+  };
+  showLetter(c.text, c.back ? () => showLetter(c.back, done) : done);
+}
+
 // ---------- interaction ----------
 const ray = new THREE.Raycaster(); ray.far = 2.1; const _c0 = new THREE.Vector2(0, 0);
 const LOCKED = {
@@ -319,8 +377,10 @@ function interact(dt) {
   if (a === 'tree' && !G.tree) { prompt = '<kbd>E</kbd>長押し：ツリーの下にプレゼントを置く'; hold = 'tree'; }
   else if (a === 'ladder') { prompt = '<kbd>E</kbd>梯子をのぼって屋根へ'; if (press) startClimb(); }
   else if (a === 'stocking' && !G.stocking) {
-    if (!G.letterRead) { prompt = '<kbd>E</kbd>靴下の手紙を読む'; if (press) { G.letterRead = true; refs.letter.visible = false; showLetter('サンタさんへ\nあたらしい　おにんぎょうが\nほしいです<small>エミリー</small>'); } }
+    if (!G.letterRead) { prompt = '<kbd>E</kbd>靴下の手紙を読む'; if (press) { G.letterRead = true; refs.letter.visible = false; readClue(5); } }
     else { prompt = '<kbd>E</kbd>長押し：靴下にプレゼントを入れる'; hold = 'stocking'; }
+  } else if (a === 'clue') {
+    const id = hit.object.userData.clue; prompt = `<kbd>E</kbd>${hit.object.userData.label}${G.clues[id] ? '（記録済み）' : ''}`; if (press) readClue(id);
   } else if (a === 'hide') {
     const h = hit.object.userData.hide; prompt = `<kbd>E</kbd>${h.label}に隠れる`; if (press) enterHide(h);
   } else if (a === 'pies') {
@@ -349,12 +409,8 @@ function interact(dt) {
         G.tree = true; refs.presentTree.visible = true; G.patrolT = 18;
         G.checkpoint = { x: player.pos.x, z: player.pos.z, yaw: player.yaw, hasKey: G.hasKey, cellarOpen: G.cellarOpen };
         radio('よし。次は二階だ。'); radio('階段は<b>三段目と七段目</b>がきしむ。覚えておけ。', 4200);
-      } else {
-        G.stocking = true; refs.stockingPresent.visible = true;
-        G.checkpoint = { x: player.pos.x, z: player.pos.z, yaw: player.yaw, y: FL2, hasKey: G.hasKey, cellarOpen: G.cellarOpen };
-        radio('上出来だ。暖炉へ戻れ。来た道を帰るんだ。');
-      }
-      vm.completePlace(hold, !(G.tree && G.stocking));
+      } else openSack();   // the stocking is only filled once the sack choice is made (chooseGift)
+      vm.completePlace(hold, !((hold === 'tree' || G.tree) && (hold === 'stocking' || G.stocking)));
       objectives();
     }
   } else { G.holdT = 0; hud.ring(0); }
@@ -519,11 +575,57 @@ function descend(dt) {
 
 // ---------- ending ----------
 function finish() {
+  G.piesEaten = 3 - refs.pies.filter(p => p.visible).length;   // counted now: the epilogue hides far-room meshes
   G.state = 'ending'; G.endT = 0; player.keys = {}; hud.prompt(null);
   vm.play('climb', { loop: true, hidePresent: true });
   if (document.exitPointerLock) document.exitPointerLock();
   A.stopMusic();
 }
+const EPI = {
+  rag: { mark: '◎', name: '手編みの布人形', note: '子どもの怖がりを見抜いた。……悪くない。', cam: 'front',
+    caps: [[1.5, 'クリスマスの朝。'], [5.5, 'エミリーは、布の人形を抱きしめて離さない。'], [10, '母親は、割れた花瓶のあとに座っている猫を見つけた。']], radio: [7, '……悪くない判断だ、新人。'], end: 13 },
+  book: { mark: '○', name: '絵本', note: '無難。可もなく、不可もなく。', cam: 'front',
+    caps: [[1.5, 'クリスマスの朝。'], [5.5, 'エミリーは、静かに絵本を読んでいる。'], [10, 'ページをめくる音だけが、部屋に聞こえる。']], radio: [7, '無難だな。帳簿の最後の行、読んだか？'], end: 13 },
+  porcelain: { mark: '△', name: '陶器の人形', note: '棚の人形と同じ顔を、もう一体。……何を見ていた？', cam: 'back',
+    caps: [[1.5, 'クリスマスの朝。'], [5.5, '新しい人形は、棚の人形たちの隣に並べられた。'], [10, '……全員の顔が、窓のほうを向いている。']], radio: [15, '……次へ行くぞ。'], end: 18 },
+  coal: { mark: '×', name: '石炭', note: '帳簿を読まなかったな。あの子は泣いていた。', cam: 'front',
+    caps: [[1.5, 'クリスマスの朝。'], [5.5, 'エミリーは、石炭を抱えて泣いている。'], [10, '猫が、割れた花瓶のそばを通り過ぎていく。']], radio: [7, '帳簿をちゃんと読め。'], end: 13 },
+};
+const _ep = { saved: null };
+function startEpilogue() {
+  const v = EPI[G.gift] || EPI.book; G.epV = v; G.state = 'epilogue'; G.epT = 0; G.epCap = -1; G.epRadio = false; G.epOut = -1; radioQueue.length = 0; radioBusy = 0;
+  hud.show('ending', false); hud.show('hud'); hud.$('hud').classList.add('epi'); hud.show('epilogue'); hud.$('epGo').hidden = true; hud.$('epCap').classList.remove('on'); hud.prompt(null);
+  if (!_ep.saved) _ep.saved = { bg: scene.background.getHex(), fog: fogIn.color.getHex(), near: fogIn.near, far: fogIn.far, amb: lights.amb.color.getHex(), ambI: lights.amb.intensity, moon: moon.color.getHex(), sky: skyFill.color.getHex(), glass: refs.glassMats.map(m => m.opacity) };
+  scene.background.set(0xdcd0b8); fogIn.color.set(0xd6c8a8); fogIn.near = 6; fogIn.far = 34; lights.amb.color.set(0xffe4b8); lights.amb.intensity = 1.7; moon.color.set(0xffd8a0); skyFill.color.set(0xffe8c8);
+  refs.glassMats.forEach(m => { m.opacity = 0.1; });
+  { // draw-call budget: only the room seen through the window keeps its separate meshes (baked merges stay)
+    interior.updateMatrixWorld(true); const bb = new THREE.Box3(), keep = v.cam === 'front' ? new THREE.Box3(new THREE.Vector3(-0.5, 2.6, -0.5), new THREE.Vector3(4.6, 7, 5.8)) : new THREE.Box3(new THREE.Vector3(-0.5, 2.6, 5.2), new THREE.Vector3(4.6, 7, 11.5));
+    _ep.hidden = []; interior.traverse(o => { if ((o.isMesh || o.isSprite) && !o.isInstancedMesh && !o.isSkinnedMesh && o.visible && o.name !== 'baked' && o.frustumCulled) { bb.setFromObject(o); if (!bb.isEmpty() && !bb.intersectsBox(keep)) { o.visible = false; _ep.hidden.push(o); } } });
+  }
+  for (const k in lights) { const l = lights[k]; if (l.isLight && l.castShadow) l.shadow.autoUpdate = false; }   // the shadow maps keep their last content: no cube-map re-render in the epilogue (draw-call budget)
+  A.musicBox(0, 1); A.musicLevel(0.4);   // the music box keeps playing under every ending
+}
+function epilogueRestore() {
+  if (_ep.hidden) { _ep.hidden.forEach(o => { o.visible = true; }); _ep.hidden = null; }
+  const sv = _ep.saved; if (sv) for (const k in lights) { const l = lights[k]; if (l.isLight && l.castShadow) { l.shadow.autoUpdate = true; l.shadow.needsUpdate = true; } }
+  hud.$('hud').classList.remove('epi'); hud.show('epilogue', false); hud.$('obj').hidden = false; if (!sv) return;
+  scene.background.set(sv.bg); fogIn.color.set(sv.fog); fogIn.near = sv.near; fogIn.far = sv.far; lights.amb.color.set(sv.amb); lights.amb.intensity = sv.ambI; moon.color.set(sv.moon); skyFill.color.set(sv.sky);
+  refs.glassMats.forEach((m, i) => { m.opacity = sv.glass[i]; }); _ep.saved = null;
+}
+const _lk = new THREE.Vector3();
+function epilogueFrame(dt) {
+  const v = G.epV; G.epT += dt; const t = G.epT, u = Math.min(1, t / v.end), e = u * u * (3 - 2 * u);
+  const L0 = v.cam === 'front' ? [2.2, FL2 + 1.5, -3.6, 1.9, FL2 + 1.45, -2.6, 1.3, FL2 + 1.15, 2.0] : [2.9, FL2 + 1.5, 13.4, 2.5, FL2 + 1.45, 12.3, 0.5, FL2 + 1.15, 8.0];
+  camera.position.set(L0[0] + (L0[3] - L0[0]) * e, L0[1] + (L0[4] - L0[1]) * e, L0[2] + (L0[5] - L0[2]) * e); _lk.set(L0[6], L0[7], L0[8]); camera.lookAt(_lk);
+  if (v.cam === 'back') for (let i = 0; i < refs.dollHeads.length; i++) { const h = refs.dollHeads[i], tg = Math.atan2(2.1 - h.position.x, 11.2 - h.position.z); let d = tg - h.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); h.rotation.y += d * Math.min(1, dt * (0.35 + i * 0.05)); }
+  const ci = v.caps.reduce((a, c, i) => (t >= c[0] ? i : a), -1);
+  if (ci !== G.epCap) { G.epCap = ci; const el = hud.$('epCap'); el.textContent = ci >= 0 ? v.caps[ci][1] : ''; el.classList.toggle('on', ci >= 0); }
+  if (!G.epRadio && t >= v.radio[0]) { G.epRadio = true; radio(v.radio[1], 4200); }
+  radioBusy -= dt; if (radioBusy <= 0 && radioQueue.length) { const [txt, ms] = radioQueue.shift(); hud.say('先輩', txt, ms); A.radioBlip(); A.tubeVoice(txt.length); radioBusy = ms / 1000 + 0.3; }
+  if (G.epOut < 0) { post.uniforms.fade.value = Math.max(0, 1 - t / 1.6); if (t >= v.end - 1 && hud.$('epGo').hidden) hud.$('epGo').hidden = false; }
+  else { G.epOut += dt; post.uniforms.fade.value = Math.min(1, G.epOut / 1.0); if (G.epOut >= 1.0) { G.state = 'ending'; G.endT = 9; hud.$('hud').classList.remove('epi'); hud.show('hud', false); hud.show('epilogue', false); endingCard(2); } }
+}
+hud.$('btnEpilogue').addEventListener('click', () => { if (G.state === 'epilogue' && G.epOut < 0) { G.epOut = 0; hud.$('epGo').hidden = true; hud.$('epCap').classList.remove('on'); } });
 function endingCard(step) {
   const el = hud.$('endInner');
   if (step === 1) {
@@ -532,19 +634,18 @@ function endingCard(step) {
       <div class="sub" style="position:static;transform:none"><span class="who">先輩</span>……おい、新入り。その手紙はなんだ。</div>
       ${hud.btn('次へ', 'Continue', 'primary', 'btnEnd1')}`;
     hud.show('ending'); hud.show('hud', false);
-    hud.$('btnEnd1').addEventListener('click', () => endingCard(2));
+    hud.$('btnEnd1').addEventListener('click', () => startEpilogue());
   } else {
-    const m = Math.floor(G.playT / 60), s = Math.floor(G.playT % 60);
-    el.innerHTML = `<div class="frame">${hud.orn.corners}
-      <div class="eyebrow">Whitechapel &nbsp;·&nbsp; MDCCCLXXXVIII</div>
-      <div class="big en">Delivery the First</div>
-      <div class="big" style="font-size:clamp(22px,3vw,32px)">配達完了</div>
-      ${hud.orn.divider}
-      <dl class="stats"><dt>かかった時間</dt><dd>${m}′ ${String(s).padStart(2, '0')}″</dd><dt>見つかった回数</dt><dd>${G.spotted}</dd><dt>食べたミンスパイ</dt><dd>${3 - refs.pies.filter(p => p.visible).length} / 3</dd></dl>
-      ${hud.orn.divider}
-      <div style="max-width:440px;line-height:1.85">この先、<b>起きて待っている子</b>と、<b>サンタを集める家</b>が待っています。<br>完全版（3軒）は 12月20日、itch.io で公開予定です。</div>
+    const m = Math.floor(G.playT / 60), s = Math.floor(G.playT % 60), v = EPI[G.gift] || EPI.book;
+    el.innerHTML = `<div class="paper scorepaper"><div class="ph"><span class="pt">配達記録</span><span class="pc">28, Whitechapel</span></div>
+      <div class="pe">The Mentor's Ledger &nbsp;·&nbsp; 24th Dec. 1888</div>
+      <div class="judge"><div class="jt"><b>判定　${v.name}</b>${v.note}</div><div class="mark" id="scoreMark">${G.gift ? v.mark : '—'}</div></div>
+      <div class="row2"><span>手がかり</span><span>${G.ledger.length} / ${N_CLUES}</span><span>見つかった回数</span><span>${G.spotted}</span><span>食べたミンスパイ</span><span>${G.piesEaten || 0} / 3</span><span>かかった時間</span><span>${m}′ ${String(s).padStart(2, '0')}″</span></div></div>
+      <div class="tease">次の家へ……（つづく）</div>
+      <div class="mute" style="max-width:440px">完全版（2軒）は 12月20日、itch.io で公開予定です。</div>
       <div class="row">${hud.btn('もう一度遊ぶ', 'Play Again', 'primary', 'btnAgain')}</div>
-      <div class="mute" style="font-size:11px;max-width:520px;line-height:1.6">3D models: “Victorian Lounge Sofa” by Jamie McFarlane ・ “Victorian Armchair” by Graham ・ “Grandfather Clock” by Lyskilde ・ “Antique Wooden Wardrobe” by Kuutti Siitonen ・ “Victorian Bed” by Abdullah Mohammed ・ “Victorian Dining Chair” by Jamie McFarlane — CC BY 4.0, via Sketchfab. Other models made for this game in Blender.</div></div>`;
+      <div class="mute" style="font-size:11px;max-width:520px;line-height:1.6">3D models: “Victorian Lounge Sofa” by Jamie McFarlane ・ “Victorian Armchair” by Graham ・ “Grandfather Clock” by Lyskilde ・ “Antique Wooden Wardrobe” by Kuutti Siitonen ・ “Victorian Bed” by Abdullah Mohammed ・ “Victorian Dining Chair” by Jamie McFarlane — CC BY 4.0, via Sketchfab. Other models made for this game in Blender.</div>`;
+    hud.show('ending');
     hud.$('btnAgain').addEventListener('click', () => location.reload());
   }
 }
@@ -688,6 +789,8 @@ function frame(now) {
       hud.show('caught'); A.jingle(1);
       if (document.exitPointerLock) document.exitPointerLock();
     }
+  } else if (G.state === 'epilogue') {
+    epilogueFrame(dt);
   } else if (G.state === 'ending') {
     G.endT += dt; post.uniforms.fade.value = Math.min(1, G.endT / 1.2);
     player.update(dt, false);
@@ -696,11 +799,11 @@ function frame(now) {
 
   if (G.hide || G.state !== 'play') vm.setDrive(null, 0);
   vm.update(dt, { speed: G.state === 'play' ? player.speed : 0, crouch: player.crouch, y: player.pos.y });
-  vm.root.visible = vm.ready && !vm.climbing() && G.state !== 'title' && !avatar.visible;
-  hand.visible = !vm.ready && !['title', 'roof', 'climb', 'descend'].includes(G.state) && !avatar.visible;
-  moon.intensity = G.phase === 'inside' ? 0 : (G.phase === 'roof' ? 3.2 : 2.4);
-  skyFill.intensity = G.phase === 'inside' ? 0 : 1.2;
-  post.uniforms.exposure.value += ((G.phase === 'inside' ? 1.28 : 1.5) - post.uniforms.exposure.value) * Math.min(1, dt * 3);
+  vm.root.visible = vm.ready && !vm.climbing() && G.state !== 'title' && G.state !== 'epilogue' && !avatar.visible;
+  hand.visible = !vm.ready && !['title', 'roof', 'climb', 'descend', 'epilogue'].includes(G.state) && !avatar.visible;
+  moon.intensity = G.state === 'epilogue' ? 1.9 : G.phase === 'inside' ? 0 : (G.phase === 'roof' ? 3.2 : 2.4);
+  skyFill.intensity = G.state === 'epilogue' ? 1.0 : G.phase === 'inside' ? 0 : 1.2;
+  post.uniforms.exposure.value += ((G.state === 'epilogue' ? 1.45 : G.phase === 'inside' ? 1.28 : 1.5) - post.uniforms.exposure.value) * Math.min(1, dt * 3);
   if (G.state === 'title') {
     // slow drift down the foggy street behind the title card
     camera.position.set(-19.6 + Math.sin(t * 0.08) * 0.4, 1.65, -2.3);
@@ -768,5 +871,6 @@ if (DEBUG) { window.__snd = {   // scripts wait for __snd.ready (set once everyt
     ready: false, start() { startGame(); }, prewarmMs: () => prewarm.ms,
     tp(x, z, yaw = 0, y) { player.place(x, z, yaw, y ?? (player.pos.y)); },
     caught, finish, startRoof, startClimb, enterHide, hides: level.hides, inside() { G.state = 'descend'; G.descT = 2.1; },
+    reset(cp) { resetWorld(!!cp); }, readClue, chooseGift, openLedger, closeLedger, CLUES, startEpilogue, epilogueFrame,
     done() { G.tree = G.stocking = G.letterRead = true; refs.presentTree.visible = refs.stockingPresent.visible = true; objectives(); },
   }; prewarmed.then(() => { window.__snd.ready = true; }); }

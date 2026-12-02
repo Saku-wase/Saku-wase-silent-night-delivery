@@ -384,8 +384,10 @@ export function buildLevel(scene0) {
 
   // ---------- windows ----------
   const winYard = windowTex('yard'), streetCard = windowTex('street'); const sashG = [];
+  const glassMats = [];
   function win(x0, x1, y0, y1, z, tex, facing) {
     const mat = tex === 'glass' ? B({ color: 0x0e1622, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }) : B({ map: tex, fog: false, color: 0xb8b8b8 });
+    if (tex === 'glass') glassMats.push(mat);
     const p = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, y1 - y0), mat); p.position.set((x0 + x1) / 2, (y0 + y1) / 2, z); if (facing < 0) p.rotation.y = Math.PI; scene.add(p);
     if (tex === 'glass') { const sc = new THREE.Mesh(new THREE.PlaneGeometry((x1 - x0) * 1.15, (y1 - y0) * 1.15), B({ map: streetCard, fog: false, color: 0x6a7a90 })); sc.position.set((x0 + x1) / 2, (y0 + y1) / 2 + 0.1, -0.6); scene.add(sc); }
     deco(0.05, y1 - y0, 0.06, M.frame, (x0 + x1) / 2, (y0 + y1) / 2, z + facing * 0.05);
@@ -596,7 +598,7 @@ export function buildLevel(scene0) {
   deco(0.26, 0.02, 0.26, M.cream, ttx, 0.69, ttz);
   const pies = []; [[-0.06, 0.03], [0.05, -0.04], [0.02, 0.07]].forEach(([dx, dz]) => pies.push(deco(0.08, 0.03, 0.08, L({ color: 0x9a6a3a }), ttx + dx, 0.715, ttz + dz)));
   const sherry = deco(0.04, 0.1, 0.04, L({ color: 0x7a2a20 }), ttx + 0.15, 0.73, ttz - 0.05);
-  hit(0.6, 0.4, 0.6, ttx, 0.75, ttz, 'pies', 'ミンスパイ');
+  hit(0.34, 0.3, 0.24, ttx + 0.02, 0.75, ttz - 0.06, 'pies', 'ミンスパイ');   // kept narrow: the charity tin (clue 7) sits on the same table
   // curtains you can hide behind
   { // pleated curtains, tied back, with a fringed pelmet and a lace net
     const curtM = L({ color: 0x4a1618, side: THREE.DoubleSide });
@@ -700,7 +702,7 @@ export function buildLevel(scene0) {
   const stocking = new THREE.Group(); scene.add(stocking); stocking.position.set(0.58, nf + 0.7, fz + 0.3); stocking.scale.setScalar(1.4);
   deco(0.05, 0.34, 0.13, M.red, 0, 0, 0, stocking); deco(0.05, 0.11, 0.22, M.red, 0, -0.16, 0.06, stocking); deco(0.055, 0.08, 0.14, M.cream, 0, 0.17, 0, stocking);
   const letter = deco(0.01, 0.1, 0.08, L({ color: 0xe8dcc0 }), 0.03, 0.2, -0.02, stocking);
-  const stockingPresent = deco(0.12, 0.1, 0.12, L({ color: 0x6a1e22 }), 0.02, 0.24, 0.02, stocking); stockingPresent.visible = false;
+  const stockingPresent = new THREE.Group(); stocking.add(stockingPresent); stockingPresent.position.set(0.02, 0.24, 0.02); stockingPresent.visible = false;   // the four sack gifts are built below (after the doll face texture)
   hit(0.8, 1.5, 1.4, 0.8, nf + 0.9, fz + 0.2, 'stocking', '靴下');
   deco(0.03, 0.78, 0.82, L({ color: 0x0a0a0a }), 0.415, nf + 0.39, 2.6);
   // bed you can crawl under (crouch)
@@ -787,6 +789,121 @@ export function buildLevel(scene0) {
   // bathroom: claw-foot bath, linen cupboard
   TAG = 'bath'; box(0.75, 0.6, 1.6, M.cream, 7.4, nf + 0.3, 7.0); deco(0.6, 0.05, 1.45, L({ color: 0x3a4a5a }), 7.4, nf + 0.56, 7.0); TAG = null;
   TAG = 'linen'; box(1.0, 1.9, 0.45, M.wood, 7.6, nf + 0.95, 10.72); TAG = null;
+
+
+  // ---------- clues (Good or Naughty?): props, canvas notes, hit boxes ----------
+  const HAND = '"Klee One","Yu Mincho","Hiragino Mincho ProN","Noto Serif CJK JP","WenQuanYi Zen Hei",serif';
+  function paperTex(w, h, draw, tint = '#e6d9ba') {
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d');
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    const paint = () => {
+      g.clearRect(0, 0, w, h); g.fillStyle = tint; g.fillRect(0, 0, w, h);
+      const gr = g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.3, w / 2, h / 2, Math.max(w, h) * 0.75); gr.addColorStop(0, 'rgba(120,90,50,0)'); gr.addColorStop(1, 'rgba(120,90,50,.35)'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+      draw(g, w, h); tex.needsUpdate = true;
+    };
+    paint();
+    try { if (document.fonts) { document.fonts.load('600 24px "Klee One"', 'あ').then(paint, () => {}); document.fonts.ready.then(paint, () => {}); } } catch (e) { /* ignore */ }
+    return tex;
+  }
+  const ink = (g, lines, x, y, lh, size, color = '#2a1c10', align = 'center') => {
+    g.fillStyle = color; g.textAlign = align; g.textBaseline = 'middle'; g.font = `600 ${size}px ${HAND}`;
+    lines.forEach((t, i) => { g.save(); g.translate(x, y + i * lh); g.rotate((i % 2 ? 0.012 : -0.012)); g.fillText(t, 0, 0); g.restore(); });
+  };
+  const noteMat = (tex) => L({ map: tex });
+  const clueHits = [];
+  const chit = (w, h, d, x, y, z, id, label) => { const m = hit(w, h, d, x, y, z, 'clue', label, { clue: id }); clueHits.push(m); return m; };
+  const vcg = (g, hex) => { g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv'); const c = new THREE.Color(hex), a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) { a[i] = c.r; a[i + 1] = c.g; a[i + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
+  const vcMesh = (parts, x = 0, y = 0, z = 0, ry = 0) => { const g = mergeGeometries(parts, false); if (ry) g.rotateY(ry); g.translate(x, y, z); const m = new THREE.Mesh(g, L({ vertexColors: true })); m.receiveShadow = true; scene.add(m); return m; };
+  const bxp = (parts, w, h, d, x, y, z, hex, rx = 0, ry = 0, rz = 0) => { const g = new THREE.BoxGeometry(w, h, d); if (rx || ry || rz) g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz))); g.translate(x, y, z); parts.push(vcg(g, hex)); };
+
+  // C1 -- mother's note on the dining mantel, vase shards on the floor
+  { const t = paperTex(256, 358, (g, w, h) => { ink(g, ['おばあさまの', '花瓶を割った', 'エミリーは、', 'クリスマスの', 'プディング抜き'], w / 2, 70, 52, 31); ink(g, ['母'], w - 40, h - 36, 0, 28, '#5a2a20'); });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.28), noteMat(t)); m.position.set(10.595, 1.4, 1.3); m.rotation.set(0, -Math.PI / 2, -0.06); scene.add(m);
+    chit(0.35, 0.45, 0.35, 10.45, 1.42, 1.3, 1, '母の書き置き'); }
+  { const parts = [], rnd = (i) => { const v = Math.sin(i * 91.7) * 43758.5; return v - Math.floor(v); };
+    for (let i = 0; i < 9; i++) {
+      const sh = new THREE.Shape(), a = 0.05 + rnd(i) * 0.05, b = 0.02 + rnd(i + 9) * 0.04, c = 0.04 + rnd(i + 20) * 0.04;
+      sh.moveTo(0, 0); sh.lineTo(a, 0.01); sh.lineTo(b, c); sh.closePath();
+      const g = new THREE.ExtrudeGeometry(sh, { depth: 0.006, bevelEnabled: false }); g.rotateX(-Math.PI / 2); g.rotateY(rnd(i + 40) * 6.28);
+      g.translate(9.25 + (rnd(i + 3) - 0.5) * 0.45, 0.012 + (i % 3) * 0.002, 1.2 + (rnd(i + 5) - 0.5) * 0.4); parts.push(vcg(g, i % 3 === 2 ? 0x8aa4c6 : 0xdcdedf));
+    }
+    for (let i = 0; i < 4; i++) bxp(parts, 0.05, 0.003, 0.005, 9.24 + i * 0.03, 0.022, 1.18 + i * 0.015, 0x8c8c8a, 0, 0.4 + i, 0);   // grey cat fur on a shard (clue 2)
+    vcMesh(parts); }
+  { const cv = document.createElement('canvas'); cv.width = cv.height = 512; const g = cv.getContext('2d');
+    const paw = (x, y, a, s) => { g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = 'rgba(48,32,20,.82)'; g.beginPath(); g.ellipse(0, 6 * s, 13 * s, 11 * s, 0, 0, 7); g.fill();
+      [[-14, -10], [-5, -18], [6, -18], [15, -10]].forEach(([dx, dy]) => { g.beginPath(); g.ellipse(dx * s, dy * s, 5 * s, 6.5 * s, dx * 0.03, 0, 7); g.fill(); }); g.restore(); };
+    const pts = [[80, 60], [118, 126], [182, 150], [220, 214], [292, 236], [330, 304], [398, 330]];
+    pts.forEach(([x, y], i) => paw(x + (i % 2 ? 14 : -14), y, Math.atan2(70, 40) - 1.57 + 3.14 * 0 + 0.5, 1.15));
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.2), L({ map: tex, transparent: true, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(8.95, 0.011, 0.8); m.receiveShadow = true; m.renderOrder = 2; scene.add(m);
+    chit(1.1, 0.3, 1.2, 8.95, 0.15, 0.85, 2, '泥の足跡と灰色の毛'); }
+
+  // C3 -- chore chart with a gold star every day of December (kitchen, north wall)
+  { const t = paperTex(384, 512, (g, w, h) => {
+      ink(g, ['おてつだいひょう'], w / 2, 44, 0, 38); ink(g, ['エミリー　　12月'], w / 2, 88, 0, 24, '#5a3a22');
+      g.strokeStyle = 'rgba(60,40,24,.55)'; g.lineWidth = 2;
+      for (let d = 1; d <= 24; d++) {
+        const c = (d - 1) % 4, r = Math.floor((d - 1) / 4), x = 32 + c * 80, y = 116 + r * 60;
+        g.strokeRect(x, y, 76, 56); g.fillStyle = '#5a3a22'; g.font = `600 14px ${HAND}`; g.textAlign = 'left'; g.fillText(String(d), x + 5, y + 14);
+        if (d < 24) { g.fillStyle = '#d6a419'; g.strokeStyle = '#8a6a10'; g.lineWidth = 1.5; g.beginPath(); for (let k = 0; k < 10; k++) { const rr = k % 2 ? 9 : 21, an = -Math.PI / 2 + k * Math.PI / 5; g.lineTo(x + 40 + Math.cos(an) * rr, y + 33 + Math.sin(an) * rr); } g.closePath(); g.fill(); g.stroke(); g.strokeStyle = 'rgba(60,40,24,.55)'; g.lineWidth = 2; }
+      }
+      ink(g, ['MDCCCLXXXVIII'], w / 2, h - 22, 0, 16, '#7a6040'); }, '#e9dfc6');
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.56), noteMat(t)); m.position.set(9.7, 1.5, 5.585); scene.add(m);
+    chit(0.55, 0.7, 0.3, 9.7, 1.5, 5.75, 3, 'お手伝い表'); }
+
+  // C6 -- a diary page under Emily's pillow on the settee (right beside her)
+  { const t = paperTex(192, 256, (g, w, h) => { ink(g, ['おかあさまに', 'かびんのこと', 'いえなかった。', 'ねこちゃんが', 'おこられるから。'], w / 2, 50, 38, 19); });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.2), noteMat(t)); m.rotation.set(-Math.PI / 2, 0, 0.35); m.position.set(2.27, 0.527, 4.1); scene.add(m);
+    chit(0.4, 0.3, 0.4, 2.3, 0.62, 4.22, 6, '枕の下の紙きれ'); }
+
+  // C7 -- charity tin on the side table by the tree
+  { const parts = [];
+    bxp(parts, 0.12, 0.07, 0.09, 1.08, 0.725, 3.52, 0xa8321e); bxp(parts, 0.125, 0.012, 0.095, 1.08, 0.766, 3.52, 0xc8a050);
+    for (let i = 0; i < 3; i++) { const g = new THREE.CylinderGeometry(0.012, 0.012, 0.003, 8); g.translate(0.98 + i * 0.045, 0.693, 3.62 - (i % 2) * 0.05); parts.push(vcg(g, 0xa8603a)); }
+    vcMesh(parts);
+    const t = paperTex(256, 128, (g, w, h) => { ink(g, ['まずしい人へ', 'エミリーより'], w / 2, 40, 48, 36); }, '#e8d8a8');
+    const lab = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.05), noteMat(t)); lab.rotation.x = -Math.PI / 2; lab.position.set(1.08, 0.7735, 3.52); scene.add(lab);
+    chit(0.22, 0.2, 0.22, 1.05, 0.78, 3.55, 7, '慈善の缶'); }
+
+  // C8 -- Emily's small apron on a hook, sugar-mouse wrappers in the pocket, the cook's note
+  { const parts = [];
+    bxp(parts, 0.3, 0.42, 0.012, 0, 0, 0, 0xd8d0bc); bxp(parts, 0.16, 0.14, 0.012, 0, 0.27, 0, 0xd8d0bc); bxp(parts, 0.3, 0.025, 0.014, 0, 0.1, 0.002, 0x9a7a7a);
+    bxp(parts, 0.15, 0.11, 0.018, 0, -0.07, 0.012, 0xbcb29c); bxp(parts, 0.02, 0.05, 0.004, -0.03, -0.01, 0.02, 0xe6a4b4, 0, 0, 0.35); bxp(parts, 0.025, 0.045, 0.004, 0.025, -0.012, 0.02, 0xf0e8dc, 0, 0, -0.25); bxp(parts, 0.018, 0.04, 0.004, 0.0, -0.008, 0.022, 0xd88aa0, 0, 0, 0.1);
+    bxp(parts, 0.02, 0.02, 0.03, 0, 0.36, 0.02, 0xb8923c);
+    const g = mergeGeometries(parts, false); g.rotateY(Math.PI / 2); g.translate(6.84, 1.28, 7.75); const m = new THREE.Mesh(g, L({ vertexColors: true })); m.receiveShadow = true; scene.add(m);
+    const t = paperTex(160, 200, (g, w, h) => { ink(g, ['砂糖菓子の', 'ねずみが', 'また足りない'], w / 2, 62, 40, 21); ink(g, ['料理番'], w - 36, h - 24, 0, 18, '#5a2a20'); }, '#e2d4b0');
+    const n = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.19), noteMat(t)); n.rotation.set(0, Math.PI / 2, 0.05); n.position.set(6.835, 1.55, 7.28); scene.add(n);
+    chit(0.3, 0.8, 1.0, 6.95, 1.35, 7.5, 8, 'エプロンとメモ'); }
+
+  // C4 -- the doll with hacked hair, clippings and sewing scissors (playroom floor, below the shelf)
+  { const dg = new THREE.Group(); dg.position.set(1.0, nf + 0.07, 8.75); dg.rotation.set(-Math.PI / 2, 0, 0.5, 'YXZ'); scene.add(dg);
+    dg.add(new THREE.Mesh(dollBodyG, L({ color: 0xc8b8a0 })));
+    const hd = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), L({ map: dollFace })); hd.position.y = 0.245; dg.add(hd);
+    const hairM = L({ color: 0x2a1608 });
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 4, 0, Math.PI * 2, 0, 0.9), hairM); cap.position.y = 0.012; cap.rotation.x = 0.2; hd.add(cap);
+    [[0.05, 0.05, 0.4], [-0.05, 0.04, -0.5], [0.0, 0.07, 0.1], [0.03, -0.0, 1.3]].forEach(([x, y, r]) => { const c = new THREE.Mesh(new THREE.ConeGeometry(0.01, 0.035, 4), hairM); c.position.set(x, y + 0.03, 0.02); c.rotation.z = r; hd.add(c); });
+    const parts = [];
+    for (let i = 0; i < 9; i++) bxp(parts, 0.05, 0.003, 0.006, 1.2 + Math.sin(i * 3.1) * 0.14, nf + 0.004, 8.6 + Math.cos(i * 2.3) * 0.14, 0x3a2410, 0, i * 1.1, 0);
+    bxp(parts, 0.11, 0.004, 0.012, 1.3, nf + 0.012, 8.35, 0xb4b4b0, 0, 0.5, 0); bxp(parts, 0.11, 0.004, 0.012, 1.3, nf + 0.012, 8.35, 0xb4b4b0, 0, -0.4, 0);
+    for (const s of [-1, 1]) { const g = new THREE.TorusGeometry(0.016, 0.004, 5, 10); g.rotateX(Math.PI / 2); g.translate(1.3 + s * 0.065, nf + 0.012, 8.35 + s * 0.04); g.rotateY(0); parts.push(vcg(g, 0x2a2a2a)); }
+    vcMesh(parts);
+    chit(1.0, 0.3, 1.0, 1.1, nf + 0.15, 8.6, 4, '髪を切られた人形'); }
+
+  // the four sack gifts (shown at the top of the stocking; only the chosen one is visible)
+  const giftMeshes = {};
+  { const add = (id, m) => { m.visible = false; stockingPresent.add(m); giftMeshes[id] = m; };
+    const rag = new THREE.Group(); const rb = new THREE.Mesh(new THREE.CapsuleGeometry(0.03, 0.06, 4, 8), L({ color: 0xb8805a })); rb.rotation.z = 0.3; rag.add(rb);
+    const rh = new THREE.Mesh(new THREE.SphereGeometry(0.033, 8, 6), L({ color: 0xe0c4a0 })); rh.position.set(-0.025, 0.07, 0); rag.add(rh);
+    const rhr = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 4, 0, Math.PI * 2, 0, 1.2), L({ color: 0x9a3a2a })); rhr.position.set(-0.025, 0.075, 0); rag.add(rhr);
+    const rd = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.045, 0.05, 8), L({ color: 0x4a7a5a })); rd.position.set(0, -0.01, 0); rd.rotation.z = 0.3; rag.add(rd); add('rag', rag);
+    const bk = new THREE.Group(); bk.add(new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.12, 0.028), L({ color: 0x2c4a7a }))); const pg = new THREE.Mesh(new THREE.BoxGeometry(0.082, 0.112, 0.022), L({ color: 0xeee4c8 })); pg.position.x = 0.006; bk.add(pg);
+    const bd = new THREE.Mesh(new THREE.BoxGeometry(0.092, 0.014, 0.03), L({ color: 0xc8a850 })); bd.position.y = 0.03; bk.add(bd); bk.rotation.z = -0.15; bk.position.y = 0.01; add('book', bk);
+    const pc = new THREE.Group(); const pb = new THREE.Mesh(dollBodyG, L({ color: 0xe8e0d0 })); pb.scale.setScalar(0.62); pb.position.y = -0.03; pc.add(pb);
+    const ph = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), L({ map: dollFace })); ph.position.y = 0.12; ph.rotation.y = Math.PI / 2; pc.add(ph); pc.rotation.z = 0.15; add('porcelain', pc);
+    const cl = new THREE.Group(); const cm = L({ color: 0x161616 });
+    [[0, 0, 0, 0.04, 0.3], [0.045, -0.005, 0.01, 0.03, 1.1], [-0.04, 0, -0.01, 0.033, 2.2], [0.01, 0.04, 0, 0.028, 0.7]].forEach(([x, y, z, r, rot]) => { const c = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), cm); c.position.set(x, y, z); c.rotation.set(rot, rot * 2, 0); c.scale.set(1, 0.8, 1.1); cl.add(c); });
+    add('coal', cl); }
+  const setGift = (id) => { for (const k in giftMeshes) giftMeshes[k].visible = k === id; };
 
   hides.forEach(h => { h.mesh.userData = { action: 'hide', label: h.label, hide: h }; interact.push(h.mesh); });
 
@@ -883,7 +1000,7 @@ export function buildLevel(scene0) {
     });
   }
   candleFlames.push(keyFlame);
-  const refs = { cellarGlow, key: keyMesh, embers, candleFlames, blanket, pillow, presentTree, stocking, letter, stockingPresent, dollHeads, bigHead, lantern, pies, sherry, milk, fz, tx, tz, sx, sz };
+  const refs = { setGift, glassMats, cellarGlow, key: keyMesh, embers, candleFlames, blanket, pillow, presentTree, stocking, letter, stockingPresent, dollHeads, bigHead, lantern, pies, sherry, milk, fz, tx, tz, sx, sz };
   bake();
   return {
     root, doors, portraitTex: ptexA, colliders, occluders, interact, hides, lights, props, refs,

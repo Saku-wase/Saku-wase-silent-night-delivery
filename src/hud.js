@@ -113,6 +113,53 @@ input[type=range]:focus-visible{outline:1px solid var(--gold);outline-offset:8px
 .flash{font:500 clamp(30px,5vw,54px) var(--f-jhead);color:var(--ivory);letter-spacing:.24em;margin-right:-.24em;text-shadow:0 0 30px rgba(255,230,200,.6),0 2px 6px #000}
 .stats{display:grid;grid-template-columns:auto auto;gap:6px 22px;font:500 17px var(--f-roman);color:var(--ink);font-variant-numeric:lining-nums tabular-nums;margin:0}
 .stats dt{color:var(--mute);font:500 13px var(--f-jbody);letter-spacing:.08em;text-align:right;align-self:center}.stats dd{margin:0;text-align:left}
+
+/* ---------- Santa's ledger, the sack, the epilogue and the score sheet: Victorian paper, serif, sepia ---------- */
+.paper{position:relative;background:#e6dbc0 radial-gradient(ellipse at 30% 15%,rgba(255,255,255,.4),transparent 60%);color:#3a2a1a;box-shadow:0 14px 48px #000,inset 0 0 52px rgba(120,90,50,.28);padding:26px 34px 22px;box-sizing:border-box;text-align:left;font-family:var(--f-hand)}
+.paper::after{content:"";position:absolute;inset:7px;border:1px solid rgba(90,60,30,.35);pointer-events:none}
+.paper .ph{display:flex;justify-content:space-between;align-items:baseline;gap:18px;border-bottom:2px double rgba(90,60,30,.55);padding-bottom:6px;margin-bottom:6px}
+.paper .pt{font:700 clamp(20px,2.4vw,26px) var(--f-jhead);letter-spacing:.2em;color:#2a1a0e}
+.paper .pc{font:600 clamp(18px,2vw,22px) var(--f-roman);color:#7a2a20;font-variant-numeric:lining-nums}
+.paper .pe{font:italic 500 13px var(--f-roman);color:#7a6040;letter-spacing:.06em;margin-bottom:8px}
+.paper ol{list-style:none;margin:0;padding:0;background:repeating-linear-gradient(transparent 0 33px,rgba(90,60,30,.28) 33px 34px)}
+.paper li{display:flex;align-items:center;gap:14px;min-height:34px;line-height:34px;font:600 clamp(16px,1.7vw,19px) var(--f-hand)}
+.paper li.blank{color:rgba(90,60,30,.35)}
+.paper .mk{flex:none;min-width:3.6em;text-align:center;font:700 14px var(--f-jhead);letter-spacing:.1em;border:1.5px solid currentColor;border-radius:3px;padding:0 6px;line-height:22px;transform:rotate(-3deg);opacity:.92}
+.paper li.blank .mk{border-style:dashed;visibility:hidden}
+.paper .good .mk{color:#3d6a3a}.paper .bad .mk{color:#9e2b25}.paper .q .mk{color:#6a5a38}.paper .wish .mk{color:#2c4a7a}
+.paper .pf{margin-top:12px;font:italic 500 13px var(--f-roman);color:#7a6040;text-align:right}
+.paper .pf kbd{color:#3a2a1a;border-color:rgba(90,60,30,.5);background:rgba(255,255,255,.25)}
+.ledger{width:min(520px,92vw)}
+.sackin{max-width:880px;gap:12px}
+.sackin .big{font-size:clamp(22px,3.2vw,34px)}
+.gifts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;width:100%}
+.gifts button.gift{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:12px;row-gap:3px;text-align:left;align-items:center;justify-content:stretch;padding:12px 18px;min-width:0;background:rgba(14,12,10,.55)}
+.gifts button.gift kbd{grid-row:1/3;align-self:center}
+.gifts button.gift .jp{font:600 17px var(--f-jhead);letter-spacing:.12em;margin:0}
+.gifts button.gift .ds{font:500 13px/1.6 var(--f-jbody);color:var(--mute);letter-spacing:.03em;text-align:left}
+.gifts button.gift:hover .ds,.gifts button.gift:focus-visible .ds{color:var(--ivory)}
+.sackmini{width:min(520px,92vw);padding:12px 24px 8px}.sackmini li{min-height:28px;line-height:28px;font-size:15px}.sackmini ol{background:repeating-linear-gradient(transparent 0 27px,rgba(90,60,30,.28) 27px 28px)}
+.sackmini .ph{margin-bottom:2px}.sackmini .pt{font-size:16px}
+#epilogue{pointer-events:none}
+#epilogue .bar{position:absolute;left:0;right:0;height:11vh;background:#000}
+#epilogue .bar.t{top:0}#epilogue .bar.b{bottom:0}
+#epilogue .when{position:absolute;left:50%;top:13vh;transform:translateX(-50%);font:italic 400 clamp(14px,1.6vw,18px) var(--f-roman);letter-spacing:.14em;color:var(--ivory);text-shadow:0 1px 6px #000;opacity:.85;white-space:nowrap}
+#epilogue .cap{position:absolute;left:50%;bottom:24vh;transform:translateX(-50%);width:min(86vw,780px);text-align:center;font:600 clamp(16px,2vw,23px)/1.8 var(--f-jbody);letter-spacing:.08em;color:var(--ivory);text-shadow:0 1px 4px #000,0 0 14px rgba(0,0,0,.8);transition:opacity .8s;opacity:0}
+#epilogue .cap.on{opacity:1}
+#epilogue .go{position:absolute;right:max(24px,4vw);bottom:max(16px,2vh);pointer-events:auto}
+.scorepaper{width:min(560px,92vw)}
+.scorepaper .row2{display:grid;grid-template-columns:1fr auto;gap:6px 18px;margin:6px 0 0;font:600 clamp(15px,1.6vw,18px) var(--f-hand);line-height:34px;background:repeating-linear-gradient(transparent 0 33px,rgba(90,60,30,.28) 33px 34px)}
+.scorepaper .row2 span:nth-child(odd){color:#5a4028}.scorepaper .row2 span:nth-child(even){text-align:right;font-variant-numeric:lining-nums tabular-nums}
+.scorepaper .judge{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:10px 0 2px;padding:6px 0}
+.scorepaper .mark{font:700 64px/1 var(--f-jhead);color:#9e2b25;transform:rotate(-6deg);border:3px double #9e2b25;border-radius:50%;width:92px;height:92px;display:grid;place-items:center;flex:none;text-shadow:none}
+.scorepaper .jt{font:600 clamp(15px,1.6vw,18px)/1.7 var(--f-hand);color:#3a2a1a}
+.scorepaper .jt b{display:block;font:700 clamp(17px,2vw,22px) var(--f-jhead);letter-spacing:.1em}
+.tease{font:500 clamp(18px,2.2vw,24px) var(--f-jhead);letter-spacing:.3em;color:var(--ivory);margin-top:4px;text-shadow:0 0 20px rgba(255,230,200,.35)}
+/* epilogue: only the radio line stays of the HUD */
+.layer.epi .dot,.layer.epi .obj,.layer.epi .noise,.layer.epi .eye,.layer.epi .ring,.layer.epi .toast{display:none!important}
+.layer.epi .sub{bottom:max(22px,13vh)}
+@media (max-height:700px){.sackmini{display:none}}
+@media (max-width:640px){.gifts{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){.noise span{transition:none}button{transition:none}}
 @media (max-height:620px){.title .keys{display:none}}
 `;
@@ -186,6 +233,19 @@ export function createHUD() {
     </div></div>
   </div>
   <div class="layer click" id="letter" hidden><div class="card"><div class="inner"><div class="letter" id="letterText"></div>${btn('閉じる', 'Close', '', 'btnLetter')}</div></div></div>
+  <div class="layer click" id="ledger" hidden><div class="card"><div class="inner">
+    <div class="paper ledger"><div class="ph"><span class="pt">サンタの帳簿</span><span class="pc" id="ledgerCount">0 / 8</span></div>
+      <div class="pe">Santa's Ledger &nbsp;·&nbsp; 28, Whitechapel</div><ol id="ledgerLines"></ol>
+      <div class="pf"><kbd>Tab</kbd> とじる</div></div>
+    ${btn('閉じる', 'Close', '', 'btnLedger')}
+  </div></div></div>
+  <div class="layer click" id="sack" hidden><div class="card"><div class="inner sackin">
+    <div class="eyebrow">The Sack</div><div class="big">靴下に、何を入れる？</div>${orn.divider}
+    <div class="mute">袋の中から、ひとつだけ。帳簿を見て、決めろ。</div>
+    <div class="gifts" id="gifts"></div>
+    <div class="paper sackmini"><div class="ph"><span class="pt">帳簿</span><span class="pc" id="sackCount">0 / 8</span></div><ol id="sackLines"></ol></div>
+  </div></div></div>
+  <div class="layer" id="epilogue" hidden><div class="bar t"></div><div class="bar b"></div><div class="when">Christmas Morning &nbsp;·&nbsp; the xxv<sup style="font-size:.6em">th</sup> of December, MDCCCLXXXVIII</div><div class="cap" id="epCap"></div><div class="go" id="epGo" hidden>${btn('次へ', 'Continue', 'primary', 'btnEpilogue')}</div></div>
   <div class="layer click" id="caught" hidden>
     <div class="card"><div class="inner">
       <div class="cabinet"><img id="photoImg" alt="見つかった瞬間の記念写真"><div class="cap" id="photoCap"></div><div class="studio">W. Rose &amp; Sons &nbsp;·&nbsp; Photographic Artists &nbsp;·&nbsp; Whitechapel Road</div></div>

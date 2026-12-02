@@ -487,3 +487,4 @@ export async function voiceRender(kind) {
   try { voiceTrigger(kind); const buf = await oc.startRendering(); const x = buf.getChannelData(0); let pk = 0, ss = 0; for (const v of x) { pk = Math.max(pk, Math.abs(v)); ss += v * v; } return { peak: +pk.toFixed(3), rms: +Math.sqrt(ss / x.length).toFixed(4) }; }
   finally { [ctx, master, noiseBuf, vIn, vAnalyser, VP.direct, VP.portal] = live; }
 }
+export function rustle() { if (!ctx) return; const t = now(); for (let i = 0; i < 3; i++) noise(t + i * 0.07, 0.08, 'highpass', 3500, 1, 0.05); }
