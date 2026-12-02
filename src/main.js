@@ -702,14 +702,18 @@ function endingCard(step) {
 
 // ---------- hiding (wardrobe, clock case, curtain, pantry, toy chest) ----------
 const HIDE_QUIP = { curtain: 'カーテンの裏か。……足が見えてるぞ。', clock: '柱時計の中か。古典的だな。', wardrobe: '衣装だんすか。定番だな。息を殺せ。', pantry: '食料棚か。腹が減っても食うなよ。', chest: 'おもちゃ箱……お前、意外と入るんだな。', barrel: '樽の中か。臭うが我慢しろ。息を殺せ。' };
+const SLIT_FRAME = 'linear-gradient(90deg,#000 0,#000 34%,transparent 44%,transparent 56%,#000 66%,#000 100%)';
+// the barrel: a wide gap between the staves, dark edges only framing the lane
+const BARREL_FRAME = 'linear-gradient(0deg,#000 0,rgba(0,0,0,.55) 9%,transparent 22%,transparent 78%,rgba(0,0,0,.55) 91%,#000 100%),linear-gradient(90deg,#000 0,#000 16%,rgba(0,0,0,.5) 24%,transparent 32%,transparent 68%,rgba(0,0,0,.5) 76%,#000 84%,#000 100%)';
 function enterHide(h) {
   G.hide = h; G.hideIn = { x: player.pos.x, z: player.pos.z, y: player.pos.y }; player.hidden = true; player.keys = {};
   vm.play(h.id === 'curtain' ? 'hidePush' : 'hideGrab');
   player.yaw = h.yaw; player.pitch = 0; hud.show('hideFrame'); A.creak(0.3);
+  if (h.id === 'barrel') { tut.barrelInside(true); hud.$('hideFrame').style.background = BARREL_FRAME; }
   once('hide_' + h.id, () => radio(HIDE_QUIP[h.id], 3000));
 }
 function leaveHide(silent) {
-  const h = G.hide; G.hide = null; player.hidden = false; hud.show('hideFrame', false);
+  const h = G.hide; G.hide = null; player.hidden = false; hud.show('hideFrame', false); tut.barrelInside(false); hud.$('hideFrame').style.background = SLIT_FRAME;
   if (!silent && h) { vm.play(h.id === 'curtain' ? 'hideOutPush' : 'hideOutGrab'); player.place(h.exit.x, h.exit.z, h.yaw, h.y > 1.4 || h.y > 1.0 ? FL2 : 0); A.creak(0.3); }
 }
 function hideView() {
@@ -924,7 +928,7 @@ const prewarmed = Promise.all([propsLoaded, vmLoaded]).then(() => new Promise(r 
 
 if (DEBUG) { window.__snd = {   // scripts wait for __snd.ready (set once everything is prewarmed) so they start on a settled page
     voiceDebug: A.voiceDebug, voiceTrigger: A.voiceTrigger, voiceRender: A.voiceRender, G, interior, farList: () => _far, player, child, vm, level, camera, renderer: post.renderer, scene,
-    ready: false, start() { startGame(); }, prewarmMs: () => prewarm.ms,
+    post, ready: false, start() { startGame(); }, prewarmMs: () => prewarm.ms,
     tp(x, z, yaw = 0, y) { player.place(x, z, yaw, y ?? (player.pos.y)); },
     caught, finish, startRoof, startClimb, enterHide, hides: level.hides, inside() { G.state = 'descend'; G.descT = 2.1; },
     reset(cp) { resetWorld(!!cp); }, readClue, chooseGift, openLedger, closeLedger, CLUES, startEpilogue, epilogueFrame,

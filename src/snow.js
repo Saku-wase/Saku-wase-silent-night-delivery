@@ -169,13 +169,13 @@ export function makeFlakes() {
     nextBreath -= dt;
     if (camera && nextBreath <= 0) {
       nextBreath = 2.6 + Math.random() * 0.8; const s = puffs[pi++ % 4]; camera.getWorldDirection(fwd);
-      s.position.set(cx + fwd.x * 0.55, cy - 0.16 + fwd.y * 0.3, cz + fwd.z * 0.55); s.userData.age = 0; s.userData.vx = fwd.x * 0.08; s.userData.vz = fwd.z * 0.08; s.visible = true;
+      s.position.set(cx + fwd.x * 0.55, cy - 0.22 + fwd.y * 0.3, cz + fwd.z * 0.55); s.userData.age = 0; s.userData.vx = fwd.x * 0.08; s.userData.vz = fwd.z * 0.08; s.visible = true;
     }
     for (const s of puffs) {
       if (!s.visible) continue; const u = s.userData; u.age += dt; const k = u.age / u.life;
       if (k >= 1) { s.visible = false; continue; }
       s.position.x += u.vx * dt; s.position.z += u.vz * dt; s.position.y += 0.12 * dt;
-      const sc = 0.22 + 0.55 * Math.sqrt(k); s.scale.set(sc, sc * 0.8, 1); s.material.opacity = 0.55 * Math.sin(Math.min(1, k * 3.2) * Math.PI / 2) * (1 - k) ** 1.2;
+      const sc = 0.16 + 0.32 * Math.sqrt(k); s.scale.set(sc, sc * 0.8, 1); s.material.opacity = 0.3 * Math.sin(Math.min(1, k * 3.2) * Math.PI / 2) * (1 - k) ** 1.2;
     }
   };
   return root;

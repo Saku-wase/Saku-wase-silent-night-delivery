@@ -121,7 +121,7 @@ export function buildBeam() {
   const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); fg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); fg.setIndex(idx);
   const fan = new THREE.Mesh(fg, new THREE.MeshBasicMaterial({ map: tex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.85, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   const cg = new THREE.ConeGeometry(Math.tan(BEAM.HALF) * BEAM.R, BEAM.R, 14, 1, true); cg.rotateX(-Math.PI / 2); cg.translate(0, 0, BEAM.R / 2);
-  const cone = new THREE.Mesh(cg, new THREE.MeshBasicMaterial({ color: 0xffd8a0, transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+  const cone = new THREE.Mesh(cg, new THREE.MeshBasicMaterial({ color: 0xffd8a0, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
   cone.rotation.order = 'YXZ'; fan.renderOrder = 3; cone.renderOrder = 3; fan.frustumCulled = false; cone.frustumCulled = false;
   return { fan, cone, tex };
 }

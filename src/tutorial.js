@@ -188,6 +188,9 @@ export function createTutorial(c) {
     c.radio('練習は終わりだ。あとは梯子で屋根にのぼれ。……行け、新入り。', 4200);
     key('<kbd>Tab</kbd> 帳簿'); setTimeout(() => { if (!T.on) key(null); }, 9000);
   }
+  // while the player is in the barrel the camera sits inside its hoops: hide the barrel mesh for that view only (the bands were its hoops / rim)
+  let inBarrel = false;
+  const barrelInside = (on) => { if (on) { inBarrel = true; barrel.group.visible = false; } else if (inBarrel) { inBarrel = false; barrel.group.visible = true; } };
   function leaveHideSilently() { if (G.hide) c.leaveHide(true); }
 
   // ---- failing: a line, a fade, back to the start of the step ----
@@ -255,7 +258,7 @@ export function createTutorial(c) {
   function skipAll() { T.on = false; T.step = 5; hideActors(); setHits([barrelHit, plateHit, boxHit], false); key(null); }
 
   return {
-    T, M, D, C, covers, barrelHide, props, begin, update, failFrame, objectives, inspect, skipAll, fail, key, setStep, startStep2, startStep3, startStep4, cueStep1, cueStep2, drunkSees, constableSees,
+    T, M, D, C, covers, barrelHide, props, begin, barrelInside, update, failFrame, objectives, inspect, skipAll, fail, key, setStep, startStep2, startStep3, startStep4, cueStep1, cueStep2, drunkSees, constableSees,
     get on() { return T.on; }, get step() { return T.step; },
     stats() { return { drunk: drunk.tris, cons: cons.tris, barrow: barrow.tris, barrel: barrel.tris }; },
     zone: ZONE_X, window: WINDOW, spots: SPOT, BARROW, BARREL,
