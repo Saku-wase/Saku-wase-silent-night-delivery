@@ -153,12 +153,13 @@ let _far = null, _inShadow = true, _frontMode = false; const NEAR_Z = 1.9;
 const _fr = new THREE.Frustum(), _pm = new THREE.Matrix4(), _hb = new THREE.Box3(new THREE.Vector3(0.05, 0, 0.3), new THREE.Vector3(11.5, 6.5, 11.5));
 // ---------- game state ----------
 const G = {
-  state: 'title', t: 0, playT: 0, tree: false, stocking: false, letterRead: false, clues: {}, ledger: [], gift: null, hasKey: false, cellarOpen: false, checkpoint: null,
+  state: 'title', t: 0, playT: 0, tree: false, stocking: false, letterRead: false, clues: {}, ledger: [], verdict: null, gift: null, hasKey: false, cellarOpen: false, checkpoint: null,
   spotted: 0, holdT: 0, eHeld: false, ePrev: false, noiseHud: 0, said: {}, caughtT: 0, photoURL: null, inNursery: false,
   heartT: 0, crackT: 0, breathT: 0, endStep: 0, phase: 'street', roofT: 0, hoofT: 12, lookYaw: 0, lookPitch: 0,
 };
 const radioQueue = []; let radioBusy = 0;
 function radio(text, ms = 3600) { radioQueue.push([text, ms]); }
+function radioNow(...lines) { radioQueue.unshift(...lines.map(([t, ms]) => [t, ms])); }   // jumps the queue: a hint about the screen the player is looking at right now
 function once(key, fn) { if (!G.said[key]) { G.said[key] = true; fn(); } }
 
 function objectives() {
@@ -174,7 +175,8 @@ function objectives() {
 
 function resetWorld(fromCheckpoint) {
   const cp = fromCheckpoint && G.checkpoint;
-  if (!cp) { G.tree = false; G.stocking = false; G.letterRead = false; G.hasKey = false; G.cellarOpen = false; G.clues = {}; G.ledger = []; G.gift = null; }   // read clues, the ledger and the chosen gift survive a checkpoint restart (they are knowledge / already placed); a restart without a checkpoint wipes them with the rest
+  if (!cp) { G.tree = false; G.stocking = false; G.letterRead = false; G.hasKey = false; G.cellarOpen = false; G.clues = {}; G.ledger = []; G.gift = null; G.verdict = null; }
+  else if (!G.gift) G.verdict = null;   // a stamp not yet followed by a gift is forgotten; once the gift is given the verdict stays with it   // read clues, the ledger and the chosen gift survive a checkpoint restart (they are knowledge / already placed); a restart without a checkpoint wipes them with the rest
   else { G.hasKey = !!cp.hasKey; G.cellarOpen = !!cp.cellarOpen; }          // the key / open cellar only survive a checkpoint saved after they happened
   level.refs.key.visible = !G.hasKey; for (const k in level.doors) if (k !== 'cellar') level.doors[k].reset(); level.doors.cellar.set(G.cellarOpen, true); A.musicLevel(G.cellarOpen ? 1.5 : 0.5);
   refs.presentTree.visible = G.tree; refs.stockingPresent.visible = G.stocking; refs.setGift(G.gift); refs.letter.visible = !G.letterRead; epilogueRestore(); closeMenus();
@@ -192,7 +194,8 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyE') G.eHeld = true;
   if (e.code === 'Tab') { e.preventDefault(); if (!e.repeat) { if (G.state === 'play' && G.phase === 'inside') openLedger(); else if (G.state === 'ledger') closeLedger(); } }
   if (G.state === 'ledger' && e.code === 'Escape') closeLedger();
-  if (G.state === 'sack' && /^[1-4]$/.test(e.key)) chooseGift(GIFTS[+e.key - 1].id);
+  if (G.state === 'sack') { const g = giftsFor(G.verdict)[+e.key - 1]; if (/^[1-9]$/.test(e.key) && g) chooseGift(g.id); }
+  if (G.state === 'ledger' && !e.repeat && !G.gift) { if (e.key === '1') stamp('good'); else if (e.key === '2') stamp('bad'); }
   if (e.code === 'Escape' && G.state === 'play' && DEBUG) pause(true);
   if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
 });
@@ -286,27 +289,50 @@ const CLUES = {
   8: { mark: '悪い', cls: 'bad', line: '砂糖菓子をつまみ食い', text: '子ども用の小さなエプロン。ポケットから、ねずみの形の砂糖菓子の包み紙がのぞいている。\n\n留められたメモ：\n「砂糖菓子のねずみが　また足りない」<small>料理番</small>' },
 };
 const GIFTS = [
-  { id: 'rag', name: '手編みの布人形', desc: '毛糸の髪の、やわらかな人形。少し不格好だが、ひとりの夜にも抱いていられる。' },
-  { id: 'book', name: '絵本', desc: '雪の夜の物語。誰の手にもやさしい、無難な贈り物だ。' },
-  { id: 'porcelain', name: '陶器の人形', desc: '棚の人形たちと同じ顔。冷たく、硬く、よく出来ている。' },
-  { id: 'coal', name: '石炭', desc: '悪い子への贈り物。黒く、重く、冷たい。' },
+  { id: 'rag', v: 'good', name: '手編みの布人形', desc: '毛糸の髪の、やわらかな人形。少し不格好だが、ひとりの夜にも抱いていられる。' },
+  { id: 'book', v: 'good', name: '絵本', desc: '雪の夜の物語。誰の手にもやさしい、無難な贈り物だ。' },
+  { id: 'porcelain', v: 'good', name: '陶器の人形', desc: '棚の人形たちと同じ顔。冷たく、硬く、よく出来ている。' },
+  { id: 'coal', v: 'bad', name: '石炭', desc: '悪い子への贈り物。黒く、重く、冷たい。' },
+  { id: 'rod', v: 'bad', name: '小枝のむち', desc: '白樺の枝を束ねた、躾のむち。贈るほうの手も、少し痛い。' },
 ];
-hud.$('gifts').innerHTML = GIFTS.map((g, i) => `<button type="button" class="gift" data-g="${g.id}"><kbd>${i + 1}</kbd><span class="jp">${g.name}</span><span class="ds">${g.desc}</span></button>`).join('');
+const giftsFor = (v) => GIFTS.filter(g => g.v === v);
+const VERDICT = { good: 'いい子', bad: '悪い子' };
+function renderGifts() {
+  const list = giftsFor(G.verdict);
+  hud.$('gifts').innerHTML = list.map((g, i) => `<button type="button" class="gift" data-g="${g.id}"><kbd>${i + 1}</kbd><span class="jp">${g.name}</span><span class="ds">${g.desc}</span></button>`).join('');
+  hud.$('sackVerdict').innerHTML = G.verdict ? `判定　<b class="${G.verdict}">${VERDICT[G.verdict]}</b>` : '';
+}
 hud.$('gifts').addEventListener('click', (e) => { const b = e.target.closest('button.gift'); if (b && G.state === 'sack') chooseGift(b.dataset.g); });
+function stamp(v) {   // the ink stamp can be changed until the gift is given
+  if (G.gift || G.state !== 'ledger') return;
+  const again = G.verdict === v; G.verdict = v; renderVerdict(!again);
+  A.place();
+}
+function renderVerdict(anim) {
+  for (const b of hud.$('stamps').children) {
+    const on = b.dataset.v === G.verdict; b.classList.toggle('inked', on); b.classList.toggle('faded', !!G.verdict && !on); b.disabled = !!G.gift && !on; b.setAttribute('aria-pressed', on);
+    if (on && anim) { b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); } else if (!on) b.classList.remove('hit');
+  }
+  hud.$('vNote').textContent = G.gift ? '贈り物は、もう靴下の中だ。' : G.verdict ? `「${VERDICT[G.verdict]}」。変えるなら、靴下に入れるまでだ。` : 'どちらかに判を押せ。贈り物を選ぶのは、それからだ。';
+}
+for (const b of hud.$('stamps').children) b.addEventListener('click', () => stamp(b.dataset.v));
 function ledgerHTML() {
   let h = ''; for (let i = 0; i < N_CLUES; i++) { const c = CLUES[G.ledger[i]]; h += c ? `<li class="found ${c.cls}"><span class="mk">${c.mark}</span><span class="tx">${c.line}</span></li>` : '<li class="blank"><span class="mk">・</span><span class="tx">……</span></li>'; }
   return h;
 }
-function renderLedger() { hud.$('ledgerLines').innerHTML = ledgerHTML(); hud.$('ledgerCount').textContent = `${G.ledger.length} / ${N_CLUES}`; hud.$('sackLines').innerHTML = ledgerHTML(); hud.$('sackCount').textContent = `${G.ledger.length} / ${N_CLUES}`; }
+function renderLedger() { renderVerdict(false); hud.$('ledgerLines').innerHTML = ledgerHTML(); hud.$('ledgerCount').textContent = `${G.ledger.length} / ${N_CLUES}`; hud.$('sackLines').innerHTML = ledgerHTML(); hud.$('sackCount').textContent = `${G.ledger.length} / ${N_CLUES}`; }
 function openLedger() {
   G.state = 'ledger'; player.keys = {}; G.eHeld = false; hud.prompt(null); hud.ring(0); renderLedger(); hud.show('ledger'); if (document.exitPointerLock) document.exitPointerLock();
+  if (G.ledger.length >= 3) once('verdictHelp', () => radioNow(['帳簿の下に、判を押す欄がある。<b>いい子</b>か<b>悪い子</b>か、まず判定しろ。', 4600], ['贈り物を選ぶのは、その後だ。判は、靴下に入れるまでは押し直せる。', 4600]));
+  if (G.clues[1] && !G.clues[2] && !G.clues[6]) once('vaseHint', () => radioNow(['花瓶の行、本当にそうか？', 3400]));
 }
 function closeLedger() { hud.show('ledger', false); G.state = 'play'; lock(); }
 hud.$('btnLedger').addEventListener('click', () => { if (G.state === 'ledger') closeLedger(); });
 function openSack() {
-  G.state = 'sack'; player.keys = {}; G.eHeld = false; G.holdT = 0; hud.prompt(null); hud.ring(0); renderLedger(); hud.show('sack'); if (document.exitPointerLock) document.exitPointerLock();
+  G.state = 'sack'; player.keys = {}; G.eHeld = false; G.holdT = 0; hud.prompt(null); hud.ring(0); renderLedger(); renderGifts(); hud.show('sack'); if (document.exitPointerLock) document.exitPointerLock();
 }
 function chooseGift(id) {
+  const gd = GIFTS.find(g => g.id === id); if (!gd || gd.v !== G.verdict) return;   // the sack only holds what matches the stamped verdict
   G.gift = id; G.stocking = true; refs.setGift(id); refs.stockingPresent.visible = true; A.place();
   G.checkpoint = { x: player.pos.x, z: player.pos.z, yaw: player.yaw, y: FL2, hasKey: G.hasKey, cellarOpen: G.cellarOpen };
   hud.show('sack', false); G.state = 'play'; lock(); objectives(); vm.carry = !(G.tree && G.stocking);
@@ -320,8 +346,8 @@ function readClue(id) {
   const done = () => {
     if (!first) return;
     hud.toast(`帳簿に書き足した　${G.ledger.length} / ${N_CLUES}`, 2800);
-    once('ledgerHelp', () => { radio('見つけたことは、帳簿に書いておいた。<b>Tab</b>で開ける。', 4200); radio('子どもの良し悪しは、靴下に入れるもので決まる。……よく読んでおけ。', 4400); });
-    if (G.ledger.length >= N_CLUES) once('allClues', () => radio('帳簿が埋まったな。あとは、靴下に何を入れるかだ。', 3800));
+    once('ledgerHelp', () => { radio('見つけたことは、帳簿に書いておいた。<b>Tab</b>で開ける。', 4200); radio('あの子がいい子か悪い子か、見極めるのが仕事だ。……よく読んでおけ。', 4400); });
+    if (G.ledger.length >= N_CLUES) once('allClues', () => radio('帳簿が埋まったな。あとは、判を押して、靴下に何を入れるかだ。', 3800));
   };
   showLetter(c.text, c.back ? () => showLetter(c.back, done) : done);
 }
@@ -378,6 +404,7 @@ function interact(dt) {
   else if (a === 'ladder') { prompt = '<kbd>E</kbd>梯子をのぼって屋根へ'; if (press) startClimb(); }
   else if (a === 'stocking' && !G.stocking) {
     if (!G.letterRead) { prompt = '<kbd>E</kbd>靴下の手紙を読む'; if (press) { G.letterRead = true; refs.letter.visible = false; readClue(5); } }
+    else if (!G.verdict) { prompt = '<kbd>E</kbd>まず帳簿（Tab）で判定しろ'; if (press) { hud.toast('まず帳簿（Tab）で判定しろ。いい子か、悪い子か。', 3000); once('judgeFirst', () => radio('袋を開ける前に、帳簿だ。<b>Tab</b>で判を押せ。', 3600)); } }
     else { prompt = '<kbd>E</kbd>長押し：靴下にプレゼントを入れる'; hold = 'stocking'; }
   } else if (a === 'clue') {
     const id = hit.object.userData.clue; prompt = `<kbd>E</kbd>${hit.object.userData.label}${G.clues[id] ? '（記録済み）' : ''}`; if (press) readClue(id);
@@ -588,7 +615,9 @@ const EPI = {
     caps: [[1.5, 'クリスマスの朝。'], [5.5, 'エミリーは、静かに絵本を読んでいる。'], [10, 'ページをめくる音だけが、部屋に聞こえる。']], radio: [7, '無難だな。帳簿の最後の行、読んだか？'], end: 13 },
   porcelain: { mark: '△', name: '陶器の人形', note: '棚の人形と同じ顔を、もう一体。……何を見ていた？', cam: 'back',
     caps: [[1.5, 'クリスマスの朝。'], [5.5, '新しい人形は、棚の人形たちの隣に並べられた。'], [10, '……全員の顔が、窓のほうを向いている。']], radio: [15, '……次へ行くぞ。'], end: 18 },
-  coal: { mark: '×', name: '石炭', note: '帳簿を読まなかったな。あの子は泣いていた。', cam: 'front',
+  rod: { mark: '—', name: '小枝のむち', note: '悪い子と決めつけた。あの子の帳簿は、そう書いていたか？', cam: 'front',
+    caps: [[1.5, 'クリスマスの朝。'], [5.5, 'エミリーは、小枝のむちを見つけると、そっとベッドの下に隠した。'], [10, '猫が、割れた花瓶のにおいを嗅いでいる。']], radio: [7, '……帳簿をちゃんと読め。'], end: 13 },
+  coal: { mark: '—', name: '石炭', note: '帳簿を読まなかったな。あの子は泣いていた。', cam: 'front',
     caps: [[1.5, 'クリスマスの朝。'], [5.5, 'エミリーは、石炭を抱えて泣いている。'], [10, '猫が、割れた花瓶のそばを通り過ぎていく。']], radio: [7, '帳簿をちゃんと読め。'], end: 13 },
 };
 const _ep = { saved: null };
@@ -636,10 +665,11 @@ function endingCard(step) {
     hud.show('ending'); hud.show('hud', false);
     hud.$('btnEnd1').addEventListener('click', () => startEpilogue());
   } else {
-    const m = Math.floor(G.playT / 60), s = Math.floor(G.playT % 60), v = EPI[G.gift] || EPI.book;
+    const m = Math.floor(G.playT / 60), s = Math.floor(G.playT % 60), v = EPI[G.gift] || EPI.book, vok = G.verdict ? (G.verdict === 'good' ? '○' : '×') : '—';
     el.innerHTML = `<div class="paper scorepaper"><div class="ph"><span class="pt">配達記録</span><span class="pc">28, Whitechapel</span></div>
       <div class="pe">The Mentor's Ledger &nbsp;·&nbsp; 24th Dec. 1888</div>
-      <div class="judge"><div class="jt"><b>判定　${v.name}</b>${v.note}</div><div class="mark" id="scoreMark">${G.gift ? v.mark : '—'}</div></div>
+      <div class="judge"><div class="jt"><b>${G.verdict ? '「' + VERDICT[G.verdict] + '」と判定' : '判定なし'}　＋　${v.name}</b>${v.note}</div>
+        <div class="marks"><div class="mk2"><span>判定</span><div class="mark" id="scoreVerdict">${vok}</div></div><div class="mk2"><span>贈り物</span><div class="mark" id="scoreMark">${G.gift ? v.mark : '—'}</div></div></div></div>
       <div class="row2"><span>手がかり</span><span>${G.ledger.length} / ${N_CLUES}</span><span>見つかった回数</span><span>${G.spotted}</span><span>食べたミンスパイ</span><span>${G.piesEaten || 0} / 3</span><span>かかった時間</span><span>${m}′ ${String(s).padStart(2, '0')}″</span></div></div>
       <div class="tease">次の家へ……（つづく）</div>
       <div class="mute" style="max-width:440px">完全版（2軒）は 12月20日、itch.io で公開予定です。</div>
@@ -789,6 +819,9 @@ function frame(now) {
       hud.show('caught'); A.jingle(1);
       if (document.exitPointerLock) document.exitPointerLock();
     }
+  } else if (G.state === 'ledger' || G.state === 'sack') {
+    radioBusy -= dt;
+    if (radioBusy <= 0 && radioQueue.length) { const [txt, ms] = radioQueue.shift(); hud.say('先輩', txt, ms); A.radioBlip(); A.tubeVoice(txt.length); radioBusy = ms / 1000 + 0.3; }
   } else if (G.state === 'epilogue') {
     epilogueFrame(dt);
   } else if (G.state === 'ending') {

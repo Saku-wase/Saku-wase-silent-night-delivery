@@ -902,7 +902,10 @@ export function buildLevel(scene0) {
     const ph = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), L({ map: dollFace })); ph.position.y = 0.12; ph.rotation.y = Math.PI / 2; pc.add(ph); pc.rotation.z = 0.15; add('porcelain', pc);
     const cl = new THREE.Group(); const cm = L({ color: 0x161616 });
     [[0, 0, 0, 0.04, 0.3], [0.045, -0.005, 0.01, 0.03, 1.1], [-0.04, 0, -0.01, 0.033, 2.2], [0.01, 0.04, 0, 0.028, 0.7]].forEach(([x, y, z, r, rot]) => { const c = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), cm); c.position.set(x, y, z); c.rotation.set(rot, rot * 2, 0); c.scale.set(1, 0.8, 1.1); cl.add(c); });
-    add('coal', cl); }
+    add('coal', cl);
+    const rd2 = new THREE.Group(), tw = L({ color: 0x6a4a2c }), tw2 = L({ color: 0x8a6a46 });   // birch rod: a bundle of twigs tied with red cord
+    [[0, 0.1, 0.0, 0.012, 0.0], [0.012, 0.1, 0.01, 0.1, 0.5], [-0.012, 0.1, 0.005, -0.09, 1.4], [0.004, 0.1, -0.012, 0.05, 2.5]].forEach(([x, y, z, tz, ry], i) => { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.007, 0.26, 5), i % 2 ? tw2 : tw); t.position.set(x, y, z); t.rotation.z = tz; t.rotation.y = ry; rd2.add(t); const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.0015, 0.003, 0.08, 4), tw); tip.position.set(x - tz * 0.14, y + 0.15, z); tip.rotation.z = tz * 2.2; rd2.add(tip); });
+    const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.018, 8), L({ color: 0x9a2a22 })); cord.position.y = -0.01; rd2.add(cord); rd2.rotation.z = -0.35; rd2.position.y = -0.01; add('rod', rd2); }
   const setGift = (id) => { for (const k in giftMeshes) giftMeshes[k].visible = k === id; };
 
   hides.forEach(h => { h.mesh.userData = { action: 'hide', label: h.label, hide: h }; interact.push(h.mesh); });

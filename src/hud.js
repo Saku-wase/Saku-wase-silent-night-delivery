@@ -130,6 +130,22 @@ input[type=range]:focus-visible{outline:1px solid var(--gold);outline-offset:8px
 .paper .pf{margin-top:12px;font:italic 500 13px var(--f-roman);color:#7a6040;text-align:right}
 .paper .pf kbd{color:#3a2a1a;border-color:rgba(90,60,30,.5);background:rgba(255,255,255,.25)}
 .ledger{width:min(520px,92vw)}
+.verdict{margin-top:12px;border-top:2px double rgba(90,60,30,.55);padding-top:8px;display:grid;grid-template-columns:auto 1fr;gap:6px 16px;align-items:center}
+.verdict .vt{font:700 18px var(--f-jhead);letter-spacing:.3em;color:#2a1a0e}.verdict .vt small{display:block;font:italic 500 11px var(--f-roman);letter-spacing:.1em;color:#7a6040}
+.verdict .stamps{display:flex;gap:12px;justify-content:flex-end}
+.verdict .vn{grid-column:1/3;font:italic 500 13px var(--f-jbody);color:#7a6040;min-height:1.4em}
+.paper button.stamp{position:relative;display:inline-flex;align-items:center;gap:8px;min-width:0;padding:8px 16px 8px 10px;background:rgba(255,255,255,.18);border:3px double rgba(90,60,30,.5);border-radius:4px;color:rgba(90,60,30,.6);font:700 20px var(--f-jhead);letter-spacing:.14em;transform:rotate(-2deg);transition:opacity .25s,color .25s,background .25s}
+.paper button.stamp::before,.paper button.stamp::after{display:none}
+.paper button.stamp.bad{transform:rotate(2deg)}
+.paper button.stamp kbd{color:#3a2a1a;border-color:rgba(90,60,30,.5);background:rgba(255,255,255,.25);height:20px;min-width:20px;font-size:11px}
+.paper button.stamp:hover:not(:disabled){background:rgba(255,255,255,.4);color:#3a2a1a}
+.paper button.stamp.faded{opacity:.42}
+.paper button.stamp.good.inked{color:#3d6a3a;border-color:#3d6a3a;background:rgba(61,106,58,.12);text-shadow:0 0 1px rgba(61,106,58,.7),1px 1px 0 rgba(61,106,58,.3)}
+.paper button.stamp.bad.inked{color:#9e2b25;border-color:#9e2b25;background:rgba(158,43,37,.1);text-shadow:0 0 1px rgba(158,43,37,.7),1px 1px 0 rgba(158,43,37,.3)}
+.paper button.stamp.hit{animation:stampdown .42s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes stampdown{0%{transform:translateY(-26px) scale(1.7) rotate(-14deg);opacity:0;box-shadow:0 0 0 rgba(0,0,0,0)}55%{transform:translateY(2px) scale(.94) rotate(-4deg);opacity:1;box-shadow:0 0 18px currentColor}100%{transform:rotate(-2deg) scale(1);box-shadow:0 0 0 rgba(0,0,0,0)}}
+.paper button.stamp:disabled{cursor:default}
+#sackVerdict b{font:700 20px var(--f-jhead);letter-spacing:.2em;padding:0 8px}#sackVerdict b.good{color:#8fc08a}#sackVerdict b.bad{color:#d0645a}
 .sackin{max-width:880px;gap:12px}
 .sackin .big{font-size:clamp(22px,3.2vw,34px)}
 .gifts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;width:100%}
@@ -151,6 +167,8 @@ input[type=range]:focus-visible{outline:1px solid var(--gold);outline-offset:8px
 .scorepaper .row2{display:grid;grid-template-columns:1fr auto;gap:6px 18px;margin:6px 0 0;font:600 clamp(15px,1.6vw,18px) var(--f-hand);line-height:34px;background:repeating-linear-gradient(transparent 0 33px,rgba(90,60,30,.28) 33px 34px)}
 .scorepaper .row2 span:nth-child(odd){color:#5a4028}.scorepaper .row2 span:nth-child(even){text-align:right;font-variant-numeric:lining-nums tabular-nums}
 .scorepaper .judge{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:10px 0 2px;padding:6px 0}
+.scorepaper .marks{display:flex;gap:14px;flex:none}.scorepaper .mk2{display:flex;flex-direction:column;align-items:center;gap:4px;font:600 12px var(--f-jhead);letter-spacing:.2em;color:#5a4028}
+.scorepaper .mk2 .mark{width:72px;height:72px;font-size:46px}
 .scorepaper .mark{font:700 64px/1 var(--f-jhead);color:#9e2b25;transform:rotate(-6deg);border:3px double #9e2b25;border-radius:50%;width:92px;height:92px;display:grid;place-items:center;flex:none;text-shadow:none}
 .scorepaper .jt{font:600 clamp(15px,1.6vw,18px)/1.7 var(--f-hand);color:#3a2a1a}
 .scorepaper .jt b{display:block;font:700 clamp(17px,2vw,22px) var(--f-jhead);letter-spacing:.1em}
@@ -160,7 +178,7 @@ input[type=range]:focus-visible{outline:1px solid var(--gold);outline-offset:8px
 .layer.epi .sub{bottom:max(22px,13vh)}
 @media (max-height:700px){.sackmini{display:none}}
 @media (max-width:640px){.gifts{grid-template-columns:1fr}}
-@media (prefers-reduced-motion:reduce){.noise span{transition:none}button{transition:none}}
+@media (prefers-reduced-motion:reduce){.noise span{transition:none}button{transition:none}.paper button.stamp.hit{animation:none}}
 @media (max-height:620px){.title .keys{display:none}}
 `;
 
@@ -236,12 +254,13 @@ export function createHUD() {
   <div class="layer click" id="ledger" hidden><div class="card"><div class="inner">
     <div class="paper ledger"><div class="ph"><span class="pt">サンタの帳簿</span><span class="pc" id="ledgerCount">0 / 8</span></div>
       <div class="pe">Santa's Ledger &nbsp;·&nbsp; 28, Whitechapel</div><ol id="ledgerLines"></ol>
+      <div class="verdict"><div class="vt">判定<small>Verdict</small></div><div class="stamps" id="stamps"><button type="button" class="stamp good" data-v="good" aria-pressed="false"><kbd>1</kbd><span>いい子</span></button><button type="button" class="stamp bad" data-v="bad" aria-pressed="false"><kbd>2</kbd><span>悪い子</span></button></div><div class="vn" id="vNote"></div></div>
       <div class="pf"><kbd>Tab</kbd> とじる</div></div>
     ${btn('閉じる', 'Close', '', 'btnLedger')}
   </div></div></div>
   <div class="layer click" id="sack" hidden><div class="card"><div class="inner sackin">
     <div class="eyebrow">The Sack</div><div class="big">靴下に、何を入れる？</div>${orn.divider}
-    <div class="mute">袋の中から、ひとつだけ。帳簿を見て、決めろ。</div>
+    <div class="mute" id="sackVerdict" style="font-size:15px"></div><div class="mute">袋の中から、ひとつだけ。帳簿を見て、決めろ。</div>
     <div class="gifts" id="gifts"></div>
     <div class="paper sackmini"><div class="ph"><span class="pt">帳簿</span><span class="pc" id="sackCount">0 / 8</span></div><ol id="sackLines"></ol></div>
   </div></div></div>
