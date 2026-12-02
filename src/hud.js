@@ -59,6 +59,8 @@ button.primary .jp{color:#fff6e6}
 .prompt{position:absolute;left:50%;top:59%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;white-space:nowrap;
   font:500 clamp(14px,1.45vw,17px) var(--f-jbody);letter-spacing:.06em;padding:6px 22px;background:radial-gradient(ellipse at center,rgba(8,7,6,.7),rgba(8,7,6,0) 72%);text-shadow:0 1px 3px #000}
 kbd{font:500 12px var(--f-cap);color:var(--ivory);border:1px solid var(--hair);min-width:24px;height:24px;display:inline-grid;place-items:center;padding:0 6px;box-sizing:border-box;letter-spacing:.06em;background:rgba(10,9,8,.55)}
+.tutkey{position:absolute;right:max(22px,3.2vw);top:max(18px,3.4vh);display:flex;align-items:center;gap:10px;white-space:nowrap;font:500 clamp(13px,1.3vw,15px) var(--f-jbody);letter-spacing:.06em;color:var(--ivory);padding:5px 18px;border-top:1px solid var(--hair);border-bottom:1px solid var(--hair);background:rgba(8,7,6,.55);text-shadow:0 1px 3px #000}
+#ledger.street .verdict{display:none}
 .obj{position:absolute;left:max(22px,3.2vw);top:max(18px,3.4vh);text-shadow:0 1px 3px #000;min-width:230px}
 .obj h2{margin:0 0 6px;font:500 11px var(--f-cap);letter-spacing:.4em;color:var(--gold);display:flex;align-items:center;gap:10px}
 .obj h2::after{content:"";flex:1;max-width:120px;height:1px;background:linear-gradient(90deg,var(--gold),transparent)}
@@ -213,6 +215,7 @@ export function createHUD() {
     <div class="dot"></div>
     <div class="ring" id="ring" hidden style="--p:0"></div>
     <div class="prompt" id="prompt" hidden></div>
+    <div class="tutkey" id="tutKey" hidden></div>
     <div class="noise" id="noise" aria-hidden="true"><span></span><span></span></div>
     <div class="toast" id="toast" hidden></div>
     <div class="sub" id="sub" hidden></div>
@@ -236,6 +239,7 @@ export function createHUD() {
       </div>
       <div class="qrow" role="group" aria-label="Graphics quality"><span class="qlab">画質 Quality</span>${['low','medium','high'].map(v=>`<button type="button" data-q="${v}"><span class="en">${v[0].toUpperCase()+v.slice(1)}</span></button>`).join('')}</div>
       ${btn('配達をはじめる', 'Commence', 'primary', 'btnStart')}
+      <button type="button" class="tutbtn" id="btnTutReset" style="min-height:0;padding:5px 18px;min-width:0"><span class="en" style="letter-spacing:.2em;text-transform:none;font:500 12px var(--f-jbody)">チュートリアルをもう一度</span></button>
       <div class="note">音が出ます。ヘッドホン推奨。</div>
     </div></div>
   </div>
@@ -248,6 +252,7 @@ export function createHUD() {
       <label class="sl" for="vol">音量 <input type="range" id="vol" min="0" max="1" step="0.05"></label>
       <div class="qrow" role="group" aria-label="Graphics quality"><span class="qlab">画質 Quality</span>${['low','medium','high'].map(v=>`<button type="button" data-q="${v}"><span class="en">${v[0].toUpperCase()+v.slice(1)}</span></button>`).join('')}</div>
       <div class="row">${btn('再開', 'Resume', 'primary', 'btnResume')}${btn('最初から', 'Restart', '', 'btnRestart')}</div>
+      <button type="button" class="tutbtn" id="btnTutReset2" style="min-height:0;padding:5px 18px;min-width:0"><span class="en" style="letter-spacing:.2em;text-transform:none;font:500 12px var(--f-jbody)">チュートリアルをもう一度</span></button>
     </div></div>
   </div>
   <div class="layer click" id="letter" hidden><div class="card"><div class="inner"><div class="letter" id="letterText"></div>${btn('閉じる', 'Close', '', 'btnLetter')}</div></div></div>
@@ -298,6 +303,7 @@ export function createHUD() {
       const s = $('sub'); s.hidden = false; s.innerHTML = `<span class="who ${kid ? 'kid' : ''}">${who}</span>${text}`;
       clearTimeout(subTimer); subTimer = setTimeout(() => { s.hidden = true; }, ms);
     },
+    tutKey(html) { const k = $('tutKey'); if (!html) { k.hidden = true; return; } k.innerHTML = html; k.hidden = false; },
     toast(text, ms = 2600) { const t = $('toast'); t.hidden = false; t.innerHTML = text; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, ms); },
   };
   return hud;

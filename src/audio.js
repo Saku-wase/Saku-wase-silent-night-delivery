@@ -164,6 +164,11 @@ export function hooves() {
   }
   noise(t0, 5.5, 'lowpass', 260, 0.6, 0.05, sfxBus, 1.5);
 }
+export function hiccup() {   // street tutorial: the drunk's hiccup
+  if (!ctx) return; const t = now();
+  const o = tone(t, 300, 0.12, 'triangle', 0.05); o.frequency.exponentialRampToValueAtTime(120, t + 0.1);
+  noise(t, 0.06, 'bandpass', 800, 2, 0.03);
+}
 export function whistle() {
   if (!ctx) return; const t = now();
   [440, 554].forEach(f => tone(t, f, 2.2, 'sawtooth', 0.012, sfxBus, 0.3));

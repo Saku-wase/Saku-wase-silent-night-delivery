@@ -17,6 +17,7 @@ import { createViewmodel } from './viewmodel.js';
 import { getQuality, autoTune, bindButtons } from './quality.js';
 import { createLoading } from './loading.js';
 import { createIntro } from './intro.js';
+import { createTutorial, tutorialWanted, tutorialDone } from './tutorial.js';
 
 const DEBUG = /[?&]debug/.test(location.search);
 const hud = createHUD();
@@ -161,9 +162,15 @@ const radioQueue = []; let radioBusy = 0;
 function radio(text, ms = 3600) { radioQueue.push([text, ms]); }
 function radioNow(...lines) { radioQueue.unshift(...lines.map(([t, ms]) => [t, ms])); }   // jumps the queue: a hint about the screen the player is looking at right now
 function once(key, fn) { if (!G.said[key]) { G.said[key] = true; fn(); } }
+// street tutorial (src/tutorial.js): crouch, hide, run, inspect. The street ledger line is kept apart from the 8 house clues (G.ledger / N_CLUES), so x/8 and the score sheet are unaffected.
+const tut = createTutorial({ scene, colliders: level.colliders, interact: level.interact, G, player, hud, post, A, radio, radioNow, objectives: () => objectives(), showLetter: (t, f) => showLetter(t, f), leaveHide: (s) => leaveHide(s), writeStreetLine });
+function writeStreetLine() { if (G.streetLine) return; G.streetLine = true; hud.toast('帳簿に書き足した　<b>エミリー（7さい）</b>', 3200); A.place(); }
 
 function objectives() {
-  if (G.phase !== 'inside') { hud.objectives([{ text: '28番地の家へ行き、梯子で屋根にのぼる', done: G.phase === 'roof' }, { text: '煙突から中へ入る', done: false }]); return; }
+  if (G.phase !== 'inside') {
+    if (tut.on) { hud.objectives(tut.objectives()); return; }
+    hud.objectives([{ text: '28番地の家へ行き、梯子で屋根にのぼる', done: G.phase === 'roof' }, { text: '煙突から中へ入る', done: false }]); return;
+  }
   hud.objectives([
     { text: 'ツリーの下にプレゼント', done: G.tree },
     { text: '二階・子ども部屋の靴下', done: G.stocking },
@@ -192,7 +199,7 @@ function lock() { if (!DEBUG && canvas.requestPointerLock) { try { const r = can
 addEventListener('keydown', (e) => {
   player.keys[e.code] = true;
   if (e.code === 'KeyE') G.eHeld = true;
-  if (e.code === 'Tab') { e.preventDefault(); if (!e.repeat) { if (G.state === 'play' && G.phase === 'inside') openLedger(); else if (G.state === 'ledger') closeLedger(); } }
+  if (e.code === 'Tab') { e.preventDefault(); if (!e.repeat) { if (G.state === 'play' && (G.phase === 'inside' || (G.phase === 'street' && G.streetLine))) openLedger(); else if (G.state === 'ledger') closeLedger(); } }
   if (G.state === 'ledger' && e.code === 'Escape') closeLedger();
   if (G.state === 'sack') { const g = giftsFor(G.verdict)[+e.key - 1]; if (/^[1-9]$/.test(e.key) && g) chooseGift(g.id); }
   if (G.state === 'ledger' && !e.repeat && !G.gift) { if (e.key === '1') stamp('good'); else if (e.key === '2') stamp('bad'); }
@@ -219,6 +226,8 @@ function pause(on) {
 hud.$('sens').value = player.sens; hud.$('sens').addEventListener('input', (e) => { player.sens = +e.target.value; });
 hud.$('vol').value = 0.8; hud.$('vol').addEventListener('input', (e) => A.setVolume(+e.target.value));
 hud.$('btnResume').addEventListener('click', () => pause(false));
+const resetTut = (e) => { tutorialDone(false); const b = e.currentTarget.querySelector('.en'); if (b) b.textContent = '✓ 次の配達で、もう一度やります'; };
+hud.$('btnTutReset').addEventListener('click', resetTut); hud.$('btnTutReset2').addEventListener('click', resetTut);
 hud.$('btnRestart').addEventListener('click', () => { try { sessionStorage.setItem('snd_restart', '1'); } catch (e) { /* ignore */ } location.reload(); });
 
 let gameReady = false;
@@ -229,11 +238,15 @@ function startGame() {
   A.wind(true); A.carolStart();
   [0, 2.6, 5.2].forEach(d => setTimeout(() => A.bell(0.9), 300 + d * 1000));
   G.state = 'play'; G.playT = 0; lock();
+  const doTut = tutorialWanted(); G.streetLine = false;
   setTimeout(() => {
     radio('……真夜中の鐘だ。聞こえるか、新入り。ここはホワイトチャペル。');
     radio('高架をくぐった先、<b>28番地</b>の家に梯子を立てておいた。屋根にのぼれ。', 4200);
-    radio('この辺りは物騒だ。寄り道するな。走るなよ、鈴の音はよく響く。', 4200);
+    if (!doTut) radio('この辺りは物騒だ。寄り道するな。走るなよ、鈴の音はよく響く。', 4200);
+    else radio('その前に、夜道の歩き方を教える。……見られるな。', 3600);
   }, 1200);
+  if (doTut) tut.begin(); else tut.skipAll();
+  objectives();
 }
 loading = createLoading({ onBegin: () => enterPlay() });
 function enterPlay() { if (G.state !== 'title') return; loading.hide(300); startGame(); }
@@ -304,7 +317,7 @@ function renderGifts() {
 }
 hud.$('gifts').addEventListener('click', (e) => { const b = e.target.closest('button.gift'); if (b && G.state === 'sack') chooseGift(b.dataset.g); });
 function stamp(v) {   // the ink stamp can be changed until the gift is given
-  if (G.gift || G.state !== 'ledger') return;
+  if (G.gift || G.state !== 'ledger' || G.phase !== 'inside') return;
   const again = G.verdict === v; G.verdict = v; renderVerdict(!again);
   A.place();
 }
@@ -317,11 +330,12 @@ function renderVerdict(anim) {
 }
 for (const b of hud.$('stamps').children) b.addEventListener('click', () => stamp(b.dataset.v));
 function ledgerHTML() {
-  let h = ''; for (let i = 0; i < N_CLUES; i++) { const c = CLUES[G.ledger[i]]; h += c ? `<li class="found ${c.cls}"><span class="mk">${c.mark}</span><span class="tx">${c.line}</span></li>` : '<li class="blank"><span class="mk">・</span><span class="tx">……</span></li>'; }
+  let h = G.streetLine ? '<li class="found q"><span class="mk">住人</span><span class="tx">エミリー（7さい）／ハートリー家</span></li>' : ''; for (let i = 0; i < N_CLUES; i++) { const c = CLUES[G.ledger[i]]; h += c ? `<li class="found ${c.cls}"><span class="mk">${c.mark}</span><span class="tx">${c.line}</span></li>` : '<li class="blank"><span class="mk">・</span><span class="tx">……</span></li>'; }
   return h;
 }
 function renderLedger() { renderVerdict(false); hud.$('ledgerLines').innerHTML = ledgerHTML(); hud.$('ledgerCount').textContent = `${G.ledger.length} / ${N_CLUES}`; hud.$('sackLines').innerHTML = ledgerHTML(); hud.$('sackCount').textContent = `${G.ledger.length} / ${N_CLUES}`; }
 function openLedger() {
+  hud.$('ledger').classList.toggle('street', G.phase !== 'inside');
   G.state = 'ledger'; player.keys = {}; G.eHeld = false; hud.prompt(null); hud.ring(0); renderLedger(); hud.show('ledger'); if (document.exitPointerLock) document.exitPointerLock();
   if (G.ledger.length >= 3) once('verdictHelp', () => radioNow(['帳簿の下に、判を押す欄がある。<b>いい子</b>か<b>悪い子</b>か、まず判定しろ。', 4600], ['贈り物を選ぶのは、その後だ。判は、靴下に入れるまでは押し直せる。', 4600]));
   if (G.clues[1] && !G.clues[2] && !G.clues[6]) once('vaseHint', () => radioNow(['花瓶の行、本当にそうか？', 3400]));
@@ -365,7 +379,7 @@ const LOCKED = {
   dolls: '同じ顔の人形が、みんなこっちを見ている。',
   mirror: '赤いローブの新人サンタが映っている。<br>顔色が悪い。',
 };
-const OUTSIDE_ACTIONS = new Set(['front_out', 'ladder']);
+const OUTSIDE_ACTIONS = new Set(['front_out', 'ladder', 'hide_barrel', 'inspect_plate', 'inspect_box']);   // street-side actions (tutorial ones are only in level.interact while the tutorial runs)
 // door creaks go down the same path as a creaking board: heard by Emily (child.hear) and shown on the noise meter
 function doorNoise(loud, x, z, fl = 0) {
   loud *= player.crouch ? 0.45 : 1;
@@ -401,7 +415,12 @@ function interact(dt) {
   const press = G.eHeld && !G.ePrev; G.ePrev = G.eHeld;
   let prompt = null, hold = null;
   if (a === 'tree' && !G.tree) { prompt = '<kbd>E</kbd>長押し：ツリーの下にプレゼントを置く'; hold = 'tree'; }
-  else if (a === 'ladder') { prompt = '<kbd>E</kbd>梯子をのぼって屋根へ'; if (press) startClimb(); }
+  else if (a === 'ladder') {
+    if (tut.on) { prompt = '梯子（まだ、準備の途中だ）'; if (press) hud.toast('先に、表札と郵便受けを調べろ。', 2400); }
+    else { prompt = '<kbd>E</kbd>梯子をのぼって屋根へ'; if (press) startClimb(); }
+  } else if (a === 'hide_barrel') { prompt = '<kbd>E</kbd>樽に隠れる'; if (press) enterHide(tut.barrelHide); }
+  else if (a === 'inspect_plate') { prompt = '<kbd>E</kbd>表札を調べる'; if (press) tut.inspect('plate'); }
+  else if (a === 'inspect_box') { prompt = G.streetLine ? '郵便受け（記録済み）' : '<kbd>E</kbd>郵便受けを調べる'; if (press && !G.streetLine) tut.inspect('box'); }
   else if (a === 'stocking' && !G.stocking) {
     if (!G.letterRead) { prompt = '<kbd>E</kbd>靴下の手紙を読む'; if (press) { G.letterRead = true; refs.letter.visible = false; readClue(5); } }
     else if (!G.verdict) { prompt = '<kbd>E</kbd>まず帳簿（Tab）で判定しろ'; if (press) { hud.toast('まず帳簿（Tab）で判定しろ。いい子か、悪い子か。', 3000); once('judgeFirst', () => radio('袋を開ける前に、帳簿だ。<b>Tab</b>で判を押せ。', 3600)); } }
@@ -507,6 +526,7 @@ const RUNG = 0.28, CLIMB_S0 = 0.3, CLIMB_S1 = L_LEN - 0.9, CLIMB_V = 0.6;
 const stranger2 = ext.stranger ? ext.stranger.clone() : null;
 if (stranger2) { stranger2.position.set(LAD.x + 1.2, 0, -7.5); stranger2.rotation.y = 0; stranger2.visible = false; scene.add(stranger2); }
 function startClimb() {
+  if (tut.on) tut.skipAll();
   A.carolVolume(0.15);
   G.state = 'climb'; G.phase = 'street'; G.climbS = CLIMB_S0; G.rung = Math.floor(CLIMB_S0 / RUNG); G.climbBlend = 0; G.climbOver = -1; G.climbMoving = 0;
   G.lookYaw = 0; G.lookPitch = 0; G.climbFrom = { p: camera.position.clone(), yaw: camera.rotation.y, pitch: camera.rotation.x };
@@ -681,7 +701,7 @@ function endingCard(step) {
 }
 
 // ---------- hiding (wardrobe, clock case, curtain, pantry, toy chest) ----------
-const HIDE_QUIP = { curtain: 'カーテンの裏か。……足が見えてるぞ。', clock: '柱時計の中か。古典的だな。', wardrobe: '衣装だんすか。定番だな。息を殺せ。', pantry: '食料棚か。腹が減っても食うなよ。', chest: 'おもちゃ箱……お前、意外と入るんだな。' };
+const HIDE_QUIP = { curtain: 'カーテンの裏か。……足が見えてるぞ。', clock: '柱時計の中か。古典的だな。', wardrobe: '衣装だんすか。定番だな。息を殺せ。', pantry: '食料棚か。腹が減っても食うなよ。', chest: 'おもちゃ箱……お前、意外と入るんだな。', barrel: '樽の中か。臭うが我慢しろ。息を殺せ。' };
 function enterHide(h) {
   G.hide = h; G.hideIn = { x: player.pos.x, z: player.pos.z, y: player.pos.y }; player.hidden = true; player.keys = {};
   vm.play(h.id === 'curtain' ? 'hidePush' : 'hideGrab');
@@ -779,6 +799,7 @@ function frame(now) {
     // Emily's scripted walk: some time after the first present she goes upstairs to check her stocking
     if (G.patrolT > 0 && child.state === 'sleep') { G.patrolT -= dt; if (G.patrolT <= 0) { G.patrolDone = true; child.patrol('n_stock'); } }
     if (G.hide) hideView(dt);
+    if (G.phase === 'street' && tut.on) tut.update(dt);
     for (let i = 0; i < refs.dollHeads.length; i++) {
       const h = refs.dollHeads[i], target = inN ? Math.atan2(player.pos.x - h.position.x, player.pos.z - h.position.z) : Math.PI / 2;
       h.rotation.y += (target - h.rotation.y) * Math.min(1, dt * (0.6 + i * 0.15));
@@ -819,6 +840,8 @@ function frame(now) {
       hud.show('caught'); A.jingle(1);
       if (document.exitPointerLock) document.exitPointerLock();
     }
+  } else if (G.state === 'tutfail') {
+    player.update(dt, false); if (G.hide) hideView(dt); tut.failFrame(dt);
   } else if (G.state === 'ledger' || G.state === 'sack') {
     radioBusy -= dt;
     if (radioBusy <= 0 && radioQueue.length) { const [txt, ms] = radioQueue.shift(); hud.say('先輩', txt, ms); A.radioBlip(); A.tubeVoice(txt.length); radioBusy = ms / 1000 + 0.3; }
@@ -905,5 +928,6 @@ if (DEBUG) { window.__snd = {   // scripts wait for __snd.ready (set once everyt
     tp(x, z, yaw = 0, y) { player.place(x, z, yaw, y ?? (player.pos.y)); },
     caught, finish, startRoof, startClimb, enterHide, hides: level.hides, inside() { G.state = 'descend'; G.descT = 2.1; },
     reset(cp) { resetWorld(!!cp); }, readClue, chooseGift, openLedger, closeLedger, CLUES, startEpilogue, epilogueFrame,
+    tut, sim(sec, dt = 0.05) { for (let t = 0; t < sec; t += dt) { if (G.state === 'play') { vm.update(dt, { speed: player.speed, crouch: player.crouch, y: player.pos.y }); player.locked = vm.locked; player.update(dt, true); if (G.hide) hideView(dt); if (G.phase === 'street' && tut.on) tut.update(dt); } else if (G.state === 'tutfail') { player.update(dt, false); tut.failFrame(dt); } } },
     done() { G.tree = G.stocking = G.letterRead = true; refs.presentTree.visible = refs.stockingPresent.visible = true; objectives(); },
   }; prewarmed.then(() => { window.__snd.ready = true; }); }
