@@ -306,7 +306,7 @@ function toggleDoor(d, kind) {
 for (const k in level.doors) { const d = level.doors[k]; d.blockCheck = (dd) => { const c = dd.col; if (!c) return false; const hit = (x, z, r) => { const cx = Math.max(c.x0 - 0.05, Math.min(x, c.x1 + 0.05)), cz = Math.max(c.z0 - 0.05, Math.min(z, c.z1 + 0.05)); return (x - cx) ** 2 + (z - cz) ** 2 < r * r; }; return hit(player.pos.x, player.pos.z, 0.32) || (child.up && hit(child.pos.x, child.pos.z, 0.35)); }; }
 function takeKey() {
   G.hasKey = true; level.refs.key.visible = false; A.keyGet(); objectives(); hud.toast('地下室の鍵を手に入れた', 2600);
-  once('key', () => { radio('……鍵か。そんな所にしまってあったとはな。', 3400); radio('ホール奥、書斎側の壁の扉が地下室だ。開けるかどうかは、お前が決めろ。', 4400); });
+  once('key', () => { radio('……鍵か。そんな所にしまってあったとはな。', 3400); radio('台所の奥、裏階段の下の扉が地下室だ。開けるかどうかは、お前が決めろ。', 4400); });
 }
 function interact(dt) {
   ray.setFromCamera(_c0, camera);

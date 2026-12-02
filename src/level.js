@@ -162,11 +162,11 @@ export function buildLevel(scene0) {
   const rugM = L({ map: carpetTex() }), fringeM = L({ color: 0xb8a888 });
   function rug(w, d, x, y, z) { deco(w, 0.007, d, rugM, x, y + 0.0035, z).receiveShadow = true; deco(w, 0.005, 0.07, fringeM, x, y + 0.0025, z - d / 2 - 0.035); deco(w, 0.005, 0.07, fringeM, x, y + 0.0025, z + d / 2 + 0.035); }
   // ---------- floors & ceilings ----------
-  plane(HALL.x0, 5.5, M.floor, HALL.x0 / 2, 0, 2.75);
-  // study floor with a hole for the cellar-head well in its south-east corner (x PX..HALL.x0, z PZ0..PZ1)
-  const PX = 3.22, PZ0 = 8.97, PZ1 = 9.93;
-  plane(HALL.x0, PZ0 - 5.5, M.floor, HALL.x0 / 2, 0, (5.5 + PZ0) / 2); plane(PX, PZ1 - PZ0, M.floor, PX / 2, 0, (PZ0 + PZ1) / 2); plane(HALL.x0, D - PZ1, M.floor, HALL.x0 / 2, 0, (PZ1 + D) / 2);
-  plane(HW - HALL.x1, 5.5, M.floor, (HALL.x1 + HW) / 2, 0, 2.75); plane(HW - HALL.x1, 5.5, M.slate, (HALL.x1 + HW) / 2, 0, 8.25);
+  plane(HALL.x0, 5.5, M.floor, HALL.x0 / 2, 0, 2.75); plane(HALL.x0, 5.5, M.floor, HALL.x0 / 2, 0, 8.25);
+  plane(HW - HALL.x1, 5.5, M.floor, (HALL.x1 + HW) / 2, 0, 2.75);
+  // kitchen slate floor, with a hole under the back stair for the cellar head (x CX0..HW, z CZ0..CZ1)
+  const CX0 = 9.93, CZ0 = 9.32, CZ1 = 10.28;
+  plane(HW - HALL.x1, CZ0 - 5.5, M.slate, (HALL.x1 + HW) / 2, 0, (5.5 + CZ0) / 2); plane(CX0 - HALL.x1, CZ1 - CZ0, M.slate, (HALL.x1 + CX0) / 2, 0, (CZ0 + CZ1) / 2); plane(HW - HALL.x1, D - CZ1, M.slate, (HALL.x1 + HW) / 2, 0, (CZ1 + D) / 2);
   plane(HALL.x1 - HALL.x0, D, M.tiles, (HALL.x0 + HALL.x1) / 2, 0, D / 2);
   const slab = (x0, x1, z0, z1) => {
     const w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
@@ -204,7 +204,7 @@ export function buildLevel(scene0) {
   // ground floor
   wallX(-TW / 2, 0, HW, 0, M.wall, [[0.9, 2.7, 0.8, 2.4], [8.3, 10.1, 0.8, 2.4]], FL2, [1]);                    // parlour bay, dining window (front door is solid)
   wallX(D + TW / 2, 0, HW, 0, M.wallK, [[1.2, 3.0, 0.9, 2.2], [7.2, 8.6, 0.9, 2.2]], FL2, [-1]);                 // study, kitchen windows
-  wallZ(HALL.x0, 0, D, 0, M.wallH, [DOOR(3.4), DOOR(7.6), [9.05, 9.85, 0, 2.1]]);                                         // parlour, study
+  wallZ(HALL.x0, 0, D, 0, M.wallH, [DOOR(3.4), DOOR(7.6)]);                                         // parlour, study
   wallZ(HALL.x1, 0, D, 0, M.wallH, [DOOR(1.4), DOOR(9.0)]);                                         // dining, kitchen
   wallX(5.5, 0, HALL.x0, 0, M.wall, [DOOR(1.5)]);                                                   // parlour | study
   wallX(5.5, HALL.x1, HW, 0, M.wallD, [DOOR(7.6)]);                                                 // dining | kitchen
@@ -221,7 +221,18 @@ export function buildLevel(scene0) {
     piece(G_.x0 - TW / 2, G_.x0 + TW / 2, 0, FL2, G_.z0, CD0); piece(G_.x0 - TW / 2, G_.x0 + TW / 2, 0, FL2, CD1, G_.z1); piece(G_.x0 - TW / 2, G_.x0 + TW / 2, CDH, FL2, CD0, CD1);
     piece(G_.x0 - TW / 2, G_.x1, 0, FL2, G_.z1, G_.z1 + 0.1, 2.3);   // collider stops below the stair head, so a player climbing the top treads is not stopped by it;                                      // back of the cupboard (nothing is reachable from the hall behind the stair any more)
     const wm = new THREE.Mesh(mergeGeometries(parts, false), M.panel); wm.receiveShadow = true; scene.add(wm); occluders.push(wm); }
-  box(TW, FL2, BK.z1 - 7.0, M.panel, BK.x0, FL2 / 2, (7.0 + BK.z1) / 2);                            // back stair side (open for its first steps)
+  // back stair side panelling (open for its first steps, z < 7.0), with the cellar door cut into it (z DA..DB, DH high; the soffit is 2.1 m above the floor there)
+  const DA = 9.32, DB = 10.2, DH = 1.9;
+  { const parts = [];
+    const piece = (y0, y1, z0, z1) => {   // panel UVs in metres along the wall (the whole run used to be one box), so cutting it keeps the pattern
+      const x0 = BK.x0 - TW / 2, x1 = BK.x0 + TW / 2, g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0); g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+      const uv = g.attributes.uv, n = g.attributes.normal, p = g.attributes.position;
+      for (let i = 0; i < uv.count; i++) { const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)); uv.setXY(i, ax > 0.5 ? (p.getZ(i) - 7.0) / 3.3 : (p.getX(i) - x0) / 3.3, ay > 0.5 ? (p.getZ(i) - 7.0) / 3.3 : p.getY(i) / FL2); }
+      parts.push(g);
+      if (y0 < 0.01) colliders.push({ x0, x1, z0, z1, y0, y1, crouchPass: false });
+    };
+    piece(0, FL2, 7.0, DA); piece(0, FL2, DB, BK.z1); piece(DH, FL2, DA, DB);
+    const wm = new THREE.Mesh(mergeGeometries(parts, false), M.panel); wm.receiveShadow = true; scene.add(wm); occluders.push(wm); }
   // first floor
   wallX(-TW / 2, 0, HW, 1, M.wallN, [[1.0, 2.6, 0.8, 2.3], [5.0, 6.0, 0.9, 2.2], [8.4, 10.0, 0.8, 2.3]], FL2, [1]);
   wallX(D + TW / 2, 0, HW, 1, M.wallP, [[1.2, 3.0, 0.9, 2.2], [7.2, 8.6, 0.9, 2.2]], FL2, [-1]);
@@ -460,26 +471,31 @@ export function buildLevel(scene0) {
   }
   const stoneD = metricM(null, 1, 1, false, 'slate_floor', 0x8a8a8a); stoneD.emissive.setHex(0x2a1e14);   // dark, but the shaft stays readable (no light reaches it)
 
-  // cellar head: a stone-lined well in the study corner behind the hall's west wall (floor hole above), door opens out into the hall.
-  // Dark steps drop away behind a rope with a KEEP OUT board; boards are nailed across the flight lower down. A collider seals the opening.
-  box(0.08, CEIL, PZ1 - PZ0, M.wallK, PX + 0.04, CEIL / 2, (PZ0 + PZ1) / 2);
-  box(HALL.x0 - TW / 2 - PX, CEIL, 0.08, M.wallK, (PX + HALL.x0 - TW / 2) / 2, CEIL / 2, PZ0 + 0.04);
-  box(HALL.x0 - TW / 2 - PX, CEIL, 0.08, M.wallK, (PX + HALL.x0 - TW / 2) / 2, CEIL / 2, PZ1 - 0.04);
-  { const zc = (9.05 + 9.85) / 2, xm = (PX + 0.08 + HALL.x0) / 2;
-    deco(0.02, CEIL + 1.7, 0.8, stoneD, PX + 0.09, (CEIL - 1.7) / 2, zc); deco(HALL.x0 - PX - 0.08, CEIL + 1.7, 0.02, stoneD, xm, (CEIL - 1.7) / 2, 9.06); deco(HALL.x0 - PX - 0.08, CEIL + 1.7, 0.02, stoneD, xm, (CEIL - 1.7) / 2, 9.84);
-    deco(HALL.x0 - PX - 0.08, 0.02, 0.8, stoneD, xm, CEIL - 0.011, zc);
-    { const c = deco(1.2, 0.05, 0.78, stoneD, 3.76, 1.62, zc); c.rotation.z = 0.7; }   // sloped stair-head ceiling
-    for (const [zz, w] of [[PZ0 - 0.01, 0.96], [PZ1 + 0.01, 0.96]]) { deco(w, CEIL, 0.02, M.wood, (PX + HALL.x0 - TW / 2) / 2, CEIL / 2, zz); deco(w, 0.05, 0.04, M.woodL, (PX + HALL.x0 - TW / 2) / 2, 1.0, zz + Math.sign(zz - 9.45) * 0.01); deco(w, 0.16, 0.04, M.woodL, (PX + HALL.x0 - TW / 2) / 2, 0.08, zz + Math.sign(zz - 9.45) * 0.01); }
-    deco(0.02, CEIL, PZ1 - PZ0 + 0.04, M.wood, PX - 0.01, CEIL / 2, zc); deco(0.04, 0.05, PZ1 - PZ0 + 0.04, M.woodL, PX - 0.02, 1.0, zc); deco(0.04, 0.16, PZ1 - PZ0 + 0.04, M.woodL, PX - 0.02, 0.08, zc); deco(0.06, 0.07, PZ1 - PZ0 + 0.08, M.woodL, PX - 0.02, CEIL - 0.035, zc);   // panelled bulkhead cladding on the study side
-    for (let i = 0; i < 5; i++) { const top = -0.26 * (i + 1), x1 = HALL.x0 - 0.17 * i; deco(0.17, top + 1.7, 0.78, stoneD, x1 - 0.085, (top - 1.7) / 2, zc); }
-    const plankM = L({ color: 0x6a5238, emissive: 0x1c1610 }), planks = (rx) => { const b = deco(0.03, 0.13, 1.64, plankM, 3.78, 0.025, zc); b.rotation.x = rx; };
-    planks(-1.085); planks(1.085);
+  // cellar head under the back stair (kitchen side): a stone-lined well inside the flight's footprint, entered through a door in the stair's side panelling.
+  // Dark steps drop away east behind a rope with a KEEP OUT board; boards are nailed across the flight; a collider seals the opening.
+  { const zc = (CZ0 + CZ1) / 2, zl = CZ1 - CZ0, wx = BK.x0 + 0.08, ramp = (z) => (z - BK.z0) / (BK.z1 - BK.z0) * FL2, top = (z) => ramp(z) - 0.09;
+    const stoneB = (x0, x1, y0, y1, z0, z1) => deco(x1 - x0, y1 - y0, z1 - z0, stoneD, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+    stoneB(CX0 - 0.02, CX0, -1.7, 0, CZ0, CZ1);                                                // west wall of the well, below the sill
+    stoneB(CX0, HW, -1.7, top(CZ0), CZ0 - 0.02, CZ0); stoneB(CX0, HW, -1.7, top(CZ1), CZ1, CZ1 + 0.02);   // side walls, up to the soffit
+    stoneB(HW - 0.02, HW, -1.7, top(zc), CZ0, CZ1);                                                  // end wall
+    stoneB(HW - 0.4, HW, -1.7, -1.3, CZ0, CZ1);                                                    // bottom landing
+    { const ang = Math.atan2(FL2, BK.z1 - BK.z0), len = zl / Math.cos(ang), g = new THREE.Mesh(new THREE.BoxGeometry(HW - CX0, 0.02, len), stoneD);
+      g.rotation.x = -ang; g.position.set((CX0 + HW) / 2, ramp(zc) - 0.09, zc); g.receiveShadow = true; scene.add(g); }   // dark ceiling slope following the flight above
+    const capM = L({ color: 0x7a6a58, emissive: 0x3a2c1c });   // worn, paler tread edges so the flight reads in the gloom
+    for (let i = 0; i < 4; i++) { const t = -0.26 * (i + 1), x0 = CX0 + 0.02 + 0.2 * i; stoneB(x0, x0 + 0.2, -1.7, t, CZ0, CZ1); deco(0.07, 0.02, zl - 0.04, capM, x0 + 0.035, t - 0.008, zc); }
+    deco(0.2, 0.02, zl - 0.04, capM, HW - 0.2, -1.3 - 0.008, zc);   // five treads down (the fifth is the landing)
+    const plankM = L({ color: 0x6a5238, emissive: 0x1c1610 }), planks = (rx) => { const b = deco(0.03, 0.13, 1.2, plankM, 10.5, 0.15, zc); b.rotation.x = rx; };
+    planks(-0.95); planks(0.95);
     const ropeM = L({ color: 0x7a6a4a, emissive: 0x1c1810 });
-    { const gl = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 0.9), new THREE.MeshBasicMaterial({ map: haloTex('255,150,60', 0.9), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false })); gl.rotation.y = Math.PI / 2; gl.position.set(PX + 0.11, -0.85, zc); gl.renderOrder = 3; gl.visible = false; scene.add(gl); cellarGlow = gl; }   // warm flicker from far below; only while the door is open
-    deco(0.022, 0.022, 0.84, ropeM, 4.14, 1.42, zc); deco(0.01, 0.12, 0.01, ropeM, 4.14, 1.33, zc - 0.1); deco(0.01, 0.12, 0.01, ropeM, 4.14, 1.33, zc + 0.1);
-    deco(0.02, 0.2, 0.36, L({ map: keepOutTex() }), 4.135, 1.17, zc);
-    colliders.push({ x0: 4.1, x1: 4.3, z0: 9.05, z1: 9.85, y0: 0, y1: 2.1, crouchPass: false }); }
-  buildDoor('cellar', { hx: 4.3, hz: 9.85, ux: 0, uz: -1, nx: 1, nz: 0, w: 0.8, h: 2.1, action: 'cellar', label: '地下室の扉', openAng: 1.75, panels: [[0.4, 0.55, 0.5, 0.8], [0.4, 1.55, 0.5, 0.8]] });
+    { const gl = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.0), new THREE.MeshBasicMaterial({ map: haloTex('255,150,60', 0.9), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false })); gl.rotation.y = -Math.PI / 2; gl.position.set(HW - 0.05, -0.9, zc); gl.renderOrder = 3; gl.visible = false; scene.add(gl); cellarGlow = gl; }   // warm flicker from far below; only while the door is open
+    const rx = wx + 0.03; deco(0.022, 0.022, 0.84, ropeM, rx, 1.42, zc); deco(0.01, 0.12, 0.01, ropeM, rx, 1.33, zc - 0.1); deco(0.01, 0.12, 0.01, ropeM, rx, 1.33, zc + 0.1);
+    deco(0.02, 0.2, 0.36, L({ map: keepOutTex() }), rx + 0.015, 1.17, zc);
+    colliders.push({ x0: BK.x0 - 0.07, x1: wx + 0.25, z0: CZ0, z1: CZ1 + 0.02, y0: 0, y1: 1.6, crouchPass: false });   // nobody climbs down (stops 0.45 m under the tread line, like the soffit boxes, so a player riding the ramp above never clips it)
+    colliders.push({ x0: BK.x0, x1: HW, z0: CZ1, z1: CZ1 + 0.03, y0: 0, y1: 2.3, crouchPass: false });                // the stair's high end under the flight is sealed too (stops below the stair head)
+    deco(HW - BK.x0 - TW / 2, CEIL, 0.02, M.wood, (BK.x0 + TW / 2 + HW) / 2, CEIL / 2, CZ1 + 0.03);   // panelled face of the sealed stair end, towards the kitchen
+    // door casing on the kitchen side
+    deco(0.024, DH + 0.05, 0.05, M.woodL, BK.x0 - TW / 2 - 0.012, (DH + 0.05) / 2, DA - 0.025); deco(0.024, DH + 0.05, 0.05, M.woodL, BK.x0 - TW / 2 - 0.012, (DH + 0.05) / 2, DB + 0.025); deco(0.024, 0.05, DB - DA + 0.1, M.woodL, BK.x0 - TW / 2 - 0.012, DH + 0.025, (DA + DB) / 2); }
+  buildDoor('cellar', { hx: BK.x0, hz: DB - 0.01, ux: 0, uz: -1, nx: -1, nz: 0, w: DB - DA - 0.02, h: DH, action: 'cellar', label: '地下室の扉', openAng: 1.75, panels: [[0.43, 0.5, 0.6, 0.7], [0.43, 1.4, 0.6, 0.8]] });
 
   // under-stair cupboard: lining, door in the panelling (hinged at the stair-foot side), clutter, scrawl, and the cellar key on a nail lit by a stub candle
   const closetCol = { x0: G_.x0 - TW / 2, x1: G_.x0 + TW / 2, z0: CD0, z1: CD1, y0: 0, y1: CDH, crouchPass: false }; colliders.push(closetCol);
@@ -611,7 +627,7 @@ export function buildLevel(scene0) {
   { const lg = new THREE.LatheGeometry([[0.001, 0.0], [0.06, 0.0], [0.07, 0.02], [0.03, 0.12], [0.012, 0.16], [0.012, 0.2]].map(([r, y]) => new THREE.Vector2(r, y)), 14); const lamp = new THREE.Mesh(lg, M.brass); lamp.position.set(2.4, 0.804, 8.6); scene.add(lamp);
     const sh = new THREE.Mesh(new THREE.LatheGeometry([[0.03, 0.17], [0.11, 0.17], [0.13, 0.24], [0.08, 0.31], [0.03, 0.31]].map(([r, y]) => new THREE.Vector2(r, y)), 14), B({ color: 0x9bd29a, side: THREE.DoubleSide })); sh.position.set(2.4, 0.804, 8.6); scene.add(sh); } TAG = null;
   TAG = 'clock'; const clock = box(0.55, 2.1, 0.45, M.wood, 3.85, 1.05, 10.6); deco(0.36, 0.36, 0.02, M.cream, 3.85, 1.75, 10.36); deco(0.02, 0.5, 0.02, M.brass, 3.85, 1.2, 10.36); TAG = null;
-  hides.push({ id: 'clock', label: '柱時計の中', x: 3.85, z: 10.6, y: 0, yaw: 0, exit: { x: 3.3, z: 10.25 }, mesh: clock });
+  hides.push({ id: 'clock', label: '柱時計の中', x: 3.85, z: 10.6, y: 0, yaw: 0, exit: { x: 3.4, z: 9.7 }, mesh: clock });
   rug(2.2, 1.6, 2.2, 0, 8.3);
 
   // ---------- dining room ----------
