@@ -28,6 +28,16 @@ glowTex.wrapS = glowTex.wrapT = THREE.ClampToEdgeWrapping;
 const poolTex = tex(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,190,110,.9)'); r.addColorStop(0.45, 'rgba(255,150,70,.35)'); r.addColorStop(1, 'rgba(255,130,50,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
 poolTex.wrapS = poolTex.wrapT = THREE.ClampToEdgeWrapping;
 
+// one atlas for every shop sign of the stage (one material = one draw call per chunk). 4 columns x 4 rows of 256x64 cells
+export const SIGNS = ['WHITECHAPEL STATION', 'TOBACCONIST', 'BUTCHER', 'G. HOLLOWAY  GROCER', 'PAWNBROKER', 'BOOTS & SHOES', 'CHEMIST', 'COAL & COKE', 'BAKER', 'FRIED FISH', 'LODGINGS', 'CORN CHANDLER', 'COMMERCIAL ST.', 'CAB RANK', 'No. 9', 'THE ROYAL OAK'];
+const SIGN_PAL = [['#0f1c2a', '#e6dcb0'], ['#2a1a10', '#d8b860'], ['#3a1214', '#eadcc0'], ['#10261c', '#e0cc88'], ['#1a1a2a', '#d8b860'], ['#2a1c10', '#e2d2a0'], ['#102a28', '#e4e0c0'], ['#18181a', '#c8c0a8'], ['#3a2a14', '#f0e4c0'], ['#14243a', '#e8e0c0'], ['#2a2220', '#cfc4a8'], ['#243014', '#e0d8a0'], ['#0e1a26', '#e8e8e0'], ['#101a10', '#e0d8a0'], ['#1a1208', '#d8b860'], ['#2a1210', '#e0c880']];
+const signAtlas = tex(1024, 256, (g, w, h) => {
+  SIGN_PAL.forEach(([bg, fg], i) => {
+    const x = (i % 4) * 256, y = Math.floor(i / 4) * 64;
+    g.fillStyle = bg; g.fillRect(x, y, 256, 64); g.strokeStyle = fg; g.globalAlpha = 0.8; g.lineWidth = 2; g.strokeRect(x + 4, y + 4, 248, 56); g.globalAlpha = 1;
+    g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; const t = SIGNS[i]; g.font = 'bold ' + (t.length > 14 ? 24 : t.length > 9 ? 30 : 36) + 'px Georgia, serif'; g.fillText(t, x + 128, y + 34);
+  });
+});
 export function signTexture(lines, w = 256, h = 96, bg = '#10201a', fg = '#e8d9a0') {
   return tex(w, h, (g) => {
     g.fillStyle = bg; g.fillRect(0, 0, w, h); g.strokeStyle = fg; g.lineWidth = 3; g.strokeRect(5, 5, w - 10, h - 10);
@@ -43,11 +53,12 @@ export function makeMats() {
     dkbrick: SN.clingSnow(pbr('dark_brick_wall', { tile: 1.2, tint: 0x8a7a70, vertexColors: true }).clone(), 0.8),
     stone: pbr('stone_tiles_02', { tile: 1, tint: 0xb5ab98 }),
     plank: pbr('weathered_planks', { tile: 0.6, tint: 0x6a5a48 }),
-    ground: pbr('square_cobblestone', { tile: 0.7, tint: 0x6e6860 }),
-    flags: pbr('stone_tiles_02', { tile: 0.8, tint: 0x9a9284 }),
+    ground: pbr('square_cobblestone', { tile: 0.7, tint: 0x8c867a, normalScale: 2.2 }),
+    flags: pbr('stone_tiles_02', { tile: 0.8, tint: 0x9a9284, normalScale: 1.6 }),
     vc: L({ vertexColors: true }),
     glassD: B({ map: winTex(false) }), glassL: B({ map: winTex(true) }),
     lampG: B({ color: 0xffcf86 }),
+    sign: L({ map: signAtlas, emissive: 0x241c12 }),
     add: new THREE.MeshBasicMaterial({ map: poolTex, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
     halo: new THREE.PointsMaterial({ map: glowTex, size: 1.5, sizeAttenuation: true, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }),
     glassRoof: B({ color: 0x6f9696, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }),
@@ -141,8 +152,29 @@ export function Frame(c, ox, oz, nx, nz) {
 export function windowAt(F, u, v, w, h, lit, o = {}) {
   F.quad(lit ? 'glassL' : 'glassD', u - w / 2, v, w, h, 0.02);
   F.box('stone', u - w / 2 - 0.1, u + w / 2 + 0.1, v - 0.11, v, 0, 0.15, 0);
+  if (!o.noSnow && hash(u * 3.1, v) < 0.75) F.snow(w + 0.16, 0.13, u, v, 0.08, { pad: true, h: 0.02, step: 0.22 });
   F.box('stone', u - w / 2 - 0.1, u + w / 2 + 0.1, v + h, v + h + 0.14, 0, 0.1, 0);
   if (o.boards) { for (let k = 0; k < 3; k++) F.box('plank', u - w / 2 - 0.05, u + w / 2 + 0.05, v + 0.12 + k * (h - 0.3) / 2.6, v + 0.12 + k * (h - 0.3) / 2.6 + 0.16, 0.03, 0.07, 0); }
+}
+
+// enamel shop sign from the atlas (idx into SIGNS) on a dark board with a bracket
+export function signAt(F, u, v, w, h, idx, o = {}) {
+  const d = o.d ?? 0.1;
+  F.box('vc', u - w / 2 - 0.05, u + w / 2 + 0.05, v - 0.05, v + h + 0.05, 0.02, d - 0.01, 0x14110d);
+  const g = new THREE.PlaneGeometry(w, h); g.rotateY(Math.atan2(F.nx, F.nz));
+  const uv = g.attributes.uv, col = idx % 4, row = Math.floor(idx / 4), v1 = 1 - row / 4;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, (col + uv.getX(i)) / 4, v1 - 0.25 + uv.getY(i) * 0.25);
+  const [x, z] = F.pt(u, d); F.c.plane('sign', g, x, v + h / 2, z);
+}
+// striped canvas awning over a shop front (tilted, with a valance)
+export function awningAt(F, u, w, v, h1, h2, proj = 1.0) {
+  const n = Math.max(2, Math.round(w / 0.4)), sw = w / n, ry = Math.atan2(F.nx, F.nz), tilt = 0.32, drop = Math.sin(tilt) * proj;
+  for (let i = 0; i < n; i++) {
+    const uc = u - w / 2 + sw * (i + 0.5), hex = i % 2 ? h1 : h2;
+    const g = new THREE.BoxGeometry(sw, 0.03, proj * Math.cos(tilt)); g.rotateX(tilt); g.rotateY(ry);
+    const [x, z] = F.pt(uc, proj / 2); g.translate(x, v - drop / 2, z); F.c.put('vc', g, hex);
+    const vg = new THREE.BoxGeometry(sw, 0.2, 0.03); vg.rotateY(ry); const [vx, vz] = F.pt(uc, proj); vg.translate(vx, v - drop - 0.1, vz); F.c.put('vc', vg, hex);
+  }
 }
 
 // door with stone case, fanlight and a step. lit: warm fanlight
@@ -167,6 +199,7 @@ export function facade(c, F, len, H, o = {}) {
   for (let f = 1; f < nf; f++) F.box('stone', 0, len, f * fh - 0.06, f * fh + 0.06, 0, 0.07, 0);
   const paint = o.paint ?? 0x2c3a30, doors = o.doors || [], dw = o.doorW || 1.0;
   doors.forEach(([u, p, lit]) => doorAt(F, u, dw, p ?? paint, { lit: !!lit }));
+  (o.shops || []).forEach(([u, w, idx, a1, a2, aw]) => { signAt(F, u, 2.85, w, Math.min(0.62, w * 0.2), idx); if (aw !== false) awningAt(F, u, w - 0.2, 2.75, a1 ?? 0x6a2a22, a2 ?? 0xb8a888, 1.0); });
   const sp = o.spacing || 2.4, n = Math.max(1, Math.floor((len - 1.0) / sp)), step = len / n;
   for (let f = 0; f < nf; f++) {
     const v = f === 0 ? 1.0 : f * fh + 0.85, wh = f === 0 ? 1.5 : 1.6;
@@ -180,6 +213,8 @@ export function facade(c, F, len, H, o = {}) {
   // cornice, parapet
   F.box('stone', -0.04, len + 0.04, H - 0.55, H - 0.35, 0, 0.22, 0); F.box('stone', -0.08, len + 0.08, H - 0.35, H - 0.12, 0, 0.34, 0); F.box(key, 0, len, H - 0.12, H + 0.55, -0.4, -0.04, 0, { tone: 0.8 });
   F.snow(len, 0.34, len / 2, H - 0.12, 0.17, { pad: true, h: 0.02, step: 0.25 }); F.snow(len, 0.3, len / 2, H + 0.55, -0.2, { pad: true, h: 0.02, step: 0.3 });
+  F.box('vc', 0, len, H - 0.3, H - 0.18, 0.34, 0.44, 0x1a1c1e);   // gutter
+  F.box('vc', -0.04, len + 0.04, H - 0.5, H - 0.46, 0.2, 0.7, 0x121214);  // eaves soffit
   [0.16, len - 0.16].forEach(u => { F.cyl('vc', u, 0.1, H - 0.7, 0.07, 0.045, 0.045, 0x1a1a1a); });
   if (o.chimneys) { for (let k = 0; k < o.chimneys; k++) { const u = len * (k + 0.5) / o.chimneys + (hash(k, seed) - 0.5) * 1.5; F.box(key, u - 0.5, u + 0.5, H + 0.4, H + 3.2, -1.6, -0.6, 0, { tone: 0.55 }); F.box('stone', u - 0.58, u + 0.58, H + 3.2, H + 3.32, -1.68, -0.52, 0); F.cyl('vc', u - 0.2, H + 3.32, H + 3.7, -1.1, 0.14, 0.12, 0x7a4a2c); F.cyl('vc', u + 0.2, H + 3.32, H + 3.9, -1.1, 0.14, 0.12, 0x7a4a2c); } }
   F.box('vc', 0, len, H + 0.5, H + 0.62, -2.0, -0.04, 0x16181c);                   // roof lid (seen only when looking up)
@@ -219,7 +254,13 @@ export const P = {
     if (!o.broken) for (const sx of [-1, 1]) { bx(sx * (w / 2 - 0.05) - 0.03, sx * (w / 2 - 0.05) + 0.03, 0, 2.3, -d / 2, -d / 2 + 0.06, 0x3a2c1c); }
     else bx(-w / 2 + 0.05, -w / 2 + 0.11, 0, 1.6, -d / 2, -d / 2 + 0.06, 0x3a2c1c);
     bx(-w / 2, w / 2 * 0.4, 2.15, 2.22, -d / 2 - 0.1, -d / 2 + 0.7, 0x3a2c1c);
-    const cl = new THREE.BoxGeometry(w * 0.55, 0.02, 0.9); cl.rotateX(-0.7); cl.rotateY(ry); const [qx, qz] = wp(-w * 0.2, -0.2); cl.translate(qx, 1.85, qz); c.put('vc', cl, o.cloth || 0x5a3a2a);
+    if (o.stripes && !o.broken) {   // pitched striped awning over the whole counter
+      const n = 6, sw = w / n;
+      for (let i = 0; i < n; i++) { const cl = new THREE.BoxGeometry(sw, 0.02, 1.25); cl.rotateX(0.38); const [qx, qz] = wp(-w / 2 + sw * (i + 0.5), 0.0); cl.rotateY(ry); cl.translate(qx, 2.0, qz); c.put('vc', cl, i % 2 ? o.stripes[0] : o.stripes[1]); }
+    } else {
+      const cl = new THREE.BoxGeometry(w * 0.55, 0.02, 0.9); cl.rotateX(-0.7); cl.rotateY(ry); const [qx, qz] = wp(-w * 0.2, -0.2); cl.translate(qx, 1.85, qz); c.put('vc', cl, o.cloth || 0x5a3a2a);
+    }
+    if (o.goods) for (let i = 0; i < 7; i++) { const gg = new THREE.SphereGeometry(0.1, 5, 4); const [gx, gz] = wp(-w / 2 + 0.25 + i * (w - 0.5) / 6, 0.05 * Math.sin(i)); gg.translate(gx, h + 0.1, gz); c.put('vc', gg, o.goods[i % o.goods.length]); }
   },
   cart(c, x, z, ry, hex = 0x5a4632) {
     const cs = Math.cos(ry), sn = Math.sin(ry), wp = (lx, lz) => [x + lx * cs + lz * sn, z - lx * sn + lz * cs];
@@ -231,6 +272,42 @@ export const P = {
   brazier(c, x, z) {
     c.cyl('vc', x, 0.5, 0.9, z, 0.2, 0.36, 0x1a1a1c, 8); c.cyl('vc', x, 0.85, 0.88, z, 0.3, 0.3, 0x2a2622, 8);
     for (const a of [0, 2.1, 4.2]) { const g = new THREE.CylinderGeometry(0.025, 0.02, 0.55, 4); g.translate(Math.cos(a) * 0.22, 0.27, Math.sin(a) * 0.22); g.translate(x, 0, z); c.put('vc', g, 0x161618); }
+  },
+  // loose straw, cabbage leaves and rubbish on the ground
+  litter(c, cx, cz, r, n, seed = 1, y = 0.012) {
+    const cols = [0x8a7440, 0x6a5a30, 0x3a4a22, 0x4a5a2a, 0x5a4a3a, 0xb8b0a0];
+    for (let i = 0; i < n; i++) {
+      const a = hash(i, seed) * 6.283, d = Math.sqrt(hash(seed, i + 7)) * r, w = 0.1 + 0.18 * hash(i, seed + 3), g = new THREE.BoxGeometry(w, 0.012, w * (0.3 + 0.5 * hash(i + 2, seed)));
+      g.rotateY(hash(i + 9, seed) * 6.28); g.translate(cx + Math.cos(a) * d, y, cz + Math.sin(a) * d); c.put('vc', g, cols[i % cols.length]);
+    }
+  },
+  // a string of lanterns hung across a gap: rope with sag, small emissive lanterns, a few halos
+  festoon(c, x0, z0, x1, z1, y, n = 5, sag = 0.5) {
+    const dx = x1 - x0, dz = z1 - z0, len = Math.hypot(dx, dz), ang = Math.atan2(dx, dz), segs = 8;
+    for (let i = 0; i < segs; i++) {
+      const t0 = i / segs, t1 = (i + 1) / segs, ya = y - sag * Math.sin(t0 * Math.PI), yb = y - sag * Math.sin(t1 * Math.PI);
+      const g = new THREE.BoxGeometry(0.02, 0.02, len / segs * 1.02); g.rotateX(-Math.atan2(yb - ya, len / segs)); g.rotateY(ang);
+      g.translate(x0 + dx * (t0 + t1) / 2, (ya + yb) / 2, z0 + dz * (t0 + t1) / 2); c.put('vc', g, 0x2a2218);
+    }
+    for (let i = 0; i < n; i++) {
+      const t = (i + 0.5) / n, px = x0 + dx * t, pz = z0 + dz * t, py = y - sag * Math.sin(t * Math.PI) - 0.28;
+      c.box('lampG', px - 0.08, py - 0.1, pz - 0.08, px + 0.08, py + 0.1, pz + 0.08, 0); c.box('vc', px - 0.1, py + 0.1, pz - 0.1, px + 0.1, py + 0.14, pz + 0.1, 0x14120e);
+      c.box('vc', px - 0.005, py + 0.14, pz - 0.005, px + 0.005, py + 0.28, pz + 0.005, 0x2a2218);
+      if (i % 2 === 0) c.halo(px, py, pz);
+    }
+  },
+  trough(c, x, z, ry = 0) {
+    const bx = (a, b, y0, y1, e, f, hex) => { const g = new THREE.BoxGeometry(b - a, y1 - y0, f - e); g.translate((a + b) / 2, (y0 + y1) / 2, (e + f) / 2); g.rotateY(ry); g.translate(x, 0, z); c.put('vc', g, hex); };
+    bx(-1.0, 1.0, 0.5, 0.58, -0.35, 0.35, 0x4a463e); bx(-1.0, 1.0, 0.58, 0.8, -0.35, -0.28, 0x4a463e); bx(-1.0, 1.0, 0.58, 0.8, 0.28, 0.35, 0x4a463e); bx(-1.0, -0.94, 0.58, 0.8, -0.35, 0.35, 0x4a463e); bx(0.94, 1.0, 0.58, 0.8, -0.35, 0.35, 0x4a463e);
+    bx(-0.9, 0.9, 0.7, 0.72, -0.27, 0.27, 0x2a3844); bx(-0.8, -0.6, 0, 0.5, -0.3, 0.3, 0x3a362f); bx(0.6, 0.8, 0, 0.5, -0.3, 0.3, 0x3a362f);
+  },
+  // a free-standing enamel sign on a post (idx into SIGNS), facing +/-x (ry = 0 faces +z)
+  signPost(c, x, z, idx, ry = 0, w = 0.9, h = 0.28, y = 2.3) {
+    c.cyl('vc', x, 0, y + h + 0.1, z, 0.04, 0.04, 0x1c1c1e, 6);
+    const g = new THREE.PlaneGeometry(w, h), uv = g.attributes.uv, col = idx % 4, row = Math.floor(idx / 4), v1 = 1 - row / 4;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (col + uv.getX(i)) / 4, v1 - 0.25 + uv.getY(i) * 0.25);
+    for (const side of [1, -1]) { const q = g.clone(); if (side < 0) q.rotateY(Math.PI); q.translate(0, 0, side * 0.045); q.rotateY(ry); q.translate(x, y + h / 2, z); c.put('sign', q); }
+    const b = new THREE.BoxGeometry(w + 0.08, h + 0.08, 0.06); b.rotateY(ry); b.translate(x, y + h / 2, z); c.put('vc', b, 0x14110d);
   },
   post(c, x, z, h, r = 0.05, hex = 0x2a2622) { c.cyl('vc', x, 0, h, z, r, r, hex, 5); },
   // gas lamp: fluted post, bracket, glass lantern (emissive), cap; lit adds the ground pool and the halo
@@ -254,7 +331,7 @@ export const P = {
   // ordinary sash window light spill is baked by the lit texture; a washing line across a gap: rope between two points and hanging cloth
   washing(c, x0, z0, x1, z1, y, seed = 1) {
     const dx = x1 - x0, dz = z1 - z0, len = Math.hypot(dx, dz), ang = Math.atan2(dx, dz);
-    const r = new THREE.BoxGeometry(0.02, 0.02, len); r.rotateY(ang); r.translate((x0 + x1) / 2, y, (z0 + z1) / 2); c.put('vc', r, 0x5e4e38);
+    const r = new THREE.BoxGeometry(0.035, 0.035, len); r.rotateY(ang); r.translate((x0 + x1) / 2, y, (z0 + z1) / 2); c.put('vc', r, 0x8a7a60);
     const n = Math.max(2, Math.floor(len / 1.1));
     for (let i = 0; i < n; i++) {
       const t = (i + 0.5) / n, w = 0.4 + 0.35 * hash(i, seed), h = 0.45 + 0.5 * hash(seed, i), px = x0 + dx * t, pz = z0 + dz * t, sag = 0.12 * Math.sin(t * Math.PI), tint = [0xb8b4a6, 0x8a8e96, 0xa89678, 0x6a6e78][(i + seed) % 4];

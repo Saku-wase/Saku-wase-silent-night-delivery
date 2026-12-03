@@ -49,6 +49,9 @@ ext.lamps.slice(0, 5).forEach((l, i) => post.uniforms.lampPos.value[i].copy(l.po
 post.uniforms.lampPos.value[5].copy((scene.getObjectByName('archLamp') || { position: new THREE.Vector3(-18.5, 3.2, -2.3) }).position);
 const moon = new THREE.DirectionalLight(0x7088b0, 0.9); moon.position.set(22, 30, -20); moon.target.position.set(3, 0, 3); scene.add(moon, moon.target);
 const skyFill = new THREE.HemisphereLight(0x405880, 0x1a1208, 0.6); scene.add(skyFill);
+{ // the sky cylinder is open at the top: a dark lid (same tone as the top of the sky texture) so its rim never shows from the long route
+  const lid = new THREE.Mesh(new THREE.CircleGeometry(80, 24), new THREE.MeshBasicMaterial({ color: 0x1a2230, fog: false, side: THREE.DoubleSide })); lid.rotation.x = Math.PI / 2; lid.position.y = 65; lid.name = 'skyLid'; scene.add(lid); ext.skyLid = lid;
+}
 const puddles = createPuddles(scene, [moon, skyFill, ...ext.lamps]);
 
 // ---- zone culling (stage.js): only the part of the long route near the player is drawn. Lights are never touched (the program key must not change).
@@ -80,6 +83,9 @@ function updateZones(force) {
   for (const ch of stage.chunks) ch.group.visible = ch.vis(px, pz);
   puddles.mesh.visible = outside && px > -25 && pz > -20 && pz < 14;
   if (outside) { ext.sky.position.x = px; ext.sky.position.z = pz; } else { ext.sky.position.x = 3; ext.sky.position.z = -5; }
+  ext.skyLid.position.x = ext.sky.position.x; ext.skyLid.position.z = ext.sky.position.z;
+  // on the long route the sky must not write depth: the post pass would put lamp mist on it and the lit shafts read as grey slabs hanging in the sky
+  { const far = outside && px < -22; ext.sky.material.depthWrite = !far; ext.skyLid.material.depthWrite = !far; ext.sky.renderOrder = ext.skyLid.renderOrder = far ? -10 : 0; }
   // post-process lamp glow: the 6 slots follow the nearest lamps while out on the long route (stable slots: only the ones that fell out of range are reassigned)
   const lp = post.uniforms.lampPos.value, route = outside && px < -22;
   if (route) {
@@ -978,6 +984,6 @@ if (DEBUG) { window.__snd = {   // scripts wait for __snd.ready (set once everyt
     tp(x, z, yaw = 0, y) { player.place(x, z, yaw, y ?? (player.pos.y)); },
     caught, finish, startRoof, startClimb, enterHide, hides: level.hides, inside() { G.state = 'descend'; G.descT = 2.1; },
     reset(cp) { resetWorld(!!cp); }, readClue, chooseGift, openLedger, closeLedger, CLUES, startEpilogue, epilogueFrame,
-    tut, sim(sec, dt = 0.05) { for (let t = 0; t < sec; t += dt) { if (G.state === 'play') { vm.update(dt, { speed: player.speed, crouch: player.crouch, y: player.pos.y }); player.locked = vm.locked; player.update(dt, true); if (G.hide) hideView(dt); if (G.phase === 'street' && tut.on) tut.update(dt); } else if (G.state === 'tutfail') { player.update(dt, false); tut.failFrame(dt); } } },
+    THREE, stage, tut, sim(sec, dt = 0.05) { for (let t = 0; t < sec; t += dt) { if (G.state === 'play') { vm.update(dt, { speed: player.speed, crouch: player.crouch, y: player.pos.y }); player.locked = vm.locked; player.update(dt, true); if (G.hide) hideView(dt); if (G.phase === 'street' && tut.on) tut.update(dt); } else if (G.state === 'tutfail') { player.update(dt, false); tut.failFrame(dt); } } },
     done() { G.tree = G.stocking = G.letterRead = true; refs.presentTree.visible = refs.stockingPresent.visible = true; objectives(); },
   }; prewarmed.then(() => { window.__snd.ready = true; }); }

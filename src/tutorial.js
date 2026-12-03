@@ -154,9 +154,9 @@ export function createTutorial(c) {
   // step 3: the watchman on the main road. Faces north (lantern sweeping up the road), then turns his back for a few seconds
   function updateWatch(dt) {
     C.t += dt; C.clock += dt; C.moving = false;
-    const goal = C.facing === 'away' ? 0.15 : Math.PI;
+    const goal = C.facing === 'away' ? 0.15 : Math.PI - 0.2;   // facing north, a little toward the arch side
     C.h += dAng(goal, C.h) * Math.min(1, dt * 4.5);
-    C.amp = C.facing === 'away' ? 0.3 : 0.42;
+    C.amp = C.facing === 'away' ? 0.3 : 0.6;
     C.x = WATCH.x; C.z = WATCH.z;
     C.ph += dt * 1.2;
     lanternFrame();
