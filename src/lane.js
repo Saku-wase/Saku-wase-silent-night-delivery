@@ -445,11 +445,11 @@ export function buildLane(scene, colliders) {
     // police bills pasted at eye level
     if ([1, 2, 4, 6].includes(i)) {
       // on the shop door, never on the glass
-      const p = new THREE.Mesh(noticePlane(), noticeM); add(p, x + wd / 2 + wd * 0.3, 1.45, zf + 0.39);
+      const p = new THREE.Mesh(noticePlane(), noticeM); add(p, x + wd / 2 + wd * 0.3, 1.45, zf + 0.405);
       // bills go on the stone tenement next door
-      if (i === 2 || i === 4) { const b = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.55), billM); b.rotation.z = 0.05; add(b, x + wd + 0.7, 1.45, zf + 0.31); }
+      if (i === 2 || i === 4) { const b = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.55), billM); b.rotation.z = 0.05; add(b, x + wd + (i === 4 ? 2.1 : 0.7), 1.45, zf + 0.31); }
     }
-    if (i === 3) { const pn = new THREE.Mesh(noticePlane(), noticeM); scene.add(pn); pn.position.set(3.0, 1.5, -4.27); const bl = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.55), billM); bl.rotation.z = -0.04; scene.add(bl); bl.position.set(2.45, 1.4, -4.27); }
+    if (i === 3) { const pn = new THREE.Mesh(noticePlane(), noticeM); scene.add(pn); pn.position.set(3.0, 1.5, -4.295); const bl = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.55), billM); bl.rotation.z = -0.04; scene.add(bl); bl.position.set(1.0, 1.2, -4.295); }
     x += wd;
   });
 
@@ -487,7 +487,7 @@ export function buildLane(scene, colliders) {
   [[-LEN / 2 - 0.12, -Math.PI / 2], [LEN / 2 + 0.62, Math.PI / 2]].forEach(([px, ry]) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 5.2), stM); m.rotation.y = ry; m.position.set(px, 6.8, 0); archG.add(m); });
   colliders.push({ x0: -21.4, x1: -16.8, z0: -14, z1: zf - 0.0, y0: 0, y1: 20 });   // the viaduct solid either side of the arch (stage.js adds the rest of it, z -81..-14 and 10..25)
   colliders.push({ x0: -21.4, x1: -16.8, z0: 0.0, z1: 10, y0: 0, y1: 20 });
-  [[-0.8, -HALF + 0.12], [1.0, HALF - 0.12]].forEach(([dx, dz], k) => { const p = new THREE.Mesh(noticePlane(), noticeM); p.rotation.y = k ? Math.PI : 0; add(p, dx, 1.55, dz, archG); });
+  [[-0.2, -HALF + 0.012], [1.0, HALF - 0.012]].forEach(([dx, dz], k) => { const p = new THREE.Mesh(noticePlane(), noticeM); p.rotation.y = k ? Math.PI : 0; add(p, dx, 1.55, dz, archG); });
   const archLamp = new THREE.PointLight(0xffc070, 4.2, 9, 1.6); archLamp.name = 'archLamp'; add(archLamp, 0.5, 3.2, 0, archG);
   base = archG.matrix; put(B({ color: 0xffd28a }), new THREE.BoxGeometry(0.18, 0.24, 0.18), 0.5, 3.6, -HALF + 0.3);
 
