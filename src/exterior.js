@@ -466,17 +466,33 @@ float rvn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh2(
   }
   SN.flush(scene);
 
-  // the ladder the boss left against No. 28 (chamfered rails, round rungs)
+  // the ladder (chamfered rails, round rungs). It is NOT standing at No. 28 any more: the player finds a chimney-sweep's ladder at the far end of the lane,
+  // carries it over the shoulder and leans it here (ext.ladder.group becomes visible, the 'ladder' hit box then starts the climb)
+  const ladderGeo = (len) => { const parts = [];
+    [-0.22, 0.22].forEach(dx => parts.push(new THREE.CylinderGeometry(0.035, 0.035, len, 4).rotateY(Math.PI / 4).translate(dx, len / 2, 0)));
+    for (let y = 0.3; y < len; y += 0.3) parts.push(new THREE.CylinderGeometry(0.014, 0.014, 0.44, 8).rotateZ(Math.PI / 2).translate(0, y, 0));
+    return mergeGeometries(parts); };
   const ladder = new THREE.Group(); scene.add(ladder);
   const lb = { x: 3.3, z: -1.55 }, lt = { y: 6.3, z: -0.45 };
   const lLen = Math.hypot(lt.y, lt.z - lb.z), lAng = Math.atan2(lt.z - lb.z, lt.y);
   ladder.position.set(lb.x, 0, lb.z); ladder.rotation.x = lAng;
-  { const parts = [];
-    [-0.22, 0.22].forEach(dx => parts.push(new THREE.CylinderGeometry(0.035, 0.035, lLen, 4).rotateY(Math.PI / 4).translate(dx, lLen / 2, 0)));
-    for (let y = 0.3; y < lLen; y += 0.3) parts.push(new THREE.CylinderGeometry(0.014, 0.014, 0.44, 8).rotateZ(Math.PI / 2).translate(0, y, 0));
-    ladder.add(new THREE.Mesh(mergeGeometries(parts), L({ color: 0x6a5038 }))); }
+  ladder.add(new THREE.Mesh(ladderGeo(lLen), L({ color: 0x6a5038 }))); ladder.visible = false;
   const ladderHit = box(0.9, 2.0, 0.9, B({ visible: false }), lb.x, 1.0, lb.z + 0.25);
   ladderHit.userData.action = 'ladder'; ladderHit.userData.label = '梯子'; interact.push(ladderHit);
+  // the chimney-sweep's stash at the dead end of the lane (north wall, by the church gate): a ladder leaning on the wall, brushes, a sooty bucket, a sack
+  const stash = new THREE.Group(); scene.add(stash);
+  { const sx = 27.9, sz = LANE_Z + 1.35, len = 4.4, top = { y: 4.1, z: LANE_Z + 0.12 };
+    const m = new THREE.Mesh(ladderGeo(len), L({ color: 0x6a5038 })); m.position.set(sx, 0, sz); m.rotation.x = Math.atan2(top.z - sz, top.y); m.rotation.z = 0.05; stash.add(m);
+    const soot = L({ color: 0x1c1a18 }), wood = L({ color: 0x5a4430 });
+    const bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.16, 0.34, 10), soot); bucket.position.set(sx + 0.9, 0.17, sz + 0.1); stash.add(bucket);
+    const sack = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 6), soot); sack.scale.set(1, 0.7, 0.9); sack.position.set(sx + 1.5, 0.2, sz - 0.1); stash.add(sack);
+    for (let k = 0; k < 3; k++) { const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 1.7, 5), wood); stick.position.set(sx - 0.7 - k * 0.12, 0.85, sz - 0.5 + 0.1 * k); stick.rotation.z = 0.12 + 0.03 * k; stash.add(stick);
+      const bristle = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.07, 0.22, 8), soot); bristle.position.set(sx - 0.7 - k * 0.12 - 0.1, 1.7, sz - 0.5 + 0.1 * k); stash.add(bristle); }
+    const notice = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.24), L({ map: tex(64, 48, (g) => { g.fillStyle = '#c8bc98'; g.fillRect(0, 0, 64, 48); g.fillStyle = '#2a1e14'; g.font = 'bold 11px serif'; g.fillText('本日', 6, 18); g.fillText('煙突掃除', 6, 36); }) }));
+    notice.position.set(sx + 1.0, 1.35, LANE_Z + 0.07); stash.add(notice);
+    const take = box(2.0, 2.0, 1.6, B({ visible: false }), sx + 0.2, 1.0, sz); take.userData.action = 'ladder_take'; take.userData.label = '梯子'; interact.push(take);
+    stash.userData = { take, ladder: m, x: sx, z: sz };
+  }
 
   // ---------- A9 gas lanterns: tapered glazed lantern, crown + finial, scrolled bracket; 7 instances ----------
   const lamps = [];
@@ -514,5 +530,5 @@ float rvn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh2(
   const flakeUpdate = snow.update;
   snow.update = (dt, cx, cy, cz, t, cam) => { flakeUpdate(dt, cx, cy, cz, t, cam); if (smokeTex) smokeTex.offset.y = -t * 0.01; };
 
-  return { lamps, snow, sky, ladder: { x: lb.x, z: lb.z }, stranger: laneParts.stranger, pub: { x: 2 * W + W / 2, z: -1.0 } };
+  return { lamps, snow, sky, ladder: { x: lb.x, z: lb.z, group: ladder }, stash, stranger: laneParts.stranger, pub: { x: 2 * W + W / 2, z: -1.0 } };
 }

@@ -231,7 +231,7 @@ export function createTutorial(c) {
     T.on = false; T.step = 5; key(null); tutorialDone(true); setHits([barrelHit, plateHit, boxHit], false);
     c.objectives();
     c.radio('調べたことは、帳簿に書かれる。<b>Tab</b>で開ける。', 4200);
-    c.radio('練習は終わりだ。あとは梯子で屋根にのぼれ。……行け、新入り。', 4200);
+    c.noEntryHint();
     key('<kbd>Tab</kbd> 帳簿'); setTimeout(() => { if (!T.on) key(null); }, 9000);
   }
   let inBarrel = false;

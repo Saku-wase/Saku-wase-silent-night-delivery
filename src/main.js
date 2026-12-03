@@ -214,13 +214,15 @@ function radio(text, ms = 3600) { radioQueue.push([text, ms]); }
 function radioNow(...lines) { radioQueue.unshift(...lines.map(([t, ms]) => [t, ms])); }   // jumps the queue: a hint about the screen the player is looking at right now
 function once(key, fn) { if (!G.said[key]) { G.said[key] = true; fn(); } }
 // street tutorial (src/tutorial.js): crouch, hide, run, inspect. The street ledger line is kept apart from the 8 house clues (G.ledger / N_CLUES), so x/8 and the score sheet are unaffected.
-const tut = createTutorial({ scene, colliders: level.colliders, interact: level.interact, G, player, hud, post, A, camera, radio, radioNow, objectives: () => objectives(), showLetter: (t, f) => showLetter(t, f), leaveHide: (s) => leaveHide(s), writeStreetLine });
+const tut = createTutorial({ scene, colliders: level.colliders, interact: level.interact, G, player, hud, post, A, camera, noEntryHint: () => noEntryHint(), radio, radioNow, objectives: () => objectives(), showLetter: (t, f) => showLetter(t, f), leaveHide: (s) => leaveHide(s), writeStreetLine });
 function writeStreetLine() { if (G.streetLine) return; G.streetLine = true; hud.toast('帳簿に書き足した　<b>エミリー（7さい）</b>', 3200); A.place(); }
 
 function objectives() {
   if (G.phase !== 'inside') {
     if (tut.on) { hud.objectives(tut.objectives()); return; }
-    hud.objectives([{ text: '28番地の家へ行き、梯子で屋根にのぼる', done: G.phase === 'roof' }, { text: '煙突から中へ入る', done: false }]); return;
+    const lad = G.ladder || 'none';
+    const t1 = lad === 'placed' ? '梯子で屋根にのぼる（E）' : lad === 'carry' ? '梯子を28番地へ運び、立てかける（E）' : G.ladderHint ? '通りの奥で、使えそうな梯子を探す' : '28番地の家へ行く';
+    hud.objectives([{ text: t1, done: G.phase === 'roof' }, { text: '煙突から中へ入る', done: false }]); return;
   }
   hud.objectives([
     { text: 'ツリーの下にプレゼント', done: G.tree },
@@ -301,6 +303,7 @@ function startGame(opts = {}) {
   A.initAudio(); A.musicBox(0, 1);
   hud.show('title', false); hud.show('hud');
   const doTut = tutorialWanted(); G.streetLine = false;
+  G.ladderHint = false; setLadder('none');
   G.phase = 'street'; const S0 = doTut ? TUT_START : START; player.place(S0.x, S0.z, S0.yaw); player.crouch = false; player.eye = 1.55; objectives();
   A.wind(true); A.carolStart();
   [0, 2.6, 5.2].forEach(d => setTimeout(() => A.bell(0.9), 300 + d * 1000));
@@ -310,7 +313,7 @@ function startGame(opts = {}) {
   player.frozen = !!G.openLock; player.keys = {}; G.eHeld = false;
   const open = () => {
     radio('……真夜中の鐘だ。聞こえるか、新入り。ここはホワイトチャペル。');
-    if (!doTut) { radio('高架をくぐった先、<b>28番地</b>の家に梯子を立てておいた。屋根にのぼれ。', 4200); radio('この辺りは物騒だ。寄り道するな。走るなよ、鈴の音はよく響く。', 4200); }
+    if (!doTut) { radio('高架をくぐった先が、<b>28番地</b>の家だ。まずは行ってみろ。', 4200); radio('この辺りは物騒だ。寄り道するな。走るなよ、鈴の音はよく響く。', 4200); }
     else radio('駅から28番地まで、歩いて行く。夜道の歩き方も教える。……見られるな。', 4200);
   };
   if (G.openLock) { G.doTut = doTut; } else setTimeout(open, 1200);
@@ -442,7 +445,7 @@ const ray = new THREE.Raycaster(); ray.far = 2.1; const _c0 = new THREE.Vector2(
 const LOCKED = {
   cellar: '地下室の扉。鍵がかかっている。<br>……下から、オルゴールの音がする？',
   house2: '今夜はまだだ。28番地が先だ。',
-  front_out: '28番地。玄関には鍵がかかっている。<br>サンタは煙突から入るものだ。',
+  front_out: '28番地の玄関。鍵がかかっている。',
   locked_front: '鍵がかかっている。出口は煙突だけだ。',
   locked_back: '勝手口。鍵がかかっている。',
   cellar: '地下室の扉。鍵がかかっている。<br>……下から、オルゴールの音がする？',
@@ -451,7 +454,7 @@ const LOCKED = {
   dolls: '同じ顔の人形が、みんなこっちを見ている。',
   mirror: '赤いローブの新人サンタが映っている。<br>顔色が悪い。',
 };
-const OUTSIDE_ACTIONS = new Set(['house2', 'front_out', 'ladder', 'hide_barrel', 'inspect_plate', 'inspect_box']);   // street-side actions (tutorial ones are only in level.interact while the tutorial runs)
+const OUTSIDE_ACTIONS = new Set(['house2', 'front_out', 'ladder', 'ladder_take', 'hide_barrel', 'inspect_plate', 'inspect_box']);   // street-side actions (tutorial ones are only in level.interact while the tutorial runs)
 // door creaks go down the same path as a creaking board: heard by Emily (child.hear) and shown on the noise meter
 function doorNoise(loud, x, z, fl = 0) {
   loud *= player.crouch ? 0.45 : 1;
@@ -478,18 +481,39 @@ function takeKey() {
   G.hasKey = true; level.refs.key.visible = false; A.keyGet(); objectives(); hud.toast('地下室の鍵を手に入れた', 2600);
   once('key', () => { radio('……鍵か。そんな所にしまってあったとはな。', 3400); radio('台所の奥、裏階段の下の扉が地下室だ。開けるかどうかは、お前が決めろ。', 4400); });
 }
+// ---------- the ladder: found at the dead end of the lane, carried over the shoulder, leaned on No. 28 ----------
+// G.ladder: 'none' (still in the lane) | 'carry' | 'placed'. It only resets on a new game (a reset inside the house never touches it).
+const carryLadder = new THREE.Group();
+{ const parts = [], len = 3.4;
+  [-0.22, 0.22].forEach(dx => parts.push(new THREE.CylinderGeometry(0.035, 0.035, len, 4).rotateY(Math.PI / 4).translate(dx, len / 2, 0)));
+  for (let y = 0.3; y < len; y += 0.3) parts.push(new THREE.CylinderGeometry(0.014, 0.014, 0.44, 8).rotateZ(Math.PI / 2).translate(0, y, 0));
+  const m = new THREE.Mesh(mergeGeometries(parts), new THREE.MeshLambertMaterial({ color: 0x6a5038, depthTest: false })); m.renderOrder = 999; m.frustumCulled = false;
+  carryLadder.add(m); carryLadder.position.set(-0.42, -0.62, -0.2); carryLadder.rotation.set(-1.18, 0.0, 0.42); camera.add(carryLadder); carryLadder.visible = false; }
+const setLadder = (st) => { G.ladder = st; player.carry = st === 'carry'; carryLadder.visible = st === 'carry'; ext.ladder.group.visible = st === 'placed'; ext.stash.userData.ladder.visible = st === 'none'; const i = level.interact.indexOf(ext.stash.userData.take); if (st === 'none') { if (i < 0) level.interact.push(ext.stash.userData.take); } else if (i >= 0) level.interact.splice(i, 1); objectives(); };
+function noEntryHint() {
+  if (G.ladderHint || G.phase !== 'street' || tut.on) return; G.ladderHint = true; objectives();
+  radio('入口はなし、か……。通りの奥に、使えそうな梯子でもないか探してみろ。', 4200);
+}
+function takeLadder() {
+  G.ladderHint = true; setLadder('carry'); A.creak(0.3);
+  radioNow(['……重いぞ。走るなよ。', 2600], ['煙突掃除屋の梯子か。ありがたく借りていこう。', 3600]);
+}
+function placeLadder() { setLadder('placed'); A.creak(0.35); radio('よし。これで屋根にのぼれる。', 2800); }
 function interact(dt) {
   ray.setFromCamera(_c0, camera);
   // street-side actions only while outside, house actions only while inside (the ray used to reach the curtain hide through the front sash)
   const outside = G.phase !== 'inside', hits = ray.intersectObjects(level.interact, false);
   let hit = null; for (let i = 0; i < hits.length; i++) { const ac = hits[i].object.userData.action; if (OUTSIDE_ACTIONS.has(ac) === outside) { hit = hits[i]; break; } }
-  const a = hit ? hit.object.userData.action : null;
+  let a = hit ? hit.object.userData.action : null;
+  if (G.ladder === 'carry' && a !== 'ladder' && a !== 'front_out') a = null;   // shouldered ladder: no hiding, no inspecting
   const press = G.eHeld && !G.ePrev; G.ePrev = G.eHeld;
   let prompt = null, hold = null;
   if (a === 'tree' && !G.tree) { prompt = '<kbd>E</kbd>長押し：ツリーの下にプレゼントを置く'; hold = 'tree'; }
-  else if (a === 'ladder') {
-    if (tut.on) { prompt = '梯子（まだ、準備の途中だ）'; if (press) hud.toast('先に、表札と郵便受けを調べろ。', 2400); }
-    else { prompt = '<kbd>E</kbd>梯子をのぼって屋根へ'; if (press) startClimb(); }
+  else if (a === 'ladder_take') {
+    if (G.ladder === 'none') { prompt = '<kbd>E</kbd>梯子を肩にかつぐ'; if (press) takeLadder(); }
+  } else if (a === 'ladder') {
+    if (G.ladder === 'carry') { prompt = '<kbd>E</kbd>梯子を立てかける'; if (press) placeLadder(); }
+    else if (G.ladder === 'placed' && !tut.on) { prompt = '<kbd>E</kbd>梯子をのぼって屋根へ'; if (press) startClimb(); }
   } else if (a === 'hide_barrel') { prompt = '<kbd>E</kbd>樽に隠れる'; if (press) enterHide(tut.barrelHide); }
   else if (a === 'inspect_plate') { prompt = '<kbd>E</kbd>表札を調べる'; if (press) tut.inspect('plate'); }
   else if (a === 'inspect_box') { prompt = G.streetLine ? '郵便受け（記録済み）' : '<kbd>E</kbd>郵便受けを調べる'; if (press && !G.streetLine) tut.inspect('box'); }
@@ -517,7 +541,7 @@ function interact(dt) {
     if (level.doors.closet.open && level.doors.closet.t > 0.6 && !G.hasKey && !wallBetween(hit.distance)) { prompt = '<kbd>E</kbd>地下室の鍵を取る'; if (press) takeKey(); }
   } else if (a === 'door' || a === 'closet' || (a === 'cellar' && G.hasKey)) {
     const d = hit.object.userData.door; prompt = d.open ? '<kbd>E</kbd>扉を閉める' : '<kbd>E</kbd>扉を開ける'; if (press) toggleDoor(d, a);
-  } else if (a && LOCKED[a]) { prompt = `<kbd>E</kbd>${hit.object.userData.label}`; if (press) hud.toast(LOCKED[a], 3400); }
+  } else if (a && LOCKED[a]) { prompt = `<kbd>E</kbd>${hit.object.userData.label}`; if (press) { hud.toast(LOCKED[a], 3400); if (a === 'front_out') noEntryHint(); } }
   hud.prompt(prompt);
   if (hold && G.eHeld) {
     G.holdT += dt; hud.ring(G.holdT / 1.2);
@@ -877,6 +901,7 @@ function frame(now) {
     if (G.patrolT > 0 && child.state === 'sleep') { G.patrolT -= dt; if (G.patrolT <= 0) { G.patrolDone = true; child.patrol('n_stock'); } }
     if (G.hide) hideView(dt);
     if (G.phase === 'street' && tut.on && !G.openLock) tut.update(dt);
+    if (G.phase === 'street' && !tut.on && !G.ladderHint && G.ladder === 'none' && player.pos.x > 1.5 && player.pos.x < 10 && player.pos.z > -3.5) { G.arriveT = (G.arriveT || 0) + dt; if (G.arriveT > 2.5) noEntryHint(); }
     for (let i = 0; i < refs.dollHeads.length; i++) {
       const h = refs.dollHeads[i], target = inN ? Math.atan2(player.pos.x - h.position.x, player.pos.z - h.position.z) : Math.PI / 2;
       h.rotation.y += (target - h.rotation.y) * Math.min(1, dt * (0.6 + i * 0.15));

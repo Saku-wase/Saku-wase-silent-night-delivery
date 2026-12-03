@@ -40,11 +40,11 @@ export function createPlayer(camera, colliders) {
     const k = p.keys;
     const wantCrouch = !p.frozen && !!(k.KeyC || k.ControlLeft || k.ControlRight);
     if (wantCrouch) p.crouch = true; else if (p.crouch && p.canStand()) p.crouch = false;
-    p.running = enabled && !p.crouch && !!(k.ShiftLeft || k.ShiftRight);
+    p.running = enabled && !p.crouch && !p.carry && !!(k.ShiftLeft || k.ShiftRight);
     let mx = 0, mz = 0;
     if (enabled) { if (k.KeyW || k.ArrowUp) mz -= 1; if (k.KeyS || k.ArrowDown) mz += 1; if (k.KeyA || k.ArrowLeft) mx -= 1; if (k.KeyD || k.ArrowRight) mx += 1; }
     const len = Math.hypot(mx, mz);
-    const sp = p.crouch ? SPEED.crouch : p.running ? SPEED.run : SPEED.walk;
+    const sp = (p.crouch ? SPEED.crouch : p.running ? SPEED.run : SPEED.walk) * (p.carry ? (p.crouch ? 0.7 : 0.88) : 1);
     p.moving = len > 0 ? 1 : 0; p.speed = len > 0 ? sp : 0;
     if (len > 0) {
       mx /= len; mz /= len;
@@ -62,7 +62,7 @@ export function createPlayer(camera, colliders) {
         p.stepDist = 0;
         const onStairs = !!stairAt(p.pos.x, p.pos.z, p.pos.y);
         const kind = p.crouch ? 'crouch' : p.running ? 'run' : onStairs ? 'stair' : 'walk';
-        p.events.push({ kind, loud: { crouch: 0.02, walk: 0.1, stair: 0.12, run: 0.32 }[kind] });
+        p.events.push({ kind, loud: { crouch: 0.02, walk: 0.1, stair: 0.12, run: 0.32 }[kind] * (p.carry ? 1.6 : 1), carry: !!p.carry });
         if (p.running) p.events.push({ kind: 'bells', loud: 0.35 });
       }
     }

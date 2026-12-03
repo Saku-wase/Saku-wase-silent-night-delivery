@@ -12,7 +12,7 @@ const TIPS = [
   ['TIP', 'If Emily wakes and gets up, hide at once and stay still until she goes back to the sofa.'],
   ['TIP', 'Bright rooms give you away faster. Keep to the shadows and stay low.'],
   ['TIP', 'The eye on the screen fills as Emily notices you. Break her line of sight before it is full.'],
-  ['TIP', 'At No. 28, press E on the ladder to climb to the roof. W and S take you up and down.'],
+  ['TIP', 'There is no way in at No. 28. Find a ladder down the lane, carry it back, lean it on the wall (E), then climb. W and S take you up and down.'],
   ['TIP', 'Two of the stairs creak underfoot. Crouching makes the boards quieter, so take them slowly.'],
   ['TIP', 'Both presents delivered? Go back to the fireplace and press E to climb out by the chimney. If you are caught, you restart from your last delivery.'],
   // Christmas and Victorian London
