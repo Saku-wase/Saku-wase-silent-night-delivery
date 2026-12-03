@@ -1,7 +1,7 @@
 // Bundled fonts (SIL OFL 1.1; see CREDITS.md and licenses/fonts/). Subsets built by scripts/subset-fonts.py;
 // inlined as base64 data URIs (fonts.generated.js) so dist/game.js stays self-contained: no network, no extra files.
 import F from './fonts/fonts.generated.js';
-const fraktur = F.fraktur, fellR = F.fell, fellI = F['fell-i'], decol = F.decol, tokumin = F.tokumin, zen5 = F.zen500, zen7 = F.zen700, tegomin = F.tegomin;
+const fraktur = F.fraktur, fellR = F.fell, fellI = F['fell-i'], decol = F.decol, zenant = F.zenantique, zen5 = F.zen500, zen7 = F.zen700, tegomin = F.tegomin;
 
 // [family, url, weight, style]
 const FACES = [
@@ -9,7 +9,7 @@ const FACES = [
   ['IM Fell DW Pica', fellR, 400, 'normal'],
   ['IM Fell DW Pica', fellI, 400, 'italic'],
   ['Kaisei Decol', decol, 700, 'normal'],
-  ['Kaisei Tokumin', tokumin, 800, 'normal'],
+  ['Zen Antique', zenant, 400, 'normal'],
   ['Zen Old Mincho', zen5, 500, 'normal'],
   ['Zen Old Mincho', zen7, 700, 'normal'],
   ['New Tegomin', tegomin, 400, 'normal'],

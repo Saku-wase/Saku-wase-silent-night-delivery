@@ -13,9 +13,9 @@ const CSS = `
   --f-cap:"IM Fell DW Pica","Zen Old Mincho","Yu Mincho","Hiragino Mincho ProN",Georgia,serif;
   --f-roman:"IM Fell DW Pica","Zen Old Mincho","Yu Mincho","Hiragino Mincho ProN",Georgia,serif;
   --f-sc:"IM Fell DW Pica","Zen Old Mincho","Yu Mincho","Hiragino Mincho ProN",Georgia,serif;
-  /* Japanese: Decol for festive moments, Tokumin for fear and tension, Zen Old Mincho for reading, Tegomin for handwriting */
+  /* Japanese: Decol for festive moments, Zen Antique for fear and tension, Zen Old Mincho for reading, Tegomin for handwriting */
   --f-jfest:"Kaisei Decol","Yu Mincho","Hiragino Mincho ProN","Noto Serif CJK JP",serif;
-  --f-jfear:"Kaisei Tokumin","Yu Mincho","Hiragino Mincho ProN","Noto Serif CJK JP",serif;
+  --f-jfear:"Zen Antique","Yu Mincho","Hiragino Mincho ProN","Noto Serif CJK JP",serif;
   --f-jbody:"Zen Old Mincho","Yu Mincho","Hiragino Mincho ProN","Noto Serif CJK JP",serif;
   --f-hand:"New Tegomin","Yu Mincho","Hiragino Mincho ProN","Noto Serif CJK JP",serif;
   color-scheme:dark;
@@ -48,7 +48,7 @@ button::before,button::after{content:"";position:absolute;top:50%;width:5px;heig
 .qrow{display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap;margin:10px 0}.qlab{font:500 13px var(--f-jbody);letter-spacing:.14em;color:var(--ink);opacity:.8}.qrow button{min-width:0;padding:6px 16px 5px}.qrow button.on{border-color:var(--gold);background:rgba(190,150,80,.18)}
 button::before{left:9px}button::after{right:9px}
 button .jp{font:700 15px var(--f-jfest);letter-spacing:.14em;margin-right:-.14em}
-#caught button .jp{font-family:var(--f-jfear);font-weight:800}
+#caught button .jp{font-family:var(--f-jfear);font-weight:400}
 button .en{font:400 11px var(--f-cap);letter-spacing:.28em;color:var(--mute);margin-right:-.28em;text-transform:uppercase}
 button:hover{background:linear-gradient(90deg,transparent,rgba(230,220,196,.07),transparent);border-color:rgba(230,220,196,.7)}
 button:hover::before,button:hover::after{opacity:1}
@@ -101,7 +101,7 @@ kbd{font:400 13px var(--f-cap);color:var(--ivory);border:1px solid var(--hair);m
 .keys kbd{font-size:11.5px;height:21px;min-width:21px}
 .title .note{font:italic 400 15px var(--f-roman);color:var(--mute)}
 .pause .frame,.end .frame{display:flex;flex-direction:column;align-items:center;gap:16px;min-width:min(440px,86vw);box-sizing:border-box;background:radial-gradient(ellipse at center,rgba(14,12,10,.7),rgba(14,12,10,0) 80%)}
-.big{font:800 clamp(28px,4.4vw,46px)/1.15 var(--f-jfear);color:var(--ivory);letter-spacing:.2em;margin-right:-.2em;text-shadow:0 2px 20px rgba(0,0,0,.7)}
+.big{font:400 clamp(28px,4.4vw,46px)/1.15 var(--f-jfear);color:var(--ivory);letter-spacing:.2em;margin-right:-.2em;text-shadow:0 2px 20px rgba(0,0,0,.7)}
 .pause .big,.sackin .big{font-family:var(--f-jfest);font-weight:700}
 .big.en{font-family:var(--f-black);font-weight:400;letter-spacing:.04em;margin-right:-.04em}
 .mute{color:var(--mute);font-size:14px;line-height:1.8;letter-spacing:.04em}
@@ -118,9 +118,9 @@ input[type=range]:focus-visible{outline:1px solid var(--gold);outline-offset:8px
 .cabinet img{display:block;width:100%;image-rendering:pixelated;box-shadow:0 0 0 1px #8a6e3e}
 .cabinet .cap{font:italic 400 17px var(--f-roman);color:#3a2c1c;margin-top:10px}
 .cabinet .studio{font:400 10px var(--f-cap);letter-spacing:.2em;color:#7a6440;margin-top:3px;text-transform:uppercase}
-.caughtLine{font:800 clamp(30px,4.6vw,48px) var(--f-jfear);color:#e4dccb;letter-spacing:.5em;margin-right:-.5em;text-shadow:0 0 24px rgba(158,43,37,.55),0 2px 4px #000}
+.caughtLine{font:400 clamp(30px,4.6vw,48px) var(--f-jfear);color:#e4dccb;letter-spacing:.5em;margin-right:-.5em;text-shadow:0 0 24px rgba(158,43,37,.55),0 0 1px rgba(228,220,203,.8),0 2px 4px #000}
 .flash.ok{font-family:var(--f-jfest);font-weight:700;text-shadow:0 0 30px rgba(240,200,110,.6),0 2px 6px #000}
-.flash{font:800 clamp(30px,5vw,54px) var(--f-jfear);color:var(--ivory);letter-spacing:.24em;margin-right:-.24em;text-shadow:0 0 30px rgba(255,230,200,.6),0 2px 6px #000}
+.flash{font:400 clamp(30px,5vw,54px) var(--f-jfear);color:var(--ivory);letter-spacing:.24em;margin-right:-.24em;text-shadow:0 0 30px rgba(255,230,200,.6),0 0 1px rgba(255,240,220,.85),0 2px 6px #000}
 .stats{display:grid;grid-template-columns:auto auto;gap:6px 22px;font:500 18px var(--f-jbody);color:var(--ink);font-variant-numeric:lining-nums tabular-nums;margin:0}
 .stats dt{color:var(--mute);font:500 13px var(--f-jbody);letter-spacing:.08em;text-align:right;align-self:center}.stats dd{margin:0;text-align:left}
 
@@ -182,7 +182,7 @@ input[type=range]:focus-visible{outline:1px solid var(--gold);outline-offset:8px
 .scorepaper .mark{font:700 64px/1 var(--f-jfest);color:#9e2b25;transform:rotate(-6deg);border:3px double #9e2b25;border-radius:50%;width:92px;height:92px;display:grid;place-items:center;flex:none;text-shadow:none}
 .scorepaper .jt{font:400 clamp(15px,1.6vw,18px)/1.7 var(--f-hand);color:#3a2a1a}
 .scorepaper .jt b{display:block;font:700 clamp(17px,2vw,22px) var(--f-jfest);letter-spacing:.1em}
-.tease{font:800 clamp(18px,2.2vw,24px) var(--f-jfear);letter-spacing:.3em;color:var(--ivory);margin-top:4px;text-shadow:0 0 20px rgba(255,230,200,.35)}
+.tease{font:400 clamp(18px,2.2vw,24px) var(--f-jfear);letter-spacing:.3em;color:var(--ivory);margin-top:4px;text-shadow:0 0 20px rgba(255,230,200,.35)}
 /* epilogue: only the radio line stays of the HUD */
 .layer.epi .dot,.layer.epi .obj,.layer.epi .noise,.layer.epi .eye,.layer.epi .ring,.layer.epi .toast{display:none!important}
 .layer.epi .sub{bottom:max(22px,13vh)}

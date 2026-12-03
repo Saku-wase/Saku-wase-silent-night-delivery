@@ -20,7 +20,7 @@ FONTS = {
   'fell':     ('imfelldwpica',       'IMFePIrm28P.ttf',              'fell-r.woff2',     'latin', ('SND Fell Pica', 'Regular')),
   'fell-i':   ('imfelldwpica',       'IMFePIit28P.ttf',              'fell-i.woff2',     'latin', ('SND Fell Pica', 'Italic')),
   'decol':    ('kaiseidecol',        'KaiseiDecol-Bold.ttf',         'decol-700.woff2',  'jp',    None),
-  'tokumin':  ('kaiseitokumin',      'KaiseiTokumin-ExtraBold.ttf',  'tokumin-800.woff2','jp',    None),
+  'zenantique': ('zenantique',       'ZenAntique-Regular.ttf',       'zenantique.woff2', 'jp',    None),
   'zen500':   ('zenoldmincho',       'ZenOldMincho-Medium.ttf',      'zen-500.woff2',    'jp',    None),
   'zen700':   ('zenoldmincho',       'ZenOldMincho-Bold.ttf',        'zen-700.woff2',    'jp',    None),
   'tegomin':  ('newtegomin',         'NewTegomin-Regular.ttf',       'tegomin.woff2',    'jp',    None),
