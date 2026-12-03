@@ -15,6 +15,8 @@ export const roofY = (z) => z < RIDGE_Z ? ROOF_Y + z / RIDGE_Z * (RIDGE_Y - ROOF
 export const CHIMNEY = { x: 0, z: 2.6 };
 
 const Fz = -0.42;   // plane of every terrace facade (street side)
+const I0 = -3, X0 = I0 * W;   // the terrace starts at x -16.5 (the railway viaduct and Stage A's main road take the space west of it)
+const XC = (X0 + 38.5) / 2, XL = 38.5 - X0;
 const hash = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -188,7 +190,7 @@ float rvn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh2(
       const p = g.attributes.position, uv = g.attributes.uv;
       for (let i = 0; i < p.count; i++) { const zl = p.getZ(i), x = p.getX(i); p.setY(i, roadH(Math.abs(zl)) + 0.004 + 0.002 * (0)); p.setX(i, x + 4); p.setZ(i, zl - 2.3); uv.setXY(i, uv.getX(i), (x + 28) / 4.5); }
       gs.push(g); }
-    const pipesX = [0.18, 10.82]; for (let i = -5; i <= 6; i++) if (i !== 0 && i !== 1) pipesX.push(i * W + 0.18);
+    const pipesX = [0.18, 10.82]; for (let i = I0; i <= 6; i++) if (i !== 0 && i !== 1) pipesX.push(i * W + 0.18);
     pipesX.forEach((x, k) => {   // across the flags to the kerb, then along the channel
       const g = new THREE.PlaneGeometry(0.34 + 0.1 * hash(x, 8), 0.8, 1, 1).rotateX(-Math.PI / 2); g.rotateY((hash(x, 9) - 0.5) * 0.25);
       const uv = g.attributes.uv; for (let v = 0; v < uv.count; v++) uv.setY(v, 0.1 + 0.5 * uv.getY(v) + k * 0.13);
@@ -228,7 +230,7 @@ float rvn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh2(
 
   // ---------- A2/A3/A4 facade kit ----------
   const back = (xa, xb) => put('dark', new THREE.PlaneGeometry(xb - xa, 6.8).rotateY(Math.PI), (xa + xb) / 2, 3.4, -0.2);
-  back(-27.5, 0); back(11, 38.5);
+  back(X0, 0); back(11, 38.5);
   const wallPieces = (xa, xb, ya, yb, holes, zc, t) => {
     const bx = (a, b, y0, y1) => { if (b - a > 0.005 && y1 - y0 > 0.005) put('brick', BG(b - a, y1 - y0, t), (a + b) / 2, (y0 + y1) / 2, zc); };
     let cur = xa;
@@ -379,34 +381,34 @@ float rvn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh2(
   }
 
   // ---------- terrace row ----------
-  for (let i = -5; i <= 6; i++) { if (i === 0 || i === 1) continue; plot(i, i * W); }   // No. 28 (two plots wide) is built separately
+  for (let i = I0; i <= 6; i++) { if (i === 0 || i === 1) continue; plot(i, i * W); }   // No. 28 (two plots wide) is built separately
   // continuous plinth (chamfered), string course at 3.0 m, cornice with dentils and jointed coping
-  { const gaps = [[11, 16.5]]; for (let i = -5; i <= 6; i++) if (i !== 0 && i !== 1 && i !== 2) gaps.push([i * W + 0.36, i * W + 1.59]); gaps.push([4.76, 6.24]);
-    gaps.sort((a, b) => a[0] - b[0]); let cur = -27.5;
+  { const gaps = [[11, 16.5]]; for (let i = I0; i <= 6; i++) if (i !== 0 && i !== 1 && i !== 2) gaps.push([i * W + 0.36, i * W + 1.59]); gaps.push([4.76, 6.24]);
+    gaps.sort((a, b) => a[0] - b[0]); let cur = X0;
     const seg = (a, b) => { if (b - a > 0.05) { put('stone', prof([[-0.05, 0], [0.03, 0], [0.03, 0.72], [0, 0.78], [-0.05, 0.78]], b - a), (a + b) / 2, 0, Fz); SN.slab(b - a, 0.08, (a + b) / 2, 0.78, Fz - 0.005, { ry: Math.PI, h: 0.014 }); } };
     gaps.forEach(([a, b]) => { seg(cur, a); cur = b; }); seg(cur, 38.5);
-    const sc = [[-27.5, 11], [16.5, 38.5]]; sc.forEach(([a, b]) => put('stone', prof([[-0.05, 0], [0.05, 0], [0.05, 0.04], [0.07, 0.07], [0.07, 0.12], [-0.05, 0.12]], b - a), (a + b) / 2, 3.0, Fz));
-    put('stone', prof([[-0.05, 0], [0.1, 0], [0.1, 0.04], [0.16, 0.07], [0.16, 0.12], [0.24, 0.15], [0.24, 0.2], [0.2, 0.24], [0.2, 0.3], [-0.05, 0.3]], 66), 5.5, 6.4, Fz);
+    const sc = [[X0, 11], [16.5, 38.5]]; sc.forEach(([a, b]) => put('stone', prof([[-0.05, 0], [0.05, 0], [0.05, 0.04], [0.07, 0.07], [0.07, 0.12], [-0.05, 0.12]], b - a), (a + b) / 2, 3.0, Fz));
+    put('stone', prof([[-0.05, 0], [0.1, 0], [0.1, 0.04], [0.16, 0.07], [0.16, 0.12], [0.24, 0.15], [0.24, 0.2], [0.2, 0.24], [0.2, 0.3], [-0.05, 0.3]], XL), XC, 6.4, Fz);
     sc.forEach(([a, b]) => SN.slab(b - a, 0.12, (a + b) / 2, 3.12, Fz - 0.01, { ry: Math.PI }));
-    SN.slab(66, 0.24, 5.5, 6.7, Fz - 0.07, { ry: Math.PI, h: 0.02 }); SN.slab(66, 0.46, 5.5, 6.87, Fz + 0.06, { ry: Math.PI, h: 0.022, pad: true, step: 0.3 });
-    for (let x = -27.4; x < 38.5; x += 0.14) put('stone', BG(0.07, 0.06, 0.06), x, 6.5, Fz - 0.19);
-    for (let x = -27.5; x < 38.5; x += 0.9) put('stone', BG(0.88, 0.07, 0.5), x + 0.45, 6.835, Fz + 0.06);
+    SN.slab(XL, 0.24, XC, 6.7, Fz - 0.07, { ry: Math.PI, h: 0.02 }); SN.slab(XL, 0.46, XC, 6.87, Fz + 0.06, { ry: Math.PI, h: 0.022, pad: true, step: 0.3 });
+    for (let x = X0 + 0.1; x < 38.5; x += 0.14) put('stone', BG(0.07, 0.06, 0.06), x, 6.5, Fz - 0.19);
+    for (let x = X0; x < 38.5; x += 0.9) put('stone', BG(0.88, 0.07, 0.5), x + 0.45, 6.835, Fz + 0.06);
   }
   // roof: slate (metric UVs), snow on the lower 40% only, ridge tiles, lead-free for now
   { const len = Math.hypot(RIDGE_Z, RIDGE_Y - ROOF_Y), ang = Math.atan2(RIDGE_Y - ROOF_Y, RIDGE_Z), slateM = pbr('roof_slates_02', { tile: 1.2, tint: 0xa8aeb8 });
-    const front = new THREE.Mesh(metricBox(66, 0.12, len), slateM); front.position.set(5.5, (ROOF_Y + RIDGE_Y) / 2, RIDGE_Z / 2); front.rotation.x = -ang; scene.add(front);
-    const bk = new THREE.Mesh(metricBox(66, 0.12, len), slateM); bk.position.set(5.5, (ROOF_Y + RIDGE_Y) / 2, RIDGE_Z * 1.5); bk.rotation.x = ang; scene.add(bk);
-    const sg = new THREE.PlaneGeometry(66, len * 0.4).rotateX(-Math.PI / 2);
+    const front = new THREE.Mesh(metricBox(XL, 0.12, len), slateM); front.position.set(XC, (ROOF_Y + RIDGE_Y) / 2, RIDGE_Z / 2); front.rotation.x = -ang; scene.add(front);
+    const bk = new THREE.Mesh(metricBox(XL, 0.12, len), slateM); bk.position.set(XC, (ROOF_Y + RIDGE_Y) / 2, RIDGE_Z * 1.5); bk.rotation.x = ang; scene.add(bk);
+    const sg = new THREE.PlaneGeometry(XL, len * 0.4).rotateX(-Math.PI / 2);
     const snowR = new THREE.Mesh(sg, new THREE.MeshLambertMaterial({ map: snowRoofTex, alphaTest: 0.5, color: 0xd0d6dc })); snowR.position.set(0, 0.07, -len / 2 + len * 0.2); front.add(snowR);
-    SN.slab(66, 0.2, 5.5, RIDGE_Y + 0.13, RIDGE_Z, { pad: true, h: 0.022, step: 0.25, ry: 0 });
-    const rt = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.075, 0.075, 0.45, 6).rotateZ(Math.PI / 2), L({ color: 0x2a2c30 }), 144), m4 = new THREE.Matrix4();
-    for (let k = 0; k < 144; k++) { m4.makeTranslation(-27.3 + k * 0.4585, RIDGE_Y + 0.05, RIDGE_Z); rt.setMatrixAt(k, m4); } scene.add(rt);
+    SN.slab(XL, 0.2, XC, RIDGE_Y + 0.13, RIDGE_Z, { pad: true, h: 0.022, step: 0.25, ry: 0 });
+    const rt = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.075, 0.075, 0.45, 6).rotateZ(Math.PI / 2), L({ color: 0x2a2c30 }), 120), m4 = new THREE.Matrix4();
+    for (let k = 0; k < 120; k++) { m4.makeTranslation(X0 + 0.2 + k * 0.4585, RIDGE_Y + 0.05, RIDGE_Z); rt.setMatrixAt(k, m4); } scene.add(rt);
     // stacks (oversailing courses + cap) and instanced lathe pots with a soot gradient
     const potProf = [[0.09, 0], [0.115, 0.03], [0.11, 0.28], [0.13, 0.36], [0.14, 0.42], [0.12, 0.45], [0.085, 0.43]].map(([r, y]) => new THREE.Vector2(r, y));
     const potG = new THREE.LatheGeometry(potProf, 12), pc = new Float32Array(potG.attributes.position.count * 3);
     for (let k = 0; k < potG.attributes.position.count; k++) { const c = 1 - 0.65 * Math.pow(potG.attributes.position.getY(k) / 0.45, 2); pc[k * 3] = pc[k * 3 + 1] = pc[k * 3 + 2] = c; } potG.setAttribute('color', new THREE.BufferAttribute(pc, 3));
     const pots = new THREE.InstancedMesh(potG, L({ color: 0x8a4a2a, vertexColors: true }), 13 * 5 + 25); let pi = 0; const smokeG = [], dormG = [];
-    for (let i = -5; i <= 7; i++) {
+    for (let i = I0; i <= 7; i++) {
       const x = i * W, z = CHIMNEY.z, base = roofY(CHIMNEY.z);
       put('brick', BG(1.0, 3.6, 1.3), x, base + 1.4, z); put('brick', BG(1.08, 0.1, 1.38), x, base + 2.9, z); put('brick', BG(1.14, 0.1, 1.44), x, base + 3.05, z); put('stone', BG(1.2, 0.1, 1.5), x, base + 3.25, z); SN.slab(1.08, 1.34, x, base + 3.302, z, { pad: true, h: 0.025, taper: false });
       const np = 3 + ((i + 9) % 3), x0p = x - (np - 1) * 0.1;
@@ -457,8 +459,8 @@ float rvn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh2(
   });
   flush();
   { // small drifts against the wall base (pavement top 0.12), not across doorways; the carriageway stays wet
-    const doors = []; for (let i = -5; i <= 6; i++) { if (i === 0 || i === 1) continue; doors.push([i * W + 0.4, i * W + 1.6]); } doors.push([4.8, 6.2]);
-    const gapsD = doors.sort((a, b) => a[0] - b[0]); let cur = -27.4;
+    const doors = []; for (let i = I0; i <= 6; i++) { if (i === 0 || i === 1) continue; doors.push([i * W + 0.4, i * W + 1.6]); } doors.push([4.8, 6.2]);
+    const gapsD = doors.sort((a, b) => a[0] - b[0]); let cur = X0 + 0.1;
     const run = (a, b) => { if (b - a > 0.5) SN.drift(b - a, 0.3, 0.06, (a + b) / 2, 0.12, Fz - 0.03, { ry: Math.PI }); };
     for (const [a, b] of gapsD) { run(cur, a); cur = b; } run(cur, 38);
   }
@@ -512,5 +514,5 @@ float rvn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh2(
   const flakeUpdate = snow.update;
   snow.update = (dt, cx, cy, cz, t, cam) => { flakeUpdate(dt, cx, cy, cz, t, cam); if (smokeTex) smokeTex.offset.y = -t * 0.01; };
 
-  return { lamps, snow, ladder: { x: lb.x, z: lb.z }, stranger: laneParts.stranger, pub: { x: 2 * W + W / 2, z: -1.0 } };
+  return { lamps, snow, sky, ladder: { x: lb.x, z: lb.z }, stranger: laneParts.stranger, pub: { x: 2 * W + W / 2, z: -1.0 } };
 }

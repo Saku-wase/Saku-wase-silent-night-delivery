@@ -18,6 +18,7 @@ import { getQuality, autoTune, bindButtons } from './quality.js';
 import { createLoading } from './loading.js';
 import { createIntro } from './intro.js';
 import { createTutorial, tutorialWanted, tutorialDone } from './tutorial.js';
+import { buildStage, TUT_START } from './stage.js';
 
 const DEBUG = /[?&]debug/.test(location.search);
 const hud = createHUD();
@@ -40,12 +41,56 @@ bakeIrradiance(level, ROOMS, roomAt, FL2);
 const { refs, lights } = level;
 const player = createPlayer(camera, level.colliders);
 const child = createChild(scene, refs, level.occluders, level.nav);
+const _nBeforeExt = scene.children.length;
 const ext = buildExterior(scene, level.colliders, level.interact);
+const _laneRoots = scene.children.slice(_nBeforeExt);
+const stage = buildStage(scene, level.colliders, level.interact);
 ext.lamps.slice(0, 5).forEach((l, i) => post.uniforms.lampPos.value[i].copy(l.position));
 post.uniforms.lampPos.value[5].copy((scene.getObjectByName('archLamp') || { position: new THREE.Vector3(-18.5, 3.2, -2.3) }).position);
 const moon = new THREE.DirectionalLight(0x7088b0, 0.9); moon.position.set(22, 30, -20); moon.target.position.set(3, 0, 3); scene.add(moon, moon.target);
 const skyFill = new THREE.HemisphereLight(0x405880, 0x1a1208, 0.6); scene.add(skyFill);
 const puddles = createPuddles(scene, [moon, skyFill, ...ext.lamps]);
+
+// ---- zone culling (stage.js): only the part of the long route near the player is drawn. Lights are never touched (the program key must not change).
+const _laneItems = [];
+{
+  const bb = new THREE.Box3(), tb = new THREE.Box3(), im = new THREE.Matrix4();
+  const hasLight = (o) => !!o.getObjectByProperty('isLight', true);
+  const reg = (o) => {
+    if (o.isLight) return;
+    if (o.children.length && hasLight(o)) { o.children.forEach(reg); return; }   // a group holding a light is never hidden (three skips invisible lights = new program key)
+    o.updateMatrixWorld(true); bb.makeEmpty();
+    if (o.isInstancedMesh) { o.geometry.computeBoundingBox(); for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, im); tb.copy(o.geometry.boundingBox).applyMatrix4(im.premultiply(o.matrixWorld)); bb.union(tb); } }
+    else bb.setFromObject(o);
+    _laneItems.push({ o, box: bb.isEmpty() ? null : bb.clone() });
+  };
+  for (const o of _laneRoots) { if (o === ext.sky || o === ext.snow || o === ext.stranger || o.name === 'passerby') continue; reg(o); }
+}
+const _lampBase = [0, 1, 2, 3, 4, 5].map(i => post.uniforms.lampPos.value[i].clone());
+const _lampSlots = _lampBase.map(v => v.clone());
+let _zoneT = 0;
+function updateZones(force) {
+  const px = camera.position.x, pz = camera.position.z, outside = G.phase !== 'inside';
+  const lanePVS = px >= -21.4 || (px > -36 && pz > -20 && pz < 14);
+  for (const it of _laneItems) {
+    let v = lanePVS;
+    if (v && it.box) { const dx = Math.max(it.box.min.x - px, 0, px - it.box.max.x), dz = Math.max(it.box.min.z - pz, 0, pz - it.box.max.z); v = dx * dx + dz * dz < 46 * 46; }
+    it.o.visible = v;
+  }
+  for (const ch of stage.chunks) ch.group.visible = ch.vis(px, pz);
+  puddles.mesh.visible = outside && px > -25 && pz > -20 && pz < 14;
+  if (outside) { ext.sky.position.x = px; ext.sky.position.z = pz; } else { ext.sky.position.x = 3; ext.sky.position.z = -5; }
+  // post-process lamp glow: the 6 slots follow the nearest lamps while out on the long route (stable slots: only the ones that fell out of range are reassigned)
+  const lp = post.uniforms.lampPos.value, route = outside && px < -22;
+  if (route) {
+    const pool = [..._lampBase.slice(5), ...stage.lamps], want = pool.map(p => ({ p, d: (p.x - px) ** 2 + (p.z - pz) ** 2 })).sort((a, b) => a.d - b.d).slice(0, 6).map(w => w.p);
+    const free = want.filter(w => !_lampSlots.some(s => s.equals(w)));
+    for (let i = 0; i < 6 && free.length; i++) if (!want.some(w => w.equals(_lampSlots[i]))) _lampSlots[i].copy(free.shift());
+    for (let i = 0; i < 6; i++) lp[i].copy(_lampSlots[i]);
+    _zoneT = 1;
+  } else if (_zoneT) { for (let i = 0; i < 6; i++) lp[i].copy(_lampBase[i]); _zoneT = 0; }
+}
+
 post.pre = puddles.renderReflection;   // reflection rendered before the main pass (see puddles.js)
 
 // ---- graphics quality (src/quality.js): applies live on 'qualitychange'
@@ -234,16 +279,15 @@ let gameReady = false;
 function startGame() {
   A.initAudio(); A.musicBox(0, 1);
   hud.show('title', false); hud.show('hud');
-  G.phase = 'street'; player.place(START.x, START.z, START.yaw); player.crouch = false; player.eye = 1.55; objectives();
+  const doTut = tutorialWanted(); G.streetLine = false;
+  G.phase = 'street'; const S0 = doTut ? TUT_START : START; player.place(S0.x, S0.z, S0.yaw); player.crouch = false; player.eye = 1.55; objectives();
   A.wind(true); A.carolStart();
   [0, 2.6, 5.2].forEach(d => setTimeout(() => A.bell(0.9), 300 + d * 1000));
   G.state = 'play'; G.playT = 0; lock();
-  const doTut = tutorialWanted(); G.streetLine = false;
   setTimeout(() => {
     radio('……真夜中の鐘だ。聞こえるか、新入り。ここはホワイトチャペル。');
-    radio('高架をくぐった先、<b>28番地</b>の家に梯子を立てておいた。屋根にのぼれ。', 4200);
-    if (!doTut) radio('この辺りは物騒だ。寄り道するな。走るなよ、鈴の音はよく響く。', 4200);
-    else radio('その前に、夜道の歩き方を教える。……見られるな。', 3600);
+    if (!doTut) { radio('高架をくぐった先、<b>28番地</b>の家に梯子を立てておいた。屋根にのぼれ。', 4200); radio('この辺りは物騒だ。寄り道するな。走るなよ、鈴の音はよく響く。', 4200); }
+    else radio('駅から28番地まで、歩いて行く。夜道の歩き方も教える。……見られるな。', 4200);
   }, 1200);
   if (doTut) tut.begin(); else tut.skipAll();
   objectives();
@@ -370,6 +414,7 @@ function readClue(id) {
 const ray = new THREE.Raycaster(); ray.far = 2.1; const _c0 = new THREE.Vector2(0, 0);
 const LOCKED = {
   cellar: '地下室の扉。鍵がかかっている。<br>……下から、オルゴールの音がする？',
+  house2: '今夜はまだだ。28番地が先だ。',
   front_out: '28番地。玄関には鍵がかかっている。<br>サンタは煙突から入るものだ。',
   locked_front: '鍵がかかっている。出口は煙突だけだ。',
   locked_back: '勝手口。鍵がかかっている。',
@@ -379,7 +424,7 @@ const LOCKED = {
   dolls: '同じ顔の人形が、みんなこっちを見ている。',
   mirror: '赤いローブの新人サンタが映っている。<br>顔色が悪い。',
 };
-const OUTSIDE_ACTIONS = new Set(['front_out', 'ladder', 'hide_barrel', 'inspect_plate', 'inspect_box']);   // street-side actions (tutorial ones are only in level.interact while the tutorial runs)
+const OUTSIDE_ACTIONS = new Set(['house2', 'front_out', 'ladder', 'hide_barrel', 'inspect_plate', 'inspect_box']);   // street-side actions (tutorial ones are only in level.interact while the tutorial runs)
 // door creaks go down the same path as a creaking board: heard by Emily (child.hear) and shown on the noise meter
 function doorNoise(loud, x, z, fl = 0) {
   loud *= player.crouch ? 0.45 : 1;
@@ -874,6 +919,7 @@ function frame(now) {
   A.voiceUpdate(dt, child, player, camera, G.phase === 'inside' && (G.state === 'play' || G.state === 'caught_anim'));
   autoTune(dt, G.state === 'play');
   post.uniforms.time.value = t; puddles.update(t, scene.fog);
+  updateZones();
   post.render(scene, camera);
 }
 requestAnimationFrame(frame);

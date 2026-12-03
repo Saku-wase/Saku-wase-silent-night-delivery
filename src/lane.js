@@ -485,9 +485,8 @@ export function buildLane(scene, colliders) {
   // water stains running down from the girder over the brick faces
   const stM = L({ map: stainTex(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   [[-LEN / 2 - 0.12, -Math.PI / 2], [LEN / 2 + 0.62, Math.PI / 2]].forEach(([px, ry]) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 5.2), stM); m.rotation.y = ry; m.position.set(px, 6.8, 0); archG.add(m); });
-  colliders.push({ x0: -21.4, x1: -16.8, z0: -14, z1: zf - 0.0, y0: 0, y1: 20 });
+  colliders.push({ x0: -21.4, x1: -16.8, z0: -14, z1: zf - 0.0, y0: 0, y1: 20 });   // the viaduct solid either side of the arch (stage.js adds the rest of it, z -81..-14 and 10..25)
   colliders.push({ x0: -21.4, x1: -16.8, z0: 0.0, z1: 10, y0: 0, y1: 20 });
-  colliders.push({ x0: -24, x1: -21.2, z0: -14, z1: 10, y0: 0, y1: 20 });          // behind the start
   [[-0.8, -HALF + 0.12], [1.0, HALF - 0.12]].forEach(([dx, dz], k) => { const p = new THREE.Mesh(noticePlane(), noticeM); p.rotation.y = k ? Math.PI : 0; add(p, dx, 1.55, dz, archG); });
   const archLamp = new THREE.PointLight(0xffc070, 4.2, 9, 1.6); archLamp.name = 'archLamp'; add(archLamp, 0.5, 3.2, 0, archG);
   base = archG.matrix; put(B({ color: 0xffd28a }), new THREE.BoxGeometry(0.18, 0.24, 0.18), 0.5, 3.6, -HALF + 0.3);
@@ -516,6 +515,7 @@ export function buildLane(scene, colliders) {
   base = new THREE.Matrix4();
   { const brH = [14, 19, 12, 21, 16, 11, 18, 15], brSmoke = [3, 5, 6];
     brH.forEach((h, k) => {
+      if (k === 0) return;   // that block would stand in Stage A's main road (x -23..-17)
       const w = 6.5, d = 3, cx = -20 + k * (50 / 7), cz = zf - 7.5 - (k % 3) * 2;
       bx(dark, w, h, d, cx, h / 2, cz);
       if (k % 2 === 0) { const t = new THREE.Shape(); t.moveTo(-w / 2, 0); t.lineTo(w / 2, 0); t.lineTo(0, 2.6); t.lineTo(-w / 2, 0); const pr = new THREE.ExtrudeGeometry(t, { depth: d, bevelEnabled: false }); pr.translate(0, 0, -d / 2); put(dark, pr, cx, h, cz); }

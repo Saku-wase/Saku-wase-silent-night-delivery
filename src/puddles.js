@@ -27,7 +27,7 @@ export const SITES = (() => {
   for (let x = -22; x < 29; x += 4.5) { const h = hash(x, 5); if (h < 0.3) add(x + h * 1.5, -2.3, 0.4 + h * 0.7, 0.15, roadY(-2.3) + 0.02); }
   [[-13.2, -2.92], [-10.4, -1.68], [-7.6, -1.7], [-4.3, -2.95], [-1.4, -2.95], [2.2, -1.66], [6.4, -2.9], [9.0, -2.94], [11.6, -1.68], [14.9, -2.9], [17.8, -1.68], [20.6, -2.92], [23.5, -2.9], [26.4, -1.7]].forEach(([x, z]) => add(x, z, 0.45, 0.24, roadY(z) + 0.02, 0.2));   // sunk setts in the ruts
   [[-19.6, -1.9], [-18.6, -2.75], [-19.2, -3.25]].forEach(([x, z]) => add(x, z, 0.5, 0.3, roadY(z) + 0.02, 0.4)); // drips under the arch vault
-  return out;
+  return out.filter(s => s[0] > -23.2);   // nothing west of the arch (Stage A's road has no puddles)
 })();
 
 // JS twin of the GLSL edge (keep both in step). Returns 0..1.

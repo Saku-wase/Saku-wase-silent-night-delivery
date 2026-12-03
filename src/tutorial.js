@@ -1,9 +1,10 @@
-// The street tutorial (phase 'street', before the ladder): crouch -> hide -> run -> inspect.
+// The street tutorial (phase 'street', before the ladder): the night walk from the station. crouch (market ruin) -> hide (alley) -> run (main road) -> inspect (No. 28).
 // A drunk and a constable are scripted along the lane; "being seen" is a plain view-cone / distance / crouch / cover test. A failure is gentle:
 // a line, a fade, and the player is put back at the start of that step. The tutorial is skipped once finished (localStorage) and can be forced with
 // ?tutorial / ?notutorial. All meshes exist from the start (so the shader prewarm covers them) and are only shown while the tutorial runs.
 import * as THREE from 'three';
 import { makeMaterials, buildDrunk, buildConstable, animateWalk, buildBeam, buildBarrow, buildBarrel, nameplateTex, BEAM } from './streetnpc.js';
+import { TUT_START, MARKET_COVERS, BARROW as BARROW_P, BARREL as BARREL_P, MOUTH, WATCH, ARCH_X, ALLEY_X } from './stage.js';
 
 const FLAG = 'snd_tutorial_done';
 export function tutorialWanted() {
@@ -14,46 +15,47 @@ export function tutorialWanted() {
 }
 export function tutorialDone(v) { try { if (v) localStorage.setItem(FLAG, '1'); else localStorage.removeItem(FLAG); } catch (e) { /* ignore */ } }
 
-// world layout (the lane runs along x; our facade is z = -0.42, the far shops start at z = -3.9; the arch at the start is x -21..-17)
-const BARROW = { x: -8.6, z: -2.55, hx: 0.75, hz: 0.5, h: 1.2 };       // low cover: hides a crouching player, not a standing one
-const BARREL = { x: -16.0, z: -3.4, r: 0.52 };                          // big enough to climb into (E): the same hide mechanic as the curtains
-const SPOT = { 1: { x: -19.8, z: -2.3, yaw: -Math.PI / 2 }, 2: { x: -11.4, z: -2.6, yaw: Math.PI / 2 }, 3: { x: -16.0, z: -1.7, yaw: -Math.PI / 2 } };
-const ZONE_X = 2.2;            // "the front of No. 28": past this x on the street
-const WINDOW = 8;            // seconds to get there once the constable has gone
-const EXIT_X = -23.6;          // NPCs walk out under the railway arch into the fog and are gone here
-// ground height of the lane at world z (same crown as clutter.js: pavement top 0.12, shallow road)
-const smooth01 = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const groundY = (z) => { if (z > -1.1 || z < -3.5) return 0.12; const s = Math.abs(z + 2.3); return (s < 0.16 ? -0.04 + 0.02 * (s / 0.16) ** 2 : -0.02 + 0.055 * smooth01(0.16, 0.75, s) - 0.015 * smooth01(0.75, 1.3, s)) + 0.005; };
+// world layout (see stage.js): market ruin x -72..-34.5 z -81..-52, alley x -57..-53 z -52..-9 then east along z -13..-9, main road x -34.5..-21.3, arch into the lane
+const BARROW = { x: BARROW_P.x, z: BARROW_P.z, hx: BARROW_P.hx, hz: BARROW_P.hz, h: BARROW_P.h };   // low cover: hides a crouching player, not a standing one
+const BARREL = { x: BARREL_P.x, z: BARREL_P.z, r: BARREL_P.r };                                      // big enough to climb into (E)
+const yawTo = (x, z, tx, tz) => Math.atan2(-(tx - x), -(tz - z));
+const SPOT = {
+  1: { x: TUT_START.x, z: TUT_START.z, yaw: TUT_START.yaw },
+  2: { x: ALLEY_X, z: -50.4, yaw: Math.PI },
+  3: { x: MOUTH.x, z: MOUTH.z, yaw: yawTo(MOUTH.x, MOUTH.z, ARCH_X, -2.3) },
+};
+const LOOP = [[-46, -73], [-63, -72], [-69, -60], [-50, -56]];   // the drunk's rounds of the market
+const ALLEY_IN_Z = -49.2;      // step 1 is done once the player is this far into the alley
+const WINDOW = 4.6;            // seconds the watchman keeps his back turned
+const WATCH_R = 15;            // reach of his lantern (the first constable's is BEAM.R)
 const dAng = (a, b) => { let d = a - b; d = Math.atan2(Math.sin(d), Math.cos(d)); return d; };
 
 export function createTutorial(c) {
   const { scene, colliders, interact, G, player, hud, post, A } = c;
   const M = makeMaterials();
-  const T = { on: false, step: 0, sub: '', t: 0, clock: 0, seen: 0, who: '', failT: 0, hint: null, stepAt: 0 };
+  const T = { on: false, step: 0, sub: '', t: 0, clock: 0, seen: 0, who: '', failT: 0, hint: null, stepAt: 0, t3: 0 };
 
   // ---- props ----
   const barrow = buildBarrow(M), barrel = buildBarrel(M);
-  barrow.group.position.set(BARROW.x, groundY(BARROW.z), BARROW.z); barrel.group.position.set(BARREL.x, groundY(BARREL.z), BARREL.z);
+  barrow.group.position.set(BARROW.x, 0, BARROW.z); barrel.group.position.set(BARREL.x, 0, BARREL.z);
   const covers = [{ x0: BARROW.x - BARROW.hx, x1: BARROW.x + BARROW.hx, z0: BARROW.z - BARROW.hz, z1: BARROW.z + BARROW.hz, full: false },
+    ...MARKET_COVERS.map(v => ({ x0: v.x0, x1: v.x1, z0: v.z0, z1: v.z1, full: false })),
     { x0: BARREL.x - BARREL.r, x1: BARREL.x + BARREL.r, z0: BARREL.z - BARREL.r, z1: BARREL.z + BARREL.r, full: true }];
-  const colls = covers.map((v, i) => ({ x0: v.x0, x1: v.x1, z0: v.z0, z1: v.z1, y0: 0, y1: i ? 1.5 : BARROW.h }));
+  const colls = [covers[0], covers[covers.length - 1]].map((v, i) => ({ x0: v.x0, x1: v.x1, z0: v.z0, z1: v.z1, y0: 0, y1: i ? 1.5 : BARROW.h }));
   const hitMat = new THREE.MeshBasicMaterial({ visible: false });
   const mkHit = (w, h, d, x, y, z, action, label) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), hitMat); m.position.set(x, y, z); m.userData = { action, label }; m.updateMatrixWorld(true); scene.add(m); return m; };
   const barrelHit = mkHit(1.1, 1.6, 1.1, BARREL.x, 0.8, BARREL.z, 'hide_barrel', '樽');
   const plateHit = mkHit(0.5, 0.36, 0.16, 6.5, 1.45, -0.5, 'inspect_plate', '真鍮の表札');
   const boxHit = mkHit(0.56, 0.3, 0.14, 5.5, 1.08, -0.47, 'inspect_box', '郵便受け');
-  const hits = [barrelHit, plateHit, boxHit];
   const barrelHide = { id: 'barrel', label: '樽', x: BARREL.x, z: BARREL.z, y: 0, yaw: -Math.PI * 3 / 4, exit: { x: BARREL.x + 0.15, z: BARREL.z + 1.6 }, mesh: barrelHit };
-  // nameplate, letterbox slot and the letter sticking out of it (on No. 28's front)
   const brass = new THREE.MeshLambertMaterial({ color: 0x8a6a2a });
   const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.15), new THREE.MeshLambertMaterial({ map: nameplateTex() })); plate.position.set(6.5, 1.45, -0.44); plate.rotation.y = Math.PI;
   const slot = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.07, 0.02), brass); slot.position.set(5.5, 1.08, -0.375);
   const letter = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.2), new THREE.MeshLambertMaterial({ color: 0xe6dcc0, side: THREE.DoubleSide })); letter.position.set(5.52, 1.0, -0.4); letter.rotation.set(-0.35, Math.PI, 0.1);
   const frontBits = [plate, slot, letter];
-  // ---- the two actors and the lantern's fake light ----
   const drunk = buildDrunk(M), cons = buildConstable(M), beam = buildBeam();
-  const D = { x: 0, z: 0, h: 0, mode: 'off', t: 0, ph: 0, said: {}, pauseT: 0, stride: 0 };
-  const C = { x: 0, z: 0, h: 0, mode: 'off', t: 0, ph: 0, said: {}, pauseT: 0, stride: 0, by: 0 };
+  const D = { x: 0, z: 0, h: 0, mode: 'off', t: 0, ph: 0, said: {}, pauseT: 0, stride: 0, seg: 0, bx: 0, bz: 0 };
+  const C = { x: 0, z: 0, h: 0, mode: 'off', t: 0, ph: 0, said: {}, pauseT: 0, stride: 0, by: 0, clock: 0, R: BEAM.R, amp: 0.42, moving: false, facing: 'north' };
   const props = [barrow.group, barrel.group, ...frontBits, drunk.root, cons.root, beam.fan, beam.cone];
   props.forEach(o => { scene.add(o); o.visible = false; });
   colls.forEach(k => { k.y1 = -10; k.y0 = -20; colliders.push(k); });
@@ -64,10 +66,9 @@ export function createTutorial(c) {
   const key = (html) => { if (T.hint !== html) { T.hint = html; hud.tutKey(html); } };
 
   // ---- seeing ----
-  // 2D slab test: does the segment (x0,z0)-(x1,z1) cross the box?
   function segBox(x0, z0, x1, z1, b) {
     let t0 = 0, t1 = 1; const dx = x1 - x0, dz = z1 - z0;
-    for (const [p, q0, q1, lo, hi] of [[dx, x0, 0, b.x0, b.x1], [dz, z0, 0, b.z0, b.z1]]) {
+    for (const [p, q0, lo, hi] of [[dx, x0, b.x0, b.x1], [dz, z0, b.z0, b.z1]]) {
       if (Math.abs(p) < 1e-9) { if (q0 < lo || q0 > hi) return false; continue; }
       let a = (lo - q0) / p, e = (hi - q0) / p; if (a > e) { const s = a; a = e; e = s; }
       t0 = Math.max(t0, a); t1 = Math.min(t1, e); if (t0 > t1) return false;
@@ -83,103 +84,128 @@ export function createTutorial(c) {
     if (d > 0.9 && Math.abs(dAng(Math.atan2(dx, dz), D.h)) > 0.96) return false;
     return !covered(D.x, D.z);
   }
-  // the constable: the lit fan of his bullseye lantern counts at any posture and over low cover; a standing player is also seen in front of him up to 4.5 m
-  function beamYaw() { return C.by; }
+  // the constable: the lit fan of his lantern counts at any posture and over low cover; a standing player is also seen in front of him up to 4.5 m
   function constableSees() {
     if (player.hidden) return false;
+    if (player.pos.x > -21.4) return false;                 // already behind the viaduct wall
     const dx = player.pos.x - C.x, dz = player.pos.z - C.z, d = Math.hypot(dx, dz);
     if (d < 0.6) return true;
     const a = Math.atan2(dx, dz);
-    if (d < BEAM.R && Math.abs(dAng(a, beamYaw())) < BEAM.HALF) return true;
+    if (d < C.R && Math.abs(dAng(a, C.by)) < BEAM.HALF) return true;
     if (!player.crouch && d < 4.5 && Math.abs(dAng(a, C.h)) < 1.0) return true;
     return false;
   }
 
   // ---- actors ----
-  function placeActor(n, a, extra = 0) { n.root.position.set(a.x, groundY(a.z), a.z); n.root.rotation.y = a.h + extra; }
+  function placeActor(n, a) { n.root.position.set(a.x, 0, a.z); n.root.rotation.y = a.h; }
   function stepSound(a, vol, dt, every) { a.stride -= dt; if (a.stride <= 0 && A) { a.stride = every; const d = Math.hypot(a.x - player.pos.x, a.z - player.pos.z); if (d < 22) A.step('walk', vol * Math.max(0.15, 1 - d / 22)); } }
   function updateDrunk(dt) {
     D.t += dt;
     let v = 0;
     if (D.mode === 'walk') v = 1.3 * (0.7 + 0.4 * Math.sin(D.t * 2.1));
     else if (D.mode === 'pause') { D.pauseT -= dt; if (D.pauseT <= 0) D.mode = 'walk'; }
-    D.x -= v * dt; D.z = -1.55 + 0.35 * Math.sin(D.t * 0.8);
-    D.h = -Math.PI / 2 + 0.4 * Math.sin(D.t * 1.25 + 1);
+    const tg = LOOP[D.seg], dx = tg[0] - D.bx, dz = tg[1] - D.bz, dist = Math.hypot(dx, dz), st = v * dt;
+    const hd = Math.atan2(dx, dz);
+    if (st > 0) { if (dist <= st + 0.05) { D.bx = tg[0]; D.bz = tg[1]; arrive(); } else { D.bx += dx / dist * st; D.bz += dz / dist * st; } }
+    D.h = hd + 0.4 * Math.sin(D.t * 1.25 + 1);
+    const w = 0.35 * Math.sin(D.t * 0.8); D.x = D.bx + Math.cos(hd) * w; D.z = D.bz - Math.sin(hd) * w;
     D.ph += dt * (v > 0.05 ? 5.2 : 1.6);
     animateWalk(drunk, D.ph, v > 0.05 ? 0.8 : 0.1, 0.14 * Math.sin(D.t * 1.7) + 0.05);
     drunk.tilt.rotation.x = 0.06 + 0.06 * Math.sin(D.t * 1.1);
     placeActor(drunk, D);
     if (v > 0.05) stepSound(D, 0.8, dt, 0.62);
-    if (D.mode === 'walk' && D.x <= -5.2 && !D.said.a) { D.said.a = 1; D.mode = 'pause'; D.pauseT = 3.4; say('酔っぱらい', 'ひっく……メリー……くりすま……', 3000); A.hiccup(); setTimeout(() => A.hiccup(), 1500); }
-    if (D.x <= -12.8 && !D.said.b) { D.said.b = 1; say('酔っぱらい', 'うぃ〜……さんたさん……どこ行ったぁ……ひっく', 3000); A.hiccup(); }
     if (D.mode === 'pause' && D.pauseT < 1.2 && !D.said.c) { D.said.c = 1; A.hiccup(); }
-    if (D.x <= EXIT_X) { D.mode = 'off'; drunk.root.visible = false; return true; }
-    return false;
   }
-  function updateCons(dt, dir) {
-    C.t += dt;
-    let v = 0;
-    if (C.mode === 'walk') v = (dir > 0 ? 2.3 : 1.65);
-    else if (C.mode === 'scan') { C.pauseT -= dt; if (C.pauseT <= 0) C.mode = 'walk'; }
-    C.x += dir * v * dt; C.z = -2.15 + 0.1 * Math.sin(C.t * 0.7);
-    C.h = dir > 0 ? Math.PI / 2 : -Math.PI / 2;
-    const amp = C.mode === 'scan' ? 0.95 : 0.42;
-    C.by = C.h + amp * Math.sin(C.clock * 1.5 + 0.7);
-    C.clock += dt;
-    C.ph += dt * (v > 0.05 ? 4.6 : 1.2);
-    animateWalk(cons, C.ph, v > 0.05 ? 0.85 : 0.05, 0);
+  function arrive() {
+    const k = D.seg; D.seg = (D.seg + 1) % LOOP.length; D.said.c = 0;
+    if (k === 1) { D.mode = 'pause'; D.pauseT = 3.4; say('酔っぱらい', 'ひっく……メリー……くりすま……', 3000); A.hiccup(); setTimeout(() => A.hiccup(), 1500); }
+    else if (k === 2) { D.mode = 'pause'; D.pauseT = 2.4; say('酔っぱらい', 'うぃ〜……さんたさん……どこ行ったぁ……ひっく', 3000); A.hiccup(); }
+  }
+  // the lantern: model, ground fan and fog cone follow his hand (scaled to his reach)
+  function lanternFrame() {
+    C.by = C.h + C.amp * Math.sin(C.clock * 1.5 + 0.7);
+    animateWalk(cons, C.ph, C.moving ? 0.85 : 0.05, 0);
     placeActor(cons, C);
-    // lantern position in the world (it hangs in his right hand, 0.45 m ahead of him) and the lit fan under it
-    const fx = Math.sin(C.h), fz = Math.cos(C.h), rx = Math.cos(C.h), rz = -Math.sin(C.h);
+    const fx = Math.sin(C.h), fz = Math.cos(C.h), rx = Math.cos(C.h), rz = -Math.sin(C.h), k = C.R / BEAM.R;
     const lx = C.x + fx * 0.58 + rx * 0.27, lz = C.z + fz * 0.58 + rz * 0.27;
-    beam.fan.position.set(lx, groundY(lz) + 0.04, lz); beam.fan.rotation.y = C.by;
-    beam.cone.position.set(lx, groundY(lz) + 0.97, lz); beam.cone.rotation.set(Math.atan2(0.85, BEAM.R), C.by, 0);
+    beam.fan.position.set(lx, 0.04, lz); beam.fan.rotation.y = C.by; beam.fan.scale.set(k, 1, k);
+    beam.cone.position.set(lx, 0.97, lz); beam.cone.rotation.set(Math.atan2(0.85, C.R), C.by, 0); beam.cone.scale.setScalar(k);
     beam.fan.visible = beam.cone.visible = true;
-    if (v > 0.05) stepSound(C, 1.15, dt, 0.5);
-    if (dir < 0) {
-      if (C.mode === 'walk' && C.x <= -9.2 && !C.said.a) { C.said.a = 1; C.mode = 'scan'; C.pauseT = 2.8; say('巡査', '……異常なし、と。', 2400); }
-      if (C.x <= EXIT_X) { C.mode = 'off'; cons.root.visible = beam.fan.visible = beam.cone.visible = false; return true; }
-    } else if (C.x >= 3) { C.mode = 'off'; cons.root.visible = beam.fan.visible = beam.cone.visible = false; }
+  }
+  const consOff = () => { C.mode = 'off'; cons.root.visible = beam.fan.visible = beam.cone.visible = false; };
+  // step 2: scan at the bend, north to the market mouth, scan, back south, round the bend and out onto the main road
+  function updatePatrol(dt) {
+    C.t += dt; C.clock += dt; C.moving = false;
+    const sp = C.mode === 'north' ? 2.0 : 2.6;
+    if (C.mode === 'scan0') { C.pauseT -= dt; C.amp = 0.8; C.h = Math.PI; if (C.pauseT <= 0) { C.mode = 'north'; C.amp = 0.42; } }
+    else if (C.mode === 'north') { C.moving = true; C.h = Math.PI; C.z -= sp * dt; if (C.z <= -46) { C.mode = 'scanN'; C.pauseT = 2.6; say('巡査', '……異常なし、と。', 2400); } }
+    else if (C.mode === 'scanN') { C.pauseT -= dt; C.amp = 0.95; if (C.pauseT <= 0) { C.mode = 'south'; C.amp = 0.42; } }
+    else if (C.mode === 'south') {
+      C.moving = true; C.h = 0; C.z += sp * dt; C.amp = 0.42;
+      if (C.z > BARREL.z + 6 && !C.said.out) { C.said.out = 1; mentor('行ったな。……樽から出ていい。足音を殺して、あとをつけろ。', 3600); key('<kbd>E</kbd> 樽から出る ― 巡査の後ろを、距離をあけて'); }
+      if (C.z >= -11) { C.mode = 'bend'; C.z = -11; }
+    } else if (C.mode === 'bend') { C.moving = true; C.h = Math.PI / 2; C.x += sp * dt; C.z = -11; if (C.x >= -37.5) { consOff(); return true; } }
+    if (C.mode !== 'bend') C.x = ALLEY_X + 0.15 * Math.sin(C.t * 0.6);
+    C.ph += dt * (C.moving ? 4.6 : 1.2);
+    lanternFrame();
+    if (C.moving) stepSound(C, 1.15, dt, 0.5);
     return false;
   }
-  function spawnDrunk() { Object.assign(D, { x: 2.5, z: -1.55, h: -Math.PI / 2, mode: 'walk', t: 0, ph: 0, said: {}, pauseT: 0, stride: 0 }); drunk.root.visible = true; updateDrunk(0); }
-  function spawnCons(x, dir, wait = 0) { Object.assign(C, { x, z: -2.15, h: dir > 0 ? Math.PI / 2 : -Math.PI / 2, by: dir > 0 ? Math.PI / 2 : -Math.PI / 2, mode: 'walk', t: 0, ph: 0, said: {}, pauseT: 0, stride: 0, clock: 0 }); cons.root.visible = true; updateCons(0, dir); }
+  // step 3: the watchman on the main road. Faces north (lantern sweeping up the road), then turns his back for a few seconds
+  function updateWatch(dt) {
+    C.t += dt; C.clock += dt; C.moving = false;
+    const goal = C.facing === 'away' ? 0.15 : Math.PI;
+    C.h += dAng(goal, C.h) * Math.min(1, dt * 4.5);
+    C.amp = C.facing === 'away' ? 0.3 : 0.42;
+    C.x = WATCH.x; C.z = WATCH.z;
+    C.ph += dt * 1.2;
+    lanternFrame();
+  }
+  const spawnWatch = () => { Object.assign(C, { x: WATCH.x, z: WATCH.z, h: Math.PI, by: Math.PI, mode: 'watch', t: 0, ph: 0, said: {}, stride: 0, clock: 0, R: WATCH_R, amp: 0.42, moving: false, facing: 'north' }); cons.root.visible = true; lanternFrame(); };
+  const spawnPatrol = () => { Object.assign(C, { x: ALLEY_X, z: -14.2, h: Math.PI, by: Math.PI, mode: 'scan0', t: 0, ph: 0, said: {}, stride: 0, clock: 0, R: BEAM.R, amp: 0.8, pauseT: 2.2, moving: false }); cons.root.visible = true; lanternFrame(); };
+  function spawnDrunk() {
+    let best = 0, bd = -1; LOOP.forEach(([x, z], i) => { const d = Math.hypot(x - player.pos.x, z - player.pos.z); if (d > bd) { bd = d; best = i; } });
+    Object.assign(D, { seg: (best + 1) % LOOP.length, bx: LOOP[best][0], bz: LOOP[best][1], mode: 'walk', t: 0, ph: 0, said: {}, pauseT: 0, stride: 0 }); drunk.root.visible = true; updateDrunk(0);
+  }
   const hideActors = () => { D.mode = C.mode = 'off'; drunk.root.visible = cons.root.visible = beam.fan.visible = beam.cone.visible = false; };
 
   // ---- the steps ----
   function mentor(line, ms = 3800) { c.radioNow([line, ms]); }
   function objectives() {
     const s = T.step;
-    return [{ text: '荷車の陰でしゃがむ（C）', done: s > 1 }, { text: '巡査から、樽に隠れる（E）', done: s > 2 },
-      { text: '28番地まで走る（Shift）', done: s > 3 }, { text: '表札と郵便受けを調べる（E）', done: false }];
+    return [{ text: '屋台の陰でしゃがみ、市場の南の路地へ（C）', done: s > 1 }, { text: '巡査から、路地の樽に隠れる（E）', done: s > 2 },
+      { text: '巡査が背を向けたら、高架まで走る（Shift）', done: s > 3 }, { text: '28番地の表札と郵便受けを調べる（E）', done: false }];
   }
   function setStep(n) { T.step = n; T.t = 0; T.seen = 0; T.sub = ''; c.objectives(); }
   function begin() {
     T.on = true; T.clock = 0; hideActors(); T.hint = null; hud.tutKey(null);
-    props.slice(0, 5).forEach(o => { o.visible = true; }); setColl(true); setHits([barrelHit], true);
-    setStep(1); T.sub = 'wait';
+    setColl(true); setHits([barrelHit], true);
+    setStep(1); T.sub = 'wait'; T.cue1 = 9;
+    frontBits.forEach(o => { o.visible = false; });
   }
   function cueStep1() {
-    T.sub = 'drunk'; spawnDrunk(); key('<kbd>C</kbd> しゃがむ ― 荷車の陰で');
-    c.radio('誰か来る。そこの荷車の陰でしゃがめ（C）。……見られるな。', 4200);
+    T.sub = 'drunk'; spawnDrunk(); key('<kbd>C</kbd> しゃがむ ― 屋台や荷車の陰を通って、南の路地へ');
+    mentor('誰か来る。屋台や荷車の陰でしゃがめ（C）。……見られるな。市場の南、路地まで抜けろ。', 4600);
   }
   function startStep2() {
-    setStep(2); T.sub = 'pre'; key(null);
+    setStep(2); T.sub = 'pre'; key(null); hideActors();
+    mentor('……いいぞ。気づかれていない。その路地に入れ。', 3000);
   }
   function cueStep2() {
-    T.sub = 'cons'; spawnCons(4.5, -1); key('<kbd>E</kbd> 樽に隠れる ― しゃがむだけでは見つかる');
+    T.sub = 'cons'; spawnPatrol(); key('<kbd>E</kbd> 樽に隠れる ― しゃがむだけでは見つかる');
     mentor('巡査だ。しゃがむだけじゃ見つかる。そこの樽に隠れろ（E）');
   }
   function startStep3(retry) {
-    setStep(3); T.sub = 'go'; hideActors();
+    setStep(3); T.sub = retry ? 'wait' : 'walk'; T.t3 = 0; T.said3 = !!retry; key(null); hideActors();
     if (retry) { leaveHideSilently(); player.place(SPOT[3].x, SPOT[3].z, SPOT[3].yaw); player.crouch = false; player.eye = 1.55; }
-    key('<kbd>Shift</kbd> 走る ― 巡査が戻る前に28番地へ');
-    mentor('巡査が去った。今だ、走れ（Shift）！ 28番地の前まで。', 4200);
+    spawnWatch();
+    if (retry) { key('<kbd>Shift</kbd> 走る ― 向きを変えた隙に、高架のアーチまで'); mentor('……もう一度だ。向きを変えた隙に、一気に走れ。', 3600); }
+    else mentor('路地の出口まで進め。……大通りに、もう一人いる。', 3600);
   }
   function startStep4() {
     setStep(4); T.sub = 'inspect'; hideActors(); setHits([plateHit, boxHit], true); frontBits.forEach(o => { o.visible = true; });
     key('<kbd>E</kbd> 表札と郵便受けを調べる');
-    mentor('よし、間に合ったな。玄関の表札と、郵便受けを調べろ（E）。', 4200);
+    mentor('よし、抜けたな。高架の先、28番地の表札と、郵便受けを調べろ（E）。', 4200);
   }
   function finish() {
     T.on = false; T.step = 5; key(null); tutorialDone(true); setHits([barrelHit, plateHit, boxHit], false);
@@ -188,17 +214,22 @@ export function createTutorial(c) {
     c.radio('練習は終わりだ。あとは梯子で屋根にのぼれ。……行け、新入り。', 4200);
     key('<kbd>Tab</kbd> 帳簿'); setTimeout(() => { if (!T.on) key(null); }, 9000);
   }
-  // while the player is in the barrel the camera sits inside its hoops: hide the barrel mesh for that view only (the bands were its hoops / rim)
   let inBarrel = false;
-  const barrelInside = (on) => { if (on) { inBarrel = true; barrel.group.visible = false; } else if (inBarrel) { inBarrel = false; barrel.group.visible = true; } };
+  const barrelInside = (on) => { if (on) { inBarrel = true; barrel.group.visible = false; } else if (inBarrel) { inBarrel = false; barrel.group.visible = T.on; } };
   function leaveHideSilently() { if (G.hide) c.leaveHide(true); }
+  // the few real tutorial meshes are only drawn where they could be seen
+  function placeProps() {
+    const px = player.pos.x, pz = player.pos.z;
+    barrow.group.visible = T.on && pz < -40 && px < -20;
+    if (!inBarrel) barrel.group.visible = T.on && px < -40 && pz > -62 && pz < 0;
+  }
 
   // ---- failing: a line, a fade, back to the start of the step ----
   function fail(who) {
     if (G.state !== 'play') return;
     T.who = who; T.failT = 0; T.hidFail = !!player.hidden; G.state = 'tutfail'; player.keys = {}; G.eHeld = false; hud.prompt(null); hud.ring(0); key(null);
     const a = who === 'drunk' ? D : C, n = who === 'drunk' ? drunk : cons;
-    a.h = Math.atan2(player.pos.x - a.x, player.pos.z - a.z); placeActor(n, a); if (who === 'cons') { C.by = C.h; }
+    a.h = Math.atan2(player.pos.x - a.x, player.pos.z - a.z); placeActor(n, a); if (who === 'cons') { C.by = C.h; C.amp = 0; lanternFrame(); }
     if (who === 'drunk') { say('酔っぱらい', 'おお？ サンタだぁ〜 ひっく', 3000); A.hiccup(); }
     else say('巡査', T.hidFail ? 'ん？ この樽、妙に重いな……' : 'おい、そこの赤いの！', 3000);
   }
@@ -215,37 +246,39 @@ export function createTutorial(c) {
     if (T.step === 1) { hideActors(); player.place(SPOT[1].x, SPOT[1].z, SPOT[1].yaw); T.t = 0; T.sub = 'wait'; T.seen = 0; T.cue1 = 6.5; }
     else if (T.step === 2) { hideActors(); player.place(SPOT[2].x, SPOT[2].z, SPOT[2].yaw); T.t = 0; T.sub = 'pre'; T.seen = 0; }
     else if (T.step === 3) { startStep3(true); return; }
-    c.radio(T.step === 1 ? '見つかったか。……もう一度だ。荷車の陰で、しゃがめ（C）。' : T.step === 2 ? '落ち着け。もう一度だ。しゃがむだけでは足りない。樽に隠れろ（E）。' : '……もう一度だ。', 3800);
+    c.radio(T.step === 1 ? '見つかったか。……もう一度だ。屋台や荷車の陰で、しゃがめ（C）。' : '落ち着け。もう一度だ。しゃがむだけでは足りない。樽に隠れろ（E）。', 3800);
   }
 
   // ---- per frame (only while G.state === 'play' on the street) ----
   function update(dt) {
+    placeProps();
     if (!T.on) return;
     T.t += dt;
-    const s = T.step;
+    const s = T.step, px = player.pos.x, pz = player.pos.z;
     if (s === 1) {
-      if (T.sub === 'wait' && T.t >= (T.cue1 || 8.5)) cueStep1();
+      if (T.sub === 'wait' && T.t >= (T.cue1 || 9)) cueStep1();
       else if (T.sub === 'drunk') {
-        const done = updateDrunk(dt);
+        updateDrunk(dt);
         if (drunkSees()) T.seen += dt; else T.seen = Math.max(0, T.seen - dt * 1.5);
         if (T.seen > 0.45) { fail('drunk'); return; }
-        if (done) startStep2();
-        else if (D.mode === 'walk' && D.x < -12 && !T.hinted1 && player.crouch) T.hinted1 = true;
+        if (pz > ALLEY_IN_Z && pz < -40 && px > -57.4 && px < -52.6) startStep2();
       }
     } else if (s === 2) {
       if (T.sub === 'pre' && T.t >= 1.6) cueStep2();
       else if (T.sub === 'cons') {
-        const done = updateCons(dt, -1);
+        const done = updatePatrol(dt);
         if (constableSees()) T.seen += dt; else T.seen = Math.max(0, T.seen - dt * 1.5);
         if (T.seen > 0.35) { fail('cons'); return; }
         if (done) startStep3(false);
       }
     } else if (s === 3) {
-      if (player.pos.x >= ZONE_X && player.pos.z > -3.2) { startStep4(); return; }
-      // he comes back under the arch a moment before the window ends (heading east, lantern first)
-      if (T.t >= WINDOW - 1.8 && C.mode === 'off') spawnCons(EXIT_X + 0.5, 1);
-      if (C.mode === 'walk') { updateCons(dt, 1); if (constableSees()) T.seen += dt; else T.seen = Math.max(0, T.seen - dt * 1.5); if (T.seen > 0.35) { fail('cons'); return; } }
-      if (T.t >= WINDOW) fail('cons');
+      if (px >= ARCH_X && Math.abs(pz + 2.3) < 2.4) { startStep4(); return; }
+      updateWatch(dt);
+      if (constableSees()) T.seen += dt; else T.seen = Math.max(0, T.seen - dt * 1.5);
+      if (T.seen > 0.35) { fail('cons'); return; }
+      if (T.sub === 'walk' && px >= -37.2 && pz > -16) { T.sub = 'wait'; T.t3 = 0; C.facing = 'north'; mentor('見ろ。ランタンの光が、通りを掃いている。あの男が背を向けたら、高架のアーチまで走れ。', 4600); key('<kbd>Shift</kbd> 走る ― 向きを変えた隙に、高架のアーチまで'); }
+      else if (T.sub === 'wait') { T.t3 += dt; if (T.t3 >= (T.said3 ? 3.5 : 5.5)) { T.sub = 'go'; T.t3 = 0; C.facing = 'away'; T.said3 = true; mentor('今だ、走れ（Shift）！', 2400); } }
+      else if (T.sub === 'go') { T.t3 += dt; if (T.t3 >= WINDOW) { T.sub = 'wait'; T.t3 = 0; C.facing = 'north'; } }
     }
   }
 
@@ -255,12 +288,12 @@ export function createTutorial(c) {
     if (which === 'plate') { hud.toast('真鍮の表札　<b>J. HARTLEY</b><br>ハートリー家の家だ。', 3600); T.plate = true; return; }
     c.showLetter('ハートリーさま方\nエミリー（7さい）へ\n教会学校より\nクリスマスの お菓子を\nお届けします<small>聖メアリー教会</small>', () => { c.writeStreetLine(); finish(); });
   }
-  function skipAll() { T.on = false; T.step = 5; hideActors(); setHits([barrelHit, plateHit, boxHit], false); key(null); }
+  function skipAll() { T.on = false; T.step = 5; hideActors(); setHits([barrelHit, plateHit, boxHit], false); key(null); props.forEach(o => { o.visible = false; }); }
 
   return {
-    T, M, D, C, covers, barrelHide, props, begin, barrelInside, update, failFrame, objectives, inspect, skipAll, fail, key, setStep, startStep2, startStep3, startStep4, cueStep1, cueStep2, drunkSees, constableSees,
+    T, M, D, C, covers, barrelHide, props, begin, barrelInside, update, failFrame, objectives, inspect, skipAll, fail, key, setStep, startStep2, startStep3, startStep4, cueStep1, cueStep2, drunkSees, constableSees, placeProps,
     get on() { return T.on; }, get step() { return T.step; },
     stats() { return { drunk: drunk.tris, cons: cons.tris, barrow: barrow.tris, barrel: barrel.tris }; },
-    zone: ZONE_X, window: WINDOW, spots: SPOT, BARROW, BARREL,
+    zone: ARCH_X, window: WINDOW, spots: SPOT, BARROW, BARREL, LOOP, MOUTH, WATCH,
   };
 }
