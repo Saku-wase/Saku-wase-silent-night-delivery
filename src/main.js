@@ -848,14 +848,14 @@ function frame(now) {
       if (dx * dx + dz * dz < 64) { _fr.setFromProjectionMatrix(_pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); near = _fr.intersectsBox(_hb); }
     }
     // near-only mode: just the ground-floor front room shell (meshes with z < NEAR_Z) so the sash shows curtains/lamp/back wall without paying for the whole house
-    const frontOnly = !inHouse && near && !(player.pos.x > -0.5 && player.pos.x < 11.5 && player.pos.z > -1.0 && player.pos.z < 11.5);
+    const frontOnly = !inHouse && near && !(player.pos.x > -0.5 && player.pos.x < 11.5 && player.pos.z > -0.3 && player.pos.z < 11.5);
     if (frontOnly !== _frontMode) {
       if (!_far) { _far = []; const bb = new THREE.Box3(), add = (o) => { if (!o.visible) return; bb.setFromObject(o); if (!(bb.min.z < (bb.min.y > 2.8 ? 1.6 : NEAR_Z) && bb.min.x < 4.7 && bb.max.y < 6.2)) _far.push(o); };
         interior.children.forEach(c => { if (c === level.root) c.children.forEach(add); else add(c); }); }
       _far.forEach(o => { o.visible = !frontOnly; }); _frontMode = frontOnly;
     }
     if (inHouse !== _inShadow) { _inShadow = inHouse; for (const k in lights) { const l = lights[k]; if (l.isLight && l.castShadow) { l.shadow.autoUpdate = inHouse; l.shadow.needsUpdate = inHouse; } } }   // outside the house the (zero-intensity) shadow lights stop re-rendering shadow maps
-    interior.visible = inHouse || near || (player.pos.x > -0.5 && player.pos.x < 11.5 && player.pos.z > -1.0 && player.pos.z < 11.5);
+    interior.visible = inHouse || near || (player.pos.x > -0.5 && player.pos.x < 11.5 && player.pos.z > -0.3 && player.pos.z < 11.5);
     for (const k in lights) { const l = lights[k]; if (k === 'amb' || !l.isLight) continue; if (l.userData.i0 === undefined) l.userData.i0 = l.intensity; if (!inHouse) l.intensity = 0; else if (k !== 'fire' && k !== 'tree' && k !== 'nursery') l.intensity = l.userData.i0; }
   }
   for (const k in level.doors) level.doors[k].update(dt);

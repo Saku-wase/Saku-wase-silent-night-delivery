@@ -92,7 +92,7 @@ function shadeBrick(g, tone, wet) {
 
 // ---------- chunk: a merged piece of world with its own visibility rule ----------
 export class Chunk {
-  constructor(name, vis, mats) { this.name = name; this.vis = vis; this.mats = mats; this.buf = {}; this.group = new THREE.Group(); this.group.name = name; this.halos = []; this.colliders = []; this.chimneys = []; this.tris = 0; }
+  constructor(name, vis, mats) { this.name = name; this.vis = vis; this.mats = mats; this.buf = {}; this.group = new THREE.Group(); this.group.name = name; this.halos = []; this.halos2 = []; this.colliders = []; this.chimneys = []; this.tris = 0; }
   put(key, g, hex = 0x808080, o = {}) {
     if (g.index) g = g.toNonIndexed();
     for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
@@ -113,6 +113,7 @@ export class Chunk {
   plane(key, g, x, y, z, hex) { g.translate(x, y, z); this.put(key, g, hex); }
   solid(x0, z0, x1, z1, y1 = 30) { this.colliders.push({ x0, x1, z0, z1, y0: 0, y1 }); }
   halo(x, y, z) { this.halos.push(x, y, z); }
+  halo2(x, y, z) { this.halos2.push(x, y, z); }   // small dim halo (garland / stall lanterns)
   flush(parent) {
     for (const k in this.buf) {
       const g = mergeGeometries(this.buf[k]); if (!g) continue;
@@ -123,6 +124,10 @@ export class Chunk {
     if (this.halos.length) {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.halos, 3)); g.computeBoundingSphere();
       const p = new THREE.Points(g, this.mats.halo); p.renderOrder = 4; this.group.add(p);
+    }
+    if (this.halos2.length) {
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.halos2, 3)); g.computeBoundingSphere();
+      const p = new THREE.Points(g, this.mats.haloSm || this.mats.halo); p.renderOrder = 4; this.group.add(p);
     }
     SN.flush(this.group);
     this.buf = {}; parent.add(this.group); return this;
@@ -295,7 +300,7 @@ export const P = {
       const t = (i + 0.5) / n, px = x0 + dx * t, pz = z0 + dz * t, py = y - sag * Math.sin(t * Math.PI) - 0.28;
       c.box('lampG', px - 0.08, py - 0.1, pz - 0.08, px + 0.08, py + 0.1, pz + 0.08, 0); c.box('vc', px - 0.1, py + 0.1, pz - 0.1, px + 0.1, py + 0.14, pz + 0.1, 0x14120e);
       c.box('vc', px - 0.005, py + 0.14, pz - 0.005, px + 0.005, py + 0.28, pz + 0.005, 0x2a2218);
-      if (i % 2 === 0) c.halo(px, py, pz);
+      if (i % 3 === 0) (c.halo2 || c.halo).call(c, px, py, pz);
     }
   },
   trough(c, x, z, ry = 0) {

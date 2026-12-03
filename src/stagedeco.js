@@ -85,6 +85,7 @@ export function extendMats(M) {
   M.fascia = new THREE.MeshLambertMaterial({ map: fasciaAtlas, emissive: 0xffffff, emissiveMap: fasciaAtlas, emissiveIntensity: 0.4, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   M.addSoft = new THREE.MeshBasicMaterial({ map: poolTex, color: 0xffa860, blending: THREE.AdditiveBlending, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
   M.addFaint = new THREE.MeshBasicMaterial({ map: poolTex, color: 0xffa860, blending: THREE.AdditiveBlending, transparent: true, opacity: 0.26, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+  M.haloSm = M.halo.clone(); M.haloSm.size = 0.75; M.haloSm.opacity = 0.4;
   return M;
 }
 
@@ -213,9 +214,9 @@ export function lanternString(c, x0, y0, z0, x1, y1, z1, o = {}) {
   const cols = o.cols || [0xff8a3a, 0xffc060, 0xe85a3a, 0xf4e2a0, 0xff9a50];
   for (let i = 0; i < n; i++) {
     const t = (i + 0.5) / n, p = at(t);
-    list.push({ x: p[0], y: p[1] - 0.26, z: p[2], s: 0.8 + hash(i, x0 + z1) * 0.5, col: cols[(i + Math.floor(Math.abs(x0))) % cols.length] });
+    list.push({ x: p[0], y: p[1] - 0.26, z: p[2], s: 0.8 + hash(i, x0 + z1) * 0.5, col: (i + Math.floor(Math.abs(x0))) % 2 === 1 ? 0x3c2c1e : cols[(i + Math.floor(Math.abs(x0))) % cols.length] });
     const g = new THREE.BoxGeometry(0.01, 0.2, 0.01); g.translate(p[0], p[1] - 0.1, p[2]); c.put('vc', g, 0x2a2218);
-    if (i % 3 === 1) c.halo(p[0], p[1] - 0.27, p[2]);
+    if (n >= 4 ? i === Math.floor(n / 2) : i === 0) c.halo2(p[0], p[1] - 0.27, p[2]);
   }
   if (o.bunting) {   // pennants between the lanterns: double-sided triangles hung from the rope
     const cl = [0x6a2a24, 0x2a4a3a, 0x8a7a3a, 0x2a3a5a, 0x7a5a2a], m = Math.round(len / 0.5);
@@ -231,12 +232,12 @@ export function lanternString(c, x0, y0, z0, x1, y1, z1, o = {}) {
 }
 function finishLanterns(c) {
   const list = lanternTargets.get(c); if (!list || !list.length) return;
-  const g = new THREE.IcosahedronGeometry(0.17, 1); g.scale(1, 1.25, 1);
+  const g = new THREE.IcosahedronGeometry(0.15, 1); g.scale(1, 1.25, 1);
   const m = new THREE.InstancedMesh(g, lanternMat, list.length), M4 = new THREE.Matrix4(), q = new THREE.Quaternion(), col = new THREE.Color();
   list.forEach((l, i) => { M4.compose(new THREE.Vector3(l.x, l.y, l.z), q, new THREE.Vector3(l.s, l.s, l.s)); m.setMatrixAt(i, M4); m.setColorAt(i, col.setHex(l.col)); });
   m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; m.frustumCulled = false; m.name = c.name + ':lanterns'; c.group.add(m);
 }
-const lanternMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+const lanternMat = new THREE.MeshBasicMaterial({ color: 0xa0a0a0 });
 
 // ============================================================ laundry
 const U_TIME = { value: 0 };
@@ -330,6 +331,20 @@ export function groundBreakup(c, o) {
     if (o.keepOut(x, z)) continue;
     decal(c, x, z, 0.7 + 2.4 * hash(i, seed + 5), 0.45 + 0.5 * hash(i + 2, seed), hash(i, 9) * 3.14, 0.0055 + (i % 6) * 0.0016, tones[i % tones.length], 6 + (i % 3));
   }
+  // old snow lying in the open: pale irregular patches under the tones (gives the dark ground something to read against)
+  for (let i = 0; i < 34; i++) {
+    const x = x0 + W * hash(i, seed + 40), z = z0 + D * hash(seed + 41, i); if (o.keepOut(x, z) || inBox(c, x, z, 0.3)) continue;
+    decal(c, x, z, 0.6 + 1.0 * hash(i, seed + 42), 0.45 + 0.4 * hash(i, seed + 43), hash(i, 44) * 3.14, 0.0035 + (i % 4) * 0.0009, [0x5c626d, 0x6a707b, 0x50565f][i % 3], 7 + (i % 3));
+  }
+  // footprint trails across the snow: alternating dark prints with a pale rim, three trails that cross the square
+  for (const [ax, az, bx, bz] of o.trails || []) {
+    const L = Math.hypot(bx - ax, bz - az), n = Math.floor(L / 0.62), ry = Math.atan2(bx - ax, bz - az);
+    for (let i = 0; i < n; i++) {
+      const t = i / n, side = i % 2 ? 1 : -1, wob = Math.sin(t * 9 + ax) * 0.5, x = ax + (bx - ax) * t + Math.cos(ry) * (side * 0.14 + wob), z = az + (bz - az) * t - Math.sin(ry) * (side * 0.14 + wob);
+      if (o.keepOut(x, z) || inBox(c, x, z, 0.1)) continue;
+      decal(c, x, z, 0.17, 1.9, ry + (side * 0.12), 0.0155, 0x80868f, 6); decal(c, x, z, 0.12, 1.8, ry + (side * 0.12), 0.0165, 0x1a1712, 6);
+    }
+  }
   // wheel ruts: two parallel dark grooves with pale snow ridges either side, running from the road entrance across the square
   for (const [ax, az, bx, bz, bend] of o.ruts || []) {
     const n = 22;
@@ -346,12 +361,12 @@ export function groundBreakup(c, o) {
     }
   }
   // dirty snow piles against the walls and stall legs (grey-brown lumps, merged)
-  const lump = (x, z, r, h) => { const g = new THREE.IcosahedronGeometry(1, 1); g.scale(r, h, r * (0.7 + 0.5 * hash(x, z))); g.rotateY(hash(z, x) * 6.28); g.translate(x, h * 0.2, z); c.put('vc', g, [0xa4a6ac, 0x8c8c90, 0x7e786c, 0x989aa2][Math.floor(hash(x * 3, z) * 4)]); };
+  const lump = (x, z, r, h) => { const g = new THREE.IcosahedronGeometry(1, 1); g.scale(r, h, r * (0.7 + 0.5 * hash(x, z))); g.rotateY(hash(z, x) * 6.28); g.translate(x, h * 0.2, z); c.put('vc', g, [0xd2d6e0, 0xb8bcc8, 0xa8a8a4, 0xc4c8d4][Math.floor(hash(x * 3, z) * 4)]); };
   for (const [wx0, wz0, wx1, wz1, nx, nz] of o.walls || []) {
-    const L = Math.hypot(wx1 - wx0, wz1 - wz0), n = Math.round(L / 1.5);
-    for (let i = 0; i < n; i++) { const t = (i + hash(i, seed + 4)) / n, x = wx0 + (wx1 - wx0) * t + nx * (0.25 + 0.2 * hash(i, 2)), z = wz0 + (wz1 - wz0) * t + nz * (0.25 + 0.2 * hash(i, 3)); if (o.keepOut(x, z) || inBox(c, x, z, 0.05)) continue; if (hash(i, seed) < 0.35) continue; lump(x, z, 0.35 + 0.5 * hash(i, seed + 8), 0.14 + 0.16 * hash(i + 5, seed)); }
+    const L = Math.hypot(wx1 - wx0, wz1 - wz0), n = Math.round(L / 0.85);
+    for (let i = 0; i < n; i++) { const t = (i + hash(i, seed + 4)) / n, x = wx0 + (wx1 - wx0) * t + nx * (0.25 + 0.2 * hash(i, 2)), z = wz0 + (wz1 - wz0) * t + nz * (0.25 + 0.2 * hash(i, 3)); if (o.keepOut(x, z) || inBox(c, x, z, 0.05)) continue; if (hash(i, seed) < 0.12) continue; lump(x, z, 0.4 + 0.6 * hash(i, seed + 8), 0.2 + 0.2 * hash(i + 5, seed)); decal(c, x + nx * 0.1, z + nz * 0.1, 0.9 + 0.5 * hash(i, 6), 0.8, hash(i, 7) * 3, 0.0145, 0xb4b8c4, 7); }
   }
-  for (const [sx, sz] of o.stalls || []) for (let k = 0; k < 4; k++) { const a = hash(k, sx) * 6.28, x = sx + Math.cos(a) * 1.3, z = sz + Math.sin(a) * 0.7; if (o.keepOut(x, z) || inBox(c, x, z, 0.05)) continue; lump(x, z, 0.25 + 0.2 * hash(k, sz), 0.1 + 0.08 * hash(sz, k)); }
+  for (const [sx, sz] of o.stalls || []) for (let k = 0; k < 6; k++) { const a = hash(k, sx) * 6.28, x = sx + Math.cos(a) * 1.3, z = sz + Math.sin(a) * 0.7; if (o.keepOut(x, z) || inBox(c, x, z, 0.05)) continue; lump(x, z, 0.35 + 0.25 * hash(k, sz), 0.14 + 0.1 * hash(sz, k)); }
 }
 const itemMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
 // scattered clutter: cabbage leaves, straw, broken crate planks, baskets: four InstancedMeshes (one draw call each) for the whole square
@@ -399,6 +414,8 @@ export function chestnutStand(c, x, z) {
   bx(-0.1, 0.46, 1.0, 1.04, -0.36, 0.36, 0x1a1816);                      // hood
   c.halo(x, 0.62, z); c.halo(x, 0.8, z);
   groundGlow(c, x, 0.139, z, 4.6, 4.2, 'addSoft');
+  groundGlow(c, x, 0.137, z, 12, 9.5, 'addFaint');
+  for (let k = 0; k < 9; k++) { const a = k / 9 * 6.283 + 0.3 * hash(k, 2), r = 2.6 + 1.6 * hash(k, 5); groundGlow(c, x + Math.cos(a) * r, 0.1435, z + Math.sin(a) * r, 0.35 + 0.3 * hash(k, 8), 1.6 + 1.6 * hash(k, 3), 'addSoft', Math.PI / 2 - a); }   // wet-cobble sheen: radial reflection streaks of the fire
   const fl = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3.4).rotateX(-Math.PI / 2), emberMat.clone()); fl.position.set(x, 0.142, z); fl.name = 'emberFlicker';
   fl.onBeforeRender = () => { const t = now(); fl.material.opacity = 0.55 + 0.2 * Math.sin(t * 7.1) * Math.sin(t * 3.3) + 0.08 * Math.sin(t * 17.0); };
   c.group.add(fl);
@@ -428,7 +445,7 @@ function emberPoints(c, x, y, z) {
 export function hangLantern(c, x, y, z, o = {}) {
   c.box('vc', x - 0.012, y, z - 0.012, x + 0.012, y + 0.3, z + 0.012, 0x14110d);
   c.box('lampG', x - 0.07, y - 0.2, z - 0.07, x + 0.07, y, z + 0.07, 0); c.box('vc', x - 0.09, y, z - 0.09, x + 0.09, y + 0.04, z + 0.09, 0x14110d); c.box('vc', x - 0.08, y - 0.24, z - 0.08, x + 0.08, y - 0.2, z + 0.08, 0x14110d);
-  c.halo(x, y - 0.1, z);
+  c.halo2(x, y - 0.1, z);
   groundGlow(c, x + (o.dx || 0), 0.136, z + (o.dz || 0.6), o.pool || 3.2, o.pool || 3.2, 'addSoft');
 }
 // chimney smoke for every chimney recorded by facade() in this chunk
@@ -452,34 +469,34 @@ export function skyline(scene) {
     g = g.index ? g.toNonIndexed() : g; const p = g.attributes.position, o = pos.length / 3, cb = col3(hb), ct = col3(ht);
     for (let i = 0; i < p.count; i++) { pos.push(p.getX(i), p.getY(i), p.getZ(i)); const t = Math.min(1, Math.max(0, (p.getY(i) - y0) / Math.max(1, y1 - y0))); col.push(cb[0] + (ct[0] - cb[0]) * t, cb[1] + (ct[1] - cb[1]) * t, cb[2] + (ct[2] - cb[2]) * t); idx.push(o + i); }
   };
-  const layers = [   // radius, base colour (haze) / top colour, height range, blocks
-    { r: 76, hb: 0x4a5266, ht: 0x2e3850, h: [16, 36], n: 46, chim: 0.5 },
-    { r: 64, hb: 0x2a3144, ht: 0x1c2436, h: [15, 34], n: 40, chim: 0.5 },
-    { r: 53, hb: 0x161b28, ht: 0x0f131d, h: [14, 30], n: 34, chim: 0.4 },
+  const layers = [   // radius, base colour (haze) / top colour, height range (3-4 storeys + pitched roof), blocks. Far layers: only a touch paler/bluer than the near roofs
+    { r: 76, hb: 0x2b3246, ht: 0x1a2030, h: [9.5, 14], n: 56, chim: 0.7 },
+    { r: 64, hb: 0x1c2232, ht: 0x131825, h: [9, 13.5], n: 48, chim: 0.7 },
+    { r: 53, hb: 0x10141d, ht: 0x0b0e15, h: [8.5, 13], n: 42, chim: 0.6 },
   ];
+  const prism = (w, d, rh) => { const sh = new THREE.Shape(); sh.moveTo(-d / 2, 0); sh.lineTo(d / 2, 0); sh.lineTo(0, rh); sh.closePath(); const g = new THREE.ExtrudeGeometry(sh, { depth: w, bevelEnabled: false }); g.translate(0, 0, -w / 2); g.rotateY(Math.PI / 2); return g; };
   layers.forEach((L, li) => {
     for (let i = 0; i < L.n; i++) {
-      const a = (i + 0.5 * hash(i, li)) / L.n * Math.PI * 2, w = (2 * Math.PI * L.r / L.n) * (0.85 + 0.45 * hash(i, li + 4)), h = L.h[0] + (L.h[1] - L.h[0]) * hash(i, li + 9), d = 5 + 5 * hash(li, i);
+      const a = (i + 0.5 * hash(i, li)) / L.n * Math.PI * 2, w = (2 * Math.PI * L.r / L.n) * (0.9 + 0.3 * hash(i, li + 4)), h = L.h[0] + (L.h[1] - L.h[0]) * hash(i, li + 9), d = 6 + 3 * hash(li, i);
       const cx = Math.sin(a) * L.r, cz = Math.cos(a) * L.r, rot = a;   // local x = along the ring tangent
       addBox(-w / 2, -4, -d / 2, w / 2, h, d / 2, rot, cx, cz, L.hb, L.ht);
-      // roof: gable (triangular prism) or flat parapet
-      if (hash(i, li + 20) < 0.6) { const g = new THREE.CylinderGeometry(0.01, d * 0.62, d * 0.55, 4, 1); g.rotateY(Math.PI / 4); g.scale(w / (d * 0.9), 1, 1); g.translate(0, h + d * 0.275, 0); g.rotateY(rot); g.translate(cx, 0, cz); push(g, L.ht, L.ht, h, h + d * 0.55); }
-      if (li < 2) for (let k = 0; k < 6; k++) {   // a few warm windows (vertex colour, no lights): small boxes on the face towards the centre
-        if (hash(i * 5 + k, li + 60) > 0.45) continue;
-        const wx = (hash(i + k, li + 70) - 0.5) * w * 0.8, wy = 1 + (h - 3) * hash(k, i + li * 9);
-        addBox(wx - 0.5, wy, -d / 2 - 0.2, wx + 0.5, wy + 1.3, -d / 2, rot, cx, cz, 0xd09848, 0xb07a34);
+      const rh = d * (0.32 + 0.2 * hash(i, li + 22)), pr = prism(w * 1.02, d * 1.04, rh); pr.translate(0, h, 0); pr.rotateY(rot); pr.translate(cx, 0, cz); push(pr, L.ht, L.ht, h, h + rh);   // pitched roof, ridge along the terrace
+      if (li < 2) for (let k = 0; k < 4; k++) {   // a few dim warm windows (vertex colour, no lights): small boxes on the face towards the centre
+        if (hash(i * 5 + k, li + 60) > 0.3) continue;
+        const wx = (hash(i + k, li + 70) - 0.5) * w * 0.8, wy = 1.5 + (h - 4) * hash(k, i + li * 9);
+        addBox(wx - 0.4, wy, -d / 2 - 0.2, wx + 0.4, wy + 1.1, -d / 2, rot, cx, cz, 0x7a5a30, 0x5e4426);
       }
-      const nc = hash(i, li + 31) < L.chim ? 1 + Math.floor(hash(i, li + 40) * 3) : 0;
-      for (let k = 0; k < nc; k++) {   // chimney stack + pots
-        const lx = (hash(i * 7 + k, li) - 0.5) * w * 0.8, sh = 3 + 3 * hash(i + k, li + 50), cw = 1.1 + 0.5 * hash(k, i);
-        addBox(lx - cw / 2, h - 1, -cw / 2, lx + cw / 2, h + sh, cw / 2, rot, cx, cz, L.ht, L.ht);
-        for (const dx of [-0.28, 0.28]) { const g = new THREE.CylinderGeometry(0.28, 0.24, 0.9 + 0.5 * hash(k, i + dx), 6); g.translate(lx + dx * cw, h + sh + 0.5, 0); g.rotateY(rot); g.translate(cx, 0, cz); push(g, L.ht, L.ht, h + sh, h + sh + 1); }
+      const nc = hash(i, li + 31) < L.chim ? 1 + Math.floor(hash(i, li + 40) * 2.4) : 0;
+      for (let k = 0; k < nc; k++) {   // chimney stack + pots, rising 1-3 m above the ridge
+        const lx = (hash(i * 7 + k, li) - 0.5) * w * 0.8, top = h + rh + 1 + 2 * hash(i + k, li + 50), cw = 0.9 + 0.4 * hash(k, i);
+        addBox(lx - cw / 2, h - 1, -cw / 2, lx + cw / 2, top, cw / 2, rot, cx, cz, L.ht, L.ht);
+        for (const dx of [-0.25, 0.25]) { const g = new THREE.CylinderGeometry(0.24, 0.2, 0.8 + 0.4 * hash(k, i + dx), 6); g.translate(lx + dx * cw, top + 0.4, 0); g.rotateY(rot); g.translate(cx, 0, cz); push(g, L.ht, L.ht, top, top + 1); }
       }
     }
   });
   // church: nave + tower + tall spire (and a smaller steeple elsewhere)
   const church = (ang, r, S) => {
-    const cx = Math.sin(ang) * r, cz = Math.cos(ang) * r, hb = 0x2a3144, ht = 0x1a2132;
+    const cx = Math.sin(ang) * r, cz = Math.cos(ang) * r, hb = 0x1c2232, ht = 0x121724;
     addBox(-9 * S, -4, -4 * S, 9 * S, 11 * S, 4 * S, ang, cx, cz, hb, ht);                         // nave
     addBox(-3.2 * S, -4, -3.2 * S, 3.2 * S, 27 * S, 3.2 * S, ang, cx, cz, hb, ht);                    // tower
     const sp = new THREE.ConeGeometry(2.7 * S, 22 * S, 8); sp.translate(0, 27 * S + 11 * S, 0); sp.rotateY(ang); sp.translate(cx, 0, cz); push(sp, ht, ht, 27 * S, 49 * S);   // spire
@@ -488,8 +505,8 @@ export function skyline(scene) {
     const cb = new THREE.BoxGeometry(1.3 * S, 0.2 * S, 0.2 * S); cb.translate(0, 49 * S + 1.7 * S, 0); cb.rotateY(ang); cb.translate(cx, 0, cz); push(cb, ht, ht, 49 * S, 52 * S);
   };
   // tall factory chimneys (1888 East End): slim tapering stacks that rise above the nearer roofs
-  [[0.3, 1, 44], [1.1, 0, 52], [2.0, 1, 38], [2.9, 0, 48], [3.7, 1, 42], [4.6, 0, 55], [5.5, 1, 40], [0.75, 2, 36]].forEach(([ang, li, hh], i) => {
-    const r = [74, 66, 58][li], cx = Math.sin(ang) * r, cz = Math.cos(ang) * r, hb = [0x4a5266, 0x2a3144, 0x161b28][li], ht = [0x2e3850, 0x1c2436, 0x0f131d][li];
+  [[0.3, 1, 36], [1.7, 0, 40], [3.4, 1, 34], [5.0, 0, 38]].forEach(([ang, li, hh], i) => {
+    const r = [74, 66, 58][li], cx = Math.sin(ang) * r, cz = Math.cos(ang) * r, hb = [0x2b3246, 0x1c2232, 0x10141d][li], ht = [0x1a2030, 0x131825, 0x0b0e15][li];
     const g = new THREE.CylinderGeometry(0.9, 1.6, hh + 4, 8); g.translate(0, (hh - 4) / 2, 0); g.translate(cx, 0, cz); push(g, hb, ht, -4, hh);
     const rim = new THREE.CylinderGeometry(1.15, 0.95, 0.8, 8); rim.translate(cx, hh + 0.4, cz); push(rim, ht, ht, hh, hh + 1);
   });

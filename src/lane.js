@@ -88,7 +88,7 @@ function billsTex() {   // layered torn bills, one 256x256 atlas
     const cols = ['#cfc4a4', '#b8ac8a', '#d8d0b8'];
     [[10, 14, 110, 150], [96, 40, 120, 170], [40, 120, 100, 124]].forEach(([x, y, w, h], k) => {
       g.fillStyle = cols[k]; g.beginPath(); g.moveTo(x, y); for (let i = 1; i <= 8; i++) g.lineTo(x + w * i / 8, y + (i % 2 ? 0 : 5 + rnd() * 8)); g.lineTo(x + w, y + h); for (let i = 7; i >= 0; i--) g.lineTo(x + w * i / 8, y + h - (i % 2 ? 0 : 4 + rnd() * 10)); g.fill();
-      g.fillStyle = '#1a1410'; g.textAlign = 'center'; g.font = `24px ${FONT.frak}`; g.fillText(['Reward', 'Wanted', 'Notice'][k], x + w / 2, y + 28);
+      g.fillStyle = '#1a1410'; g.textAlign = 'center'; const wd = ['Reward', 'Wanted', 'Notice'][k]; fitFont(g, wd, FONT.frak, 24, w - 30); g.textBaseline = 'alphabetic'; g.fillText(wd, x + w / 2, y + 30);
       for (let yy = y + 38; yy < y + h - 10; yy += 8) g.fillRect(x + 10, yy, w - 20 - (yy % 16), 2);
       g.fillStyle = 'rgba(40,30,16,.3)'; for (let i = 0; i < 6; i++) g.fillRect(x + rnd() * w, y + rnd() * h, 14 + rnd() * 20, 8 + rnd() * 14);
     });

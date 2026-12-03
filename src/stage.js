@@ -179,10 +179,10 @@ export function buildStage(scene, colliders, interact) {
     const stallLamp = (x, z, ry, lx) => { const cs = Math.cos(ry), sn = Math.sin(ry), wx = x + lx * cs + 0.55 * sn, wz = z - lx * sn + 0.55 * cs; D.hangLantern(c, wx, 1.95, wz, { dx: sn * 0.5, dz: cs * 0.5, pool: 3.0 }); };
     [[-53.2, -78.7, 0], [-43, -78.8, 0], [-70.3, -60, Math.PI / 2]].forEach(([x, z, ry]) => [-0.75, 0.75].forEach(lx => stallLamp(x, z, ry, lx)));
     [[-60, -78.8, 0], [-66, -78.6, 0], [-70.2, -66, Math.PI / 2]].forEach(([x, z, ry]) => stallLamp(x, z, ry, 0.5));
-    [-68, -61, -52, -44.5, -38].forEach((x, i) => D.lanternString(c, x, 7.2, -80.9, x + (i % 2 ? 0.8 : -0.8), 7.2, -52.1, { n: 9, sag: 2.3 + 0.2 * (i % 3), bunting: i % 2 === 0 }));
+    [-68, -61, -52, -44.5, -38].forEach((x, i) => D.lanternString(c, x, 7.2, -80.9, x + (i % 2 ? 0.8 : -0.8), 7.2, -52.1, { n: 4, sag: 2.3 + 0.2 * (i % 3), bunting: i % 2 === 0 }));
     const KEEP = (x, z) => z > -56.5 || x > -35.2;
     const stallsAll = [[-66, -78.6], [-60, -78.8], [-70.2, -66], [-53.2, -78.7], [-43, -78.8], [-70.3, -60], [-36.2, -66], [-62.5, -61.5]];
-    D.groundBreakup(c, { x0: -71.5, x1: -35, z0: -80.5, z1: -56.5, seed: 5, keepOut: KEEP, stalls: stallsAll, walls: [[-71.5, -81, -35, -81, 0, 1], [-72, -80, -72, -57, 1, 0]], ruts: [[-35, -74.5, -62, -64, 0.4], [-35, -58.5, -64, -67, 1.8]] });
+    D.groundBreakup(c, { x0: -71.5, x1: -35, z0: -80.5, z1: -56.5, seed: 5, keepOut: KEEP, stalls: stallsAll, walls: [[-71.5, -81, -35, -81, 0, 1], [-72, -80, -72, -57, 1, 0]], ruts: [[-35, -74.5, -62, -64, 0.4], [-35, -58.5, -64, -67, 1.8]], trails: [[-35.5, -77, -50.6, -68.4], [-70, -62, -53.5, -66.2], [-45, -57.5, -66, -76]] });
     D.clutter(c, { x0: -71.5, x1: -35, z0: -80.5, z1: -56.5, seed: 9, keepOut: KEEP });
     // lamps: two lit, one dead
     lampAt(c, -38.2, -66.5, { pool: 7 }); lampAt(c, -67, -75, { pool: 6 }); lampAt(c, -52.6, -53.4, { pool: 6 }); lampAt(c, -60, -68, { lit: false });
