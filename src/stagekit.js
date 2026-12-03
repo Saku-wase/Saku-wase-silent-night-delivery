@@ -6,6 +6,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { pbr } from './pbr.js';
 import { tex } from './textures.js';
 import * as SN from './snow.js';
+import { FONT, fitFont } from './fonts.js';
 
 export const hash = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 export const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -35,14 +36,14 @@ const signAtlas = tex(1024, 256, (g, w, h) => {
   SIGN_PAL.forEach(([bg, fg], i) => {
     const x = (i % 4) * 256, y = Math.floor(i / 4) * 64;
     g.fillStyle = bg; g.fillRect(x, y, 256, 64); g.strokeStyle = fg; g.globalAlpha = 0.8; g.lineWidth = 2; g.strokeRect(x + 4, y + 4, 248, 56); g.globalAlpha = 1;
-    g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; const t = SIGNS[i]; g.font = 'bold ' + (t.length > 14 ? 24 : t.length > 9 ? 30 : 36) + 'px Georgia, serif'; g.fillText(t, x + 128, y + 34);
+    g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; const t = SIGNS[i]; fitFont(g, t, FONT.fell, 40, 232); g.fillText(t, x + 128, y + 33);
   });
 });
 export function signTexture(lines, w = 256, h = 96, bg = '#10201a', fg = '#e8d9a0') {
   return tex(w, h, (g) => {
     g.fillStyle = bg; g.fillRect(0, 0, w, h); g.strokeStyle = fg; g.lineWidth = 3; g.strokeRect(5, 5, w - 10, h - 10);
     g.fillStyle = fg; g.textAlign = 'center'; const n = lines.length;
-    lines.forEach((t, i) => { g.font = (i === 0 ? 'bold ' + Math.floor(h * 0.4 / (n > 1 ? 1.2 : 0.9)) : Math.floor(h * 0.24)) + 'px Georgia, serif'; g.fillText(t, w / 2, h * (n > 1 ? 0.42 + i * 0.32 : 0.62)); });
+    lines.forEach((t, i) => { fitFont(g, t, FONT.fell, Math.floor(h * (i === 0 ? 0.46 : 0.26) / (i === 0 && n === 1 ? 0.9 : 1.1)), w - 22); g.fillText(t, w / 2, h * (n > 1 ? 0.42 + i * 0.32 : 0.62)); });
   });
 }
 

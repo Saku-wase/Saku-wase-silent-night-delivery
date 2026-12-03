@@ -99,21 +99,33 @@ def build():
             g.write(f'  {key!r}: "data:font/woff2;base64,{b}",\n')
         g.write('};\n')
 
+def canvas_strings():
+    """string literals passed to fillText/strokeText in src/ (for the report only: the check below scans every character of src/ anyway)"""
+    out = set()
+    for f in glob.glob(os.path.join(ROOT, 'src', '**', '*.js'), recursive=True):
+        if '.generated.' in f: continue
+        for m in re.finditer(r"(?:fillText|strokeText)\(\s*(['\"`])(.*?)\1", open(f, encoding='utf8').read()): out.add(m.group(2))
+    return out
+
 def check():
     from fontTools.ttLib import TTFont
-    src = {c for c in source_chars() if is_jp(c)}
+    allsrc = source_chars()
+    cv = ''.join(canvas_strings())
+    print(f'canvas strings scanned: {len(canvas_strings())} literals, {len({c for c in cv if ord(c) > 127})} non-ASCII chars (all non-ASCII chars of src/ are checked, canvas ones included)')
     bad = 0; absent = 0
     for key, (d, fn, out, grp, ren) in FONTS.items():
-        if grp != 'jp': continue
+        # Japanese fonts must cover every Japanese char; the Latin faces must cover every non-ASCII Latin-range char (ASCII is always in the base set)
+        src = {c for c in allsrc if is_jp(c)} if grp == 'jp' else {c for c in allsrc if 127 < ord(c) < 0x3000}
         cm = TTFont(os.path.join(OUT, out)).getBestCmap()
-        miss = sorted(c for c in src if ord(c) not in cm)
+        miss = sorted(c for c in src | {chr(i) for i in range(0x20, 0x7F)} if ord(c) not in cm) if grp == 'latin' else sorted(c for c in src if ord(c) not in cm)
         orig = TTFont(fetch(d, fn)).getBestCmap() if miss else {}
         drop = [c for c in miss if ord(c) in orig]
         gone = [c for c in miss if ord(c) not in orig]
         for c in drop: print(f'MISSING {key}: U+{ord(c):04X} {c} (in the original font, dropped from the subset)')
-        for c in gone: print(f'note    {key}: U+{ord(c):04X} {c} has no glyph in the original font either (falls back to the next family in the stack)')
+        if grp == 'jp':
+            for c in gone: print(f'note    {key}: U+{ord(c):04X} {c} has no glyph in the original font either (falls back to the next family in the stack)')
         bad += len(drop); absent += len(gone)
-        print(f'{key}: {len(src)} Japanese chars in source, {len(drop)} missing from subset, {len(gone)} absent from original')
+        print(f'{key}: {len(src)} {"Japanese" if grp == "jp" else "non-ASCII Latin"} chars in source, {len(drop)} missing from subset, {len(gone)} absent from original')
     print('TOTAL MISSING:', bad)
     return 1 if bad else 0
 

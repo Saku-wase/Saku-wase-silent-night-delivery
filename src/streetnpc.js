@@ -3,6 +3,7 @@
 // only a handful of shader programs, all of which exist in the scene from the start (prewarmed with everything else).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { FONT, fitFont } from './fonts.js';
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
 // one flat-coloured, transformed, non-indexed piece (position + normal + colour only, so every piece merges)
@@ -180,6 +181,6 @@ export function buildBarrel(M) {
 export function nameplateTex() {
   const c = document.createElement('canvas'); c.width = 128; c.height = 64; const g = c.getContext('2d');
   g.fillStyle = '#8f6f2c'; g.fillRect(0, 0, 128, 64); g.strokeStyle = '#5a4416'; g.lineWidth = 3; g.strokeRect(3, 3, 122, 58);
-  g.fillStyle = '#e0c070'; g.fillRect(5, 5, 118, 2); g.fillStyle = '#2a1c08'; g.textAlign = 'center'; g.font = 'bold 20px Georgia, serif'; g.fillText('J. HARTLEY', 64, 32); g.font = '13px Georgia, serif'; g.fillText('No. 28', 64, 52);
+  g.fillStyle = '#e0c070'; g.fillRect(5, 5, 118, 2); g.fillStyle = '#2a1c08'; g.textAlign = 'center'; fitFont(g, 'J. HARTLEY', FONT.fell, 26, 104); g.fillText('J. HARTLEY', 64, 33); g.font = `italic 17px ${FONT.fell}`; g.fillText('No. 28', 64, 53);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }

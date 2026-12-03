@@ -26,3 +26,21 @@ export function loadFonts() {
   } catch (e) { ready = Promise.resolve(false); }
   return ready;
 }
+
+// Top-level await: every module that imports this file (all the canvas-texture painters) is evaluated only after the faces are decoded,
+// so no in-world canvas ever bakes in a fallback font on the first frame.
+await loadFonts();
+
+// canvas font stacks (UI uses the same faces through CSS)
+export const FONT = {
+  fell: '"IM Fell DW Pica","Times New Roman",serif',      // English signage / bills (regular + italic only: never ask for bold)
+  frak: '"UnifrakturMaguntia","IM Fell DW Pica",serif',   // blackletter headline words
+  antique: '"Zen Antique","Yu Mincho","Hiragino Mincho ProN",serif',   // Japanese signage
+  hand: '"New Tegomin","Yu Mincho","Hiragino Mincho ProN",serif',      // handwriting
+};
+// set g.font to `${style} ${size}px family`, shrinking size until the text is at most maxW wide; returns the size used
+export function fitFont(g, text, family, size, maxW, style = '') {
+  let s = size;
+  for (; s > 4; s -= 1) { g.font = `${style ? style + ' ' : ''}${s}px ${family}`; if (g.measureText(text).width <= maxW) break; }
+  return s;
+}

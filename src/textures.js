@@ -1,5 +1,6 @@
 // Procedural canvas textures (no image files, no licensing questions).
 import * as THREE from 'three';
+import { FONT } from './fonts.js';
 
 let seed = 7;
 export const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -359,7 +360,7 @@ export const scrawlTex = () => tex(512, 512, (g, w, h) => {
   const scribble = (x0, y0, x1, y1, n, col, lw) => { const pts = []; for (let i = 0; i < n; i++) pts.push([i % 2 ? x1 : x0, y0 + (y1 - y0) * i / (n - 1)]); stroke(pts, col, lw); };
   // "DON'T GO DOWN" in wobbly red crayon capitals
   g.fillStyle = RED; g.strokeStyle = RED; g.textBaseline = 'alphabetic';
-  const word = (s, x, y, size) => { g.font = `bold ${size}px "Comic Sans MS","Chalkboard SE",cursive`; for (const ch of s) { g.save(); g.translate(x, y + (rnd() - 0.5) * 8); g.rotate((rnd() - 0.5) * 0.28); g.fillText(ch, 0, 0); g.lineWidth = 2; g.strokeText(ch, 1, 1); g.restore(); x += g.measureText(ch).width * (0.92 + rnd() * 0.18); } };
+  const word = (s, x, y, size) => { g.font = `${size}px ${FONT.hand}`; for (const ch of s) { g.save(); g.translate(x, y + (rnd() - 0.5) * 8); g.rotate((rnd() - 0.5) * 0.28); g.fillText(ch, 0, 0); g.lineWidth = 2; g.strokeText(ch, 1, 1); g.restore(); x += g.measureText(ch).width * (0.92 + rnd() * 0.18); } };
   word("DON'T GO", 34, 82, 76); word('DOWN', 60, 168, 86);
   stroke([[360, 100], [362, 170], [364, 232]], RED, 9); stroke([[330, 200], [363, 238], [396, 196]], RED, 9);   // arrow pointing down
   // stick family, chalk: tall, small, tiny, holding hands
@@ -392,7 +393,7 @@ export const keepOutTex = () => tex(256, 128, (g, w, h) => {
   g.fillStyle = '#6a4c2c'; g.fillRect(0, 0, w, h);
   for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(${rnd() < .5 ? '110,80,48' : '30,18,8'},.25)`; g.fillRect(rnd() * w, rnd() * h, 30 + rnd() * 90, 1.5); }
   g.fillStyle = '#c9bfa4'; g.fillRect(10, 12, w - 20, h - 24);
-  g.fillStyle = '#9a1c18'; g.font = 'bold 54px Georgia,serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('KEEP', w / 2, 44); g.fillText('OUT', w / 2, 92);
+  g.fillStyle = '#9a1c18'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `70px ${FONT.fell}`; g.fillText('KEEP', w / 2, 44); g.fillText('OUT', w / 2, 92);
   g.fillStyle = 'rgba(0,0,0,.45)'; for (const [x, y] of [[20, 22], [w - 20, 22], [20, h - 22], [w - 20, h - 22]]) { g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill(); }
   g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(0,0,0,${rnd() * 0.5})`; g.fillRect(rnd() * w, rnd() * h, 2, 1 + rnd() * 3); } g.globalCompositeOperation = 'source-over';
 });

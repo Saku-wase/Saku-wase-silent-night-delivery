@@ -8,6 +8,7 @@ import { tex, rnd } from './textures.js';
 import { pbr, metricBox, metricUV, soot } from './pbr.js';
 import { buildClutter } from './clutter.js';
 import * as SN from './snow.js';
+import { FONT, fitFont } from './fonts.js';
 
 export const LANE_Z = -4.6;   // property line of the far side
 
@@ -38,7 +39,7 @@ function signMat(L) {
   const t = tex(1024, 512, (g, w) => SIGN_NAMES.forEach((text, r) => {
     const h = 128; g.save(); g.translate(0, r * h); g.fillStyle = '#1d140c'; g.fillRect(0, 0, w, h); g.fillStyle = '#7a5a22'; g.fillRect(0, 0, w, 8); g.fillRect(0, h - 8, w, 8);
     g.strokeStyle = '#7a5a22'; g.lineWidth = 3; g.strokeRect(14, 14, w - 28, h - 28);
-    g.fillStyle = '#d8b46a'; g.font = 'bold 76px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text.split('').join(' '), w / 2, h / 2 + 4); g.restore();
+    g.fillStyle = '#d8b46a'; g.textAlign = 'center'; g.textBaseline = 'middle'; const sp = text.split('').join(' '); fitFont(g, sp, FONT.fell, 92, w - 90); g.fillText(sp, w / 2, h / 2 + 4); g.restore();
   }));
   return (signAtlas = L({ map: t, emissive: 0x6a5030, emissiveMap: t, emissiveIntensity: 0.45, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
 }
@@ -48,8 +49,8 @@ export function roundSign(text) {
     g.scale(256 / 48, 256 / 48);
     g.fillStyle = '#0d0d0f'; g.beginPath(); g.arc(24, 24, 23, 0, 7); g.fill();
     g.strokeStyle = '#8a6a2a'; g.lineWidth = 2; g.beginPath(); g.arc(24, 24, 20, 0, 7); g.stroke();
-    g.fillStyle = '#cfae6a'; g.font = 'bold 8px Georgia, serif'; g.textAlign = 'center';
-    text.split('|').forEach((t, i, a) => g.fillText(t, 24, 26 + (i - (a.length - 1) / 2) * 10));
+    g.fillStyle = '#cfae6a'; g.textAlign = 'center';
+    text.split('|').forEach((t, i, a) => { fitFont(g, t, FONT.fell, 9, 34); g.fillText(t, 24, 27 + (i - (a.length - 1) / 2) * 10); });
   });
 }
 // leaded diamond-quarry casement glass; lit = warm candle glow
@@ -64,7 +65,7 @@ function leadedTex(lit) {
 }
 function paintedSign(text, w, h) {   // flaking brewery lettering on brick (alpha)
   return tex(1024, 128, (g, cw, ch) => {
-    g.fillStyle = '#c9c0a8'; g.font = 'bold 84px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, cw / 2, ch / 2);
+    g.fillStyle = '#c9c0a8'; g.textAlign = 'center'; g.textBaseline = 'middle'; fitFont(g, text, FONT.fell, 100, cw - 60); g.fillText(text, cw / 2, ch / 2);
     g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 160; i++) { g.fillStyle = `rgba(0,0,0,${0.4 + rnd() * 0.6})`; g.fillRect(rnd() * cw, rnd() * ch, 3 + rnd() * 16, 2 + rnd() * 8); }
   });
 }
@@ -74,8 +75,8 @@ function stainTex() {
 // 1888 police bill posted on the walls
 export const policeNotice = tex(32, 44, (g) => {
   g.fillStyle = '#d8ceb4'; g.fillRect(0, 0, 32, 44); g.fillStyle = 'rgba(0,0,0,.15)'; for (let i = 0; i < 30; i++) g.fillRect(rnd() * 32, rnd() * 44, 2, 2);
-  g.fillStyle = '#1a1410'; g.font = 'bold 6px Georgia, serif'; g.textAlign = 'center';
-  g.fillText('POLICE', 16, 8); g.fillText('NOTICE', 16, 15); g.font = '4px Georgia, serif';
+  g.fillStyle = '#1a1410'; g.font = `7px ${FONT.fell}`; g.textAlign = 'center';
+  g.fillText('POLICE', 16, 8); g.fillText('NOTICE', 16, 15); g.font = `4px ${FONT.fell}`;
   for (let y = 21; y < 40; y += 4) g.fillRect(5, y, 22 - (y % 8), 1);
   g.fillStyle = '#7a1a1a'; g.fillRect(4, 40, 24, 1);
   g.fillStyle = 'rgba(40,28,14,.5)'; g.fillRect(0, 0, 32, 1); g.fillRect(0, 43, 32, 1); g.fillRect(0, 0, 1, 44); g.fillRect(31, 0, 1, 44);   // darker paste margin
@@ -87,14 +88,14 @@ function billsTex() {   // layered torn bills, one 256x256 atlas
     const cols = ['#cfc4a4', '#b8ac8a', '#d8d0b8'];
     [[10, 14, 110, 150], [96, 40, 120, 170], [40, 120, 100, 124]].forEach(([x, y, w, h], k) => {
       g.fillStyle = cols[k]; g.beginPath(); g.moveTo(x, y); for (let i = 1; i <= 8; i++) g.lineTo(x + w * i / 8, y + (i % 2 ? 0 : 5 + rnd() * 8)); g.lineTo(x + w, y + h); for (let i = 7; i >= 0; i--) g.lineTo(x + w * i / 8, y + h - (i % 2 ? 0 : 4 + rnd() * 10)); g.fill();
-      g.fillStyle = '#1a1410'; g.font = 'bold 16px Georgia, serif'; g.textAlign = 'center'; g.fillText(['REWARD', 'WANTED', 'NOTICE'][k], x + w / 2, y + 26);
+      g.fillStyle = '#1a1410'; g.textAlign = 'center'; g.font = `24px ${FONT.frak}`; g.fillText(['Reward', 'Wanted', 'Notice'][k], x + w / 2, y + 28);
       for (let yy = y + 38; yy < y + h - 10; yy += 8) g.fillRect(x + 10, yy, w - 20 - (yy % 16), 2);
       g.fillStyle = 'rgba(40,30,16,.3)'; for (let i = 0; i < 6; i++) g.fillRect(x + rnd() * w, y + rnd() * h, 14 + rnd() * 20, 8 + rnd() * 14);
     });
   });
 }
 function lodgingTex() {
-  return tex(256, 64, (g, w, h) => { g.fillStyle = '#2a2018'; g.fillRect(0, 0, w, h); g.strokeStyle = '#a89870'; g.lineWidth = 2; g.strokeRect(4, 4, w - 8, h - 8); g.fillStyle = '#d0c090'; g.font = 'bold 26px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('LODGINGS 4d', w / 2, h / 2 + 2);
+  return tex(256, 64, (g, w, h) => { g.fillStyle = '#2a2018'; g.fillRect(0, 0, w, h); g.strokeStyle = '#a89870'; g.lineWidth = 2; g.strokeRect(4, 4, w - 8, h - 8); g.fillStyle = '#d0c090'; g.textAlign = 'center'; g.textBaseline = 'middle'; fitFont(g, 'LODGINGS 4d', FONT.fell, 34, w - 36); g.fillText('LODGINGS 4d', w / 2, h / 2 + 2);
     g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 40; i++) { g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(rnd() * w, rnd() * h, 2 + rnd() * 8, 1 + rnd() * 4); } });
 }
 const glowTex = () => tex(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 1, 32, 32, 31); r.addColorStop(0, 'rgba(255,200,120,.8)'); r.addColorStop(1, 'rgba(255,160,60,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { pbr, metricBox } from './pbr.js';
 import { tex, rnd } from './textures.js';
+import { FONT } from './fonts.js';
 
 const L = (o) => new THREE.MeshLambertMaterial(o);
 const ni = (g) => { const r = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(r.attributes)) if (!['position', 'normal', 'uv'].includes(k)) r.deleteAttribute(k); return r; };
@@ -176,7 +177,7 @@ export function buildClutter(scene) {
     for (let l = 0; l < 3; l++) {
       const x0 = rnd() * 30, y0 = rnd() * 40 + l * 30, x1 = w - rnd() * 30, y1 = h - rnd() * 40 - (2 - l) * 20; g.fillStyle = papers[(seed + l) % 4]; g.beginPath(); g.moveTo(x0, y0);
       for (let x = x0; x < x1; x += 14) g.lineTo(x, y0 + rnd() * 8); for (let y = y0; y < y1; y += 14) g.lineTo(x1 - rnd() * 8, y); for (let x = x1; x > x0; x -= 14) g.lineTo(x, y1 - rnd() * 8); for (let y = y1; y > y0; y -= 14) g.lineTo(x0 + rnd() * 8, y); g.closePath(); g.fill();
-      g.fillStyle = 'rgba(20,14,8,.8)'; g.font = 'bold 34px Georgia, serif'; g.textAlign = 'center'; g.fillText(['WANTED', 'NOTICE', 'REWARD'][(seed + l) % 3], w / 2, y0 + 50 + l * 4);
+      g.fillStyle = 'rgba(20,14,8,.8)'; g.textAlign = 'center'; g.font = `50px ${FONT.frak}`; g.fillText(['Wanted', 'Notice', 'Reward'][(seed + l) % 3], w / 2, y0 + 54 + l * 4);
       for (let y = y0 + 70; y < y1 - 20; y += 16) g.fillRect(x0 + 24, y, (x1 - x0) - 48 - rnd() * 60, 5);
     }
     g.fillStyle = 'rgba(60,40,20,.25)'; for (let i = 0; i < 6; i++) g.fillRect(rnd() * w, 0, 6 + rnd() * 10, h);

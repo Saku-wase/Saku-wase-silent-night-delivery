@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { tex, rnd } from './textures.js';
+import { FONT, fitFont } from './fonts.js';
 import { pbr, metricBox, metricUV } from './pbr.js';
 import { W, HW, FL2 } from './level.js';
 import * as SN from './snow.js';
@@ -270,7 +271,7 @@ float rvn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh2(
     else { SN.slab(w + 0.04, 0.11, cx, yt + 0.232, Fz + 0.04, { ry: Math.PI }); const n = Math.max(3, Math.round(w / 0.105)), bw = (w + 0.06) / n; for (let k = 0; k < n; k++) put('brick', BG(bw - 0.006, 0.23, 0.12), a - 0.03 + bw * (k + 0.5), yt + 0.115, Fz + 0.04); }
     streaks.push([a - 0.08, yb], [b + 0.08, yb]);
   }
-  const roomsTex = canv(128, 86, (g, w, h) => { g.fillStyle = '#c9b88a'; g.fillRect(0, 0, w, h); g.strokeStyle = '#6a5a3a'; g.lineWidth = 2; g.strokeRect(4, 4, w - 8, h - 8); g.fillStyle = '#1e1810'; g.font = 'bold 22px Georgia'; g.textAlign = 'center'; g.fillText('ROOMS', w / 2, 36); g.fillText('TO LET', w / 2, 64); });
+  const roomsTex = canv(128, 86, (g, w, h) => { g.fillStyle = '#c9b88a'; g.fillRect(0, 0, w, h); g.strokeStyle = '#6a5a3a'; g.lineWidth = 2; g.strokeRect(4, 4, w - 8, h - 8); g.fillStyle = '#1e1810'; g.textAlign = 'center'; g.font = `28px ${FONT.fell}`; g.fillText('ROOMS', w / 2, 38); g.fillText('TO LET', w / 2, 67); });
   const crackTex = canv(256, 256, (g, w, h) => {
     g.save(); g.translate(188, 176); g.rotate(-0.12); g.fillStyle = 'rgba(30,26,18,.9)'; g.beginPath(); g.moveTo(-42, -40); g.lineTo(-10, -48); g.lineTo(18, -38); g.lineTo(44, -44); g.lineTo(38, -6); g.lineTo(46, 22); g.lineTo(30, 46); g.lineTo(2, 38); g.lineTo(-26, 48); g.lineTo(-40, 20); g.lineTo(-34, -8); g.closePath(); g.fill();
     g.fillStyle = 'rgba(176,164,128,.95)'; g.beginPath(); g.moveTo(-38, -36); g.lineTo(-8, -43); g.lineTo(16, -33); g.lineTo(40, -39); g.lineTo(33, -4); g.lineTo(41, 20); g.lineTo(27, 41); g.lineTo(2, 33); g.lineTo(-24, 43); g.lineTo(-36, 18); g.lineTo(-30, -8); g.closePath(); g.fill();
@@ -349,7 +350,7 @@ float rvn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh2(
       g.fillStyle = 'rgba(20,10,4,.55)'; g.fillRect(0, h * 0.12, w, 12); g.fillRect(40, h * 0.3, 90, 70); g.fillRect(w - 150, h * 0.28, 110, 80);
       const fr = g.createLinearGradient(0, h * 0.5, 0, h); fr.addColorStop(0, 'rgba(170,120,60,.0)'); fr.addColorStop(0.1, '#9a7240'); fr.addColorStop(1, '#6a4620'); g.fillStyle = fr; g.fillRect(0, h * 0.5, w, h * 0.5);
             g.fillStyle = 'rgba(255,240,210,.3)'; g.fillRect(20, 20, w - 40, 5); g.fillRect(20, h - 26, w - 40, 5);
-      g.fillStyle = 'rgba(40,24,10,.8)'; g.font = 'bold 54px Georgia'; g.textAlign = 'center'; g.fillText('PUBLIC  BAR', w / 2, h * 0.76);
+      g.fillStyle = 'rgba(40,24,10,.8)'; g.textAlign = 'center'; fitFont(g, 'PUBLIC  BAR', FONT.fell, 62, w - 80); g.fillText('PUBLIC  BAR', w / 2, h * 0.76);
     });
     put(G, BG(W, 3.2, 0.3), cx, 1.6, -0.45);
     [[0.17, 0.3], [2.6, 0.44], [5.18, 0.5]].forEach(([dx, pw]) => {
@@ -363,7 +364,7 @@ float rvn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh2(
       put(G, BG(ww, 0.07, 0.07), wx, 2.26, zf - 0.035); put(G, BG(ww, 0.07, 0.07), wx, 1.0, zf - 0.035); put(G, BG(ww, 0.05, 0.07), wx, 1.88, zf - 0.035);
       [-1, 1].forEach(s => put(G, BG(0.045, 1.2, 0.06), wx + s * ww / 6, 1.26, zf - 0.04)); put(G, BG(0.045, 0.34, 0.06), wx, 2.07, zf - 0.04);
     });
-    const st = canv(1024, 128, (g, w, h) => { g.fillStyle = '#0e1a12'; g.fillRect(0, 0, w, h); g.strokeStyle = '#b8924a'; g.lineWidth = 3; g.strokeRect(10, 10, w - 20, h - 20); g.font = 'bold 84px Georgia'; g.textAlign = 'center'; g.fillStyle = 'rgba(0,0,0,.7)'; g.fillText('THE  BELL', w / 2 + 3, 93); const gr = g.createLinearGradient(0, 28, 0, 100); gr.addColorStop(0, '#f2d890'); gr.addColorStop(1, '#a8802c'); g.fillStyle = gr; g.fillText('THE  BELL', w / 2, 90); });
+    const st = canv(1024, 128, (g, w, h) => { g.fillStyle = '#0e1a12'; g.fillRect(0, 0, w, h); g.strokeStyle = '#b8924a'; g.lineWidth = 3; g.strokeRect(10, 10, w - 20, h - 20); g.textAlign = 'center'; g.textBaseline = 'alphabetic'; fitFont(g, 'THE  BELL', FONT.fell, 96, w - 120); g.fillStyle = 'rgba(0,0,0,.7)'; g.fillText('THE  BELL', w / 2 + 3, 93); const gr = g.createLinearGradient(0, 28, 0, 100); gr.addColorStop(0, '#f2d890'); gr.addColorStop(1, '#a8802c'); g.fillStyle = gr; g.fillText('THE  BELL', w / 2, 90); });
     put(G, BG(W - 0.2, 0.6, 0.1), cx, 2.93, zf - 0.05);
     const fa = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.34, 0.5).rotateY(Math.PI), L({ map: st, emissive: 0x6a5030, emissiveMap: st, emissiveIntensity: 0.6 })); fa.position.set(cx, 2.93, zf - 0.102); scene.add(fa);
     put('brass', BG(W - 0.2, 0.025, 0.11), cx, 2.63, zf - 0.055); put('brass', BG(W - 0.2, 0.025, 0.11), cx, 3.23, zf - 0.055);
@@ -448,7 +449,7 @@ float rvn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh2(
   pipe(0.18, 6.0); pipe(10.82, 6.0);
   const door = box(1.0, 2.3, 0.06, inv, 5.5, 1.15, -0.32, true);
   door.userData.action = 'front_out'; door.userData.label = '28番地の玄関'; interact.push(door);
-  const plate = tex(32, 16, (g) => { g.fillStyle = '#8a6a2a'; g.fillRect(0, 0, 32, 16); g.fillStyle = '#1a120c'; g.font = 'bold 12px serif'; g.fillText('28', 9, 13); });
+  const plate = tex(256, 128, (g, w, h) => { g.fillStyle = '#8a6a2a'; g.fillRect(0, 0, w, h); g.strokeStyle = '#5a4416'; g.lineWidth = 6; g.strokeRect(6, 6, w - 12, h - 12); g.fillStyle = 'rgba(255,230,150,.25)'; g.fillRect(8, 8, w - 16, 4); g.fillStyle = '#1a120c'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `84px ${FONT.fell}`; g.fillText('28', w / 2, h / 2 + 6); });
   const np = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.15), L({ map: plate })); np.position.set(5.5, 2.45, -0.345); np.rotation.y = Math.PI; scene.add(np);
 
   // wreaths (torus 8x16 + bow + berries), merged
@@ -488,8 +489,8 @@ float rvn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh2(
     const sack = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 6), soot); sack.scale.set(1, 0.7, 0.9); sack.position.set(sx + 1.5, 0.2, sz - 0.1); stash.add(sack);
     for (let k = 0; k < 3; k++) { const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 1.7, 5), wood); stick.position.set(sx - 0.7 - k * 0.12, 0.85, sz - 0.5 + 0.1 * k); stick.rotation.z = 0.12 + 0.03 * k; stash.add(stick);
       const bristle = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.07, 0.22, 8), soot); bristle.position.set(sx - 0.7 - k * 0.12 - 0.1, 1.7, sz - 0.5 + 0.1 * k); stash.add(bristle); }
-    const notice = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.24), L({ map: tex(64, 48, (g) => { g.fillStyle = '#c8bc98'; g.fillRect(0, 0, 64, 48); g.fillStyle = '#2a1e14'; g.font = 'bold 11px serif'; g.fillText('本日', 6, 18); g.fillText('煙突掃除', 6, 36); }) }));
-    notice.position.set(sx + 1.0, 1.35, LANE_Z + 0.07); stash.add(notice);
+    const notice = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.24), L({ map: tex(256, 192, (g, w, h) => { g.fillStyle = '#c8bc98'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(60,40,20,.5)'; g.lineWidth = 3; g.strokeRect(8, 8, w - 16, h - 16); g.fillStyle = '#2a1e14'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `46px ${FONT.antique}`; g.fillText('本日', w / 2, 62); fitFont(g, '煙突掃除', FONT.antique, 52, w - 34); g.fillText('煙突掃除', w / 2, 128); }) }));
+    notice.position.set(sx + 0.7, 1.35, LANE_Z + 0.31); stash.add(notice);   // on the wall face (the facade stands at z -4.29 here; at +0.07 the notice was buried in the wall)
     const take = box(2.0, 2.0, 1.6, B({ visible: false }), sx + 0.2, 1.0, sz); take.userData.action = 'ladder_take'; take.userData.label = '梯子'; interact.push(take);
     stash.userData = { take, ladder: m, x: sx, z: sz };
   }
