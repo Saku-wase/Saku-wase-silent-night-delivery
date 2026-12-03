@@ -8,11 +8,18 @@ export const TUT_START = { x: -30, z: -79, yaw: 3 * Math.PI / 4 };           // 
 export const ROAD = { w0: -34.5, w1: -32.4, e0: -25.6, e1: -21.3, z0: -81, z1: 25, cx: -29 };
 export const BARROW = { x: -40, z: -72, hx: 0.75, hz: 0.5, h: 1.2 };         // tutorial prop (moved here from the lane)
 export const BARREL = { x: -56.0, z: -30.5, r: 0.52 };                        // alley hide spot
+// Step 1 layout: the drunk stands in front of the alley mouth, inside a walled "pocket" (x -59..-51, z -57..-52) that is open to the north only.
+// His view covers the whole square (150 deg, 18 m), so a standing player is always seen; only a crouched player behind low cover (his line of sight is
+// blocked at crouch eye height) is not. The cover line runs from the start side (NE) to the pocket: c0 is the big one next to the opening, its shadow is the safe lane.
+export const DRUNK_POST = { x: -55, z: -54.5, h: Math.PI, half: 1.31, range: 18, doze: 8 };
+export const POCKET = { x0: -59, x1: -51, zN: -57, zS: -52 };
 export const MARKET_COVERS = [                                                 // low cover for the crouching test (box + height), matched by the props built below
-  { id: 'stallA', x0: -42.7, x1: -40.3, z0: -62.4, z1: -61.6, h: 1.05 },
-  { id: 'stallB', x0: -59.7, x1: -57.3, z0: -65.4, z1: -64.6, h: 1.05 },
-  { id: 'cartC', x0: -54.2, x1: -51.5, z0: -60.9, z1: -60.1, h: 0.85 },
-  { id: 'cratesD', x0: -50.3, x1: -48.7, z0: -54.2, z1: -52.6, h: 1.3 },
+  { id: 'c0', x0: -53.6, x1: -51.2, z0: -57.7, z1: -56.9, h: 1.05 },           // stall counter beside the pocket opening
+  { id: 'c1', x0: -49.5, x1: -47.7, z0: -62.3, z1: -60.5, h: 1.0 },            // crates
+  { id: 'c2', x0: -46.4, x1: -44.0, z0: -65.0, z1: -64.2, h: 1.05 },           // stall counter
+  { id: 'c3', x0: -43.0, x1: -41.2, z0: -68.4, z1: -67.2, h: 0.95 },           // handcart
+  { id: 'wallW', x0: -59.8, x1: -59.0, z0: -57.0, z1: -52.0, h: 1.2 },         // pocket walls (stall counters side-on)
+  { id: 'wallE', x0: -51.0, x1: -50.2, z0: -57.0, z1: -52.0, h: 1.2 },
 ];
 export const MOUTH = { x: -33.4, z: -11 };                                     // where the alley opens on the main road
 export const WATCH = { x: -29, z: 6 };                                         // the second constable
@@ -118,11 +125,13 @@ export function buildStage(scene, colliders, interact) {
     // props: perimeter ruin
     P.stall(c, -66, -78.6, 0, { broken: true }); P.stall(c, -60, -78.8, 0, { cloth: 0x3a4a3a }); P.stall(c, -70.2, -66, Math.PI / 2, { broken: true });
     c.solid(-67.2, -79.3, -64.8, -77.8, 1.2); c.solid(-61.2, -79.5, -58.8, -78.0, 1.2); c.solid(-71, -67.2, -69.4, -64.8, 1.2);
-    P.stall(c, -41, -62, 0, { cloth: 0x6a3a2a });                      // cover A
-    P.stall(c, -58.5, -65, 0, { broken: true });                        // cover B
-    P.cart(c, -53.5, -60.5, 0);                                         // cover C
-    for (let k = 0; k < 3; k++) P.crate(c, -50 + (k % 2) * 0.55, -53.9 + (k === 2 ? 0.25 : 0), 0.6, k * 0.3, k === 2 ? 0.55 : 0);   // cover D
+    P.stall(c, -52.4, -57.3, 0, { cloth: 0x6a3a2a });                  // c0
+    for (let k = 0; k < 3; k++) P.crate(c, -49.0 + (k % 2) * 0.55, -61.6 + (k === 2 ? 0.25 : 0), 0.6, k * 0.3, k === 2 ? 0.55 : 0);   // c1
+    P.stall(c, -45.2, -64.6, 0, { broken: true });                      // c2
+    P.cart(c, -42.1, -67.8, 0.2);                                       // c3
+    P.stall(c, -59.4, -54.5, Math.PI / 2, { broken: true, w: 5.0 }); P.stall(c, -50.6, -54.5, -Math.PI / 2, { broken: true, w: 5.0 });   // pocket walls
     MARKET_COVERS.forEach(v => c.colliders.push({ x0: v.x0, x1: v.x1, z0: v.z0, z1: v.z1, y0: 0, y1: v.h }));
+    P.crate(c, -57.9, -52.7, 0.5, 0.2); c.solid(-58.2, -53.0, -57.6, -52.4, 0.5);   // the drunk's crate and a bottle crate
     P.cart(c, -68, -57, 0.5); c.solid(-69, -58.2, -66.2, -55.8, 1);
     P.crate(c, -70.3, -73, 0.7, 0.2); P.crate(c, -70.2, -72.2, 0.55, 0.5); P.crate(c, -70.2, -73.1, 0.5, 0.1, 0.65); c.solid(-70.9, -73.7, -69.6, -71.9, 1.2);
     P.crate(c, -36.4, -57.6, 0.65, 0.3); P.crate(c, -36.9, -56.8, 0.5, -0.2); P.barrel(c, -36.0, -56.2); c.solid(-37.4, -58.0, -35.4, -55.8, 1.2);
