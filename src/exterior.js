@@ -73,15 +73,7 @@ const skyTex = tex(1024, 256, (g, w, h) => {
   const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, "#1a2230"); gr.addColorStop(0.45, "#1a2740"); gr.addColorStop(0.75, '#222f48'); gr.addColorStop(1, '#27314a');
   g.fillStyle = gr; g.fillRect(0, 0, w, h);
   for (let i = 0; i < 26; i++) { const cx = rnd() * w, cy = 60 + rnd() * 110, rx = 80 + rnd() * 120, ry = 10 + rnd() * 16; for (let k = 0; k < 4; k++) { g.fillStyle = 'rgba(70,86,118,.045)'; g.beginPath(); g.ellipse(cx, cy, rx * (1 - k * 0.2), ry * (1 - k * 0.2), 0, 0, 7); g.fill(); } }   // soft banks (no hard edges)
-  g.fillStyle = '#cfd3cf'; g.beginPath(); g.ellipse(300, 48, 4.5, 9, 0, 0, 7); g.fill();
-  g.fillStyle = 'rgba(200,200,190,.12)'; g.beginPath(); g.ellipse(300, 48, 8, 16, 0, 0, 7); g.fill();
-  g.fillStyle = '#0a0908';
-  for (let x = 0; x < w; x += 14 + rnd() * 20) { const y = 196 + rnd() * 14; g.fillRect(x, y, 16 + rnd() * 20, h - y); g.fillRect(x + 4, y - 6 - rnd() * 6, 4, 10); }
-  [[90, 120], [220, 100], [470, 130], [640, 95], [800, 125], [930, 110]].forEach(([x, top]) => {
-    g.fillStyle = '#0a0908'; g.fillRect(x, top, 7, h - top); g.fillStyle = 'rgba(255,120,40,.5)'; g.fillRect(x, top, 7, 2);
-    g.fillStyle = 'rgba(120,112,100,.09)'; for (let i = 0; i < 6; i++) { g.beginPath(); g.ellipse(x + 4 + i * 10, top - 6 - i * 7, 6 + i * 3, 4 + i * 2, 0, 0, 7); g.fill(); }
-  });
-  g.fillStyle = '#0a0908'; g.beginPath(); g.arc(560, 186, 18, Math.PI, 0); g.fill(); g.fillRect(557, 158, 6, 12);
+  // the moon, the low roofline, chimneys and smoke are real geometry now (stagedeco.skyline): only the soft banks stay in the texture
 });
 
 export function buildExterior(scene, colliders, interact) {

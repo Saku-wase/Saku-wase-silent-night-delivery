@@ -84,6 +84,7 @@ function updateZones(force) {
   puddles.mesh.visible = outside && px > -25 && pz > -20 && pz < 14;
   if (outside) { ext.sky.position.x = px; ext.sky.position.z = pz; } else { ext.sky.position.x = 3; ext.sky.position.z = -5; }
   ext.skyLid.position.x = ext.sky.position.x; ext.skyLid.position.z = ext.sky.position.z;
+  stage.skyline.group.position.set(ext.sky.position.x, 0, ext.sky.position.z); stage.skyline.setMode(outside && px < -22, outside);   // silhouettes / moon / haze follow the sky and share its depth rule
   // on the long route the sky must not write depth: the post pass would put lamp mist on it and the lit shafts read as grey slabs hanging in the sky
   { const far = outside && px < -22; ext.sky.material.depthWrite = !far; ext.skyLid.material.depthWrite = !far; ext.sky.renderOrder = ext.skyLid.renderOrder = far ? -10 : 0; }
   // post-process lamp glow: the 6 slots follow the nearest lamps while out on the long route (stable slots: only the ones that fell out of range are reassigned)

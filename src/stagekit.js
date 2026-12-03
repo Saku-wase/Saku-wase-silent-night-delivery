@@ -92,7 +92,7 @@ function shadeBrick(g, tone, wet) {
 
 // ---------- chunk: a merged piece of world with its own visibility rule ----------
 export class Chunk {
-  constructor(name, vis, mats) { this.name = name; this.vis = vis; this.mats = mats; this.buf = {}; this.group = new THREE.Group(); this.group.name = name; this.halos = []; this.colliders = []; this.tris = 0; }
+  constructor(name, vis, mats) { this.name = name; this.vis = vis; this.mats = mats; this.buf = {}; this.group = new THREE.Group(); this.group.name = name; this.halos = []; this.colliders = []; this.chimneys = []; this.tris = 0; }
   put(key, g, hex = 0x808080, o = {}) {
     if (g.index) g = g.toNonIndexed();
     for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
@@ -117,7 +117,7 @@ export class Chunk {
     for (const k in this.buf) {
       const g = mergeGeometries(this.buf[k]); if (!g) continue;
       const m = new THREE.Mesh(g, this.mats[k]); m.name = this.name + ':' + k; m.matrixAutoUpdate = false;
-      if (k === 'add') m.renderOrder = 2; if (k === 'glassRoof') m.renderOrder = 3;
+      if (k === 'add' || k === 'addSoft' || k === 'addFaint') m.renderOrder = 2; if (k === 'glassRoof') m.renderOrder = 3;
       this.tris += g.attributes.position.count / 3; this.group.add(m);
     }
     if (this.halos.length) {
@@ -151,6 +151,7 @@ export function Frame(c, ox, oz, nx, nz) {
 
 // sash window: glass quad + stone sill and lintel
 export function windowAt(F, u, v, w, h, lit, o = {}) {
+  (F.wins ||= []).push({ u, v, w, h, lit });   // recorded so stagedeco.facadeDetail can dress the windows
   F.quad(lit ? 'glassL' : 'glassD', u - w / 2, v, w, h, 0.02);
   F.box('stone', u - w / 2 - 0.1, u + w / 2 + 0.1, v - 0.11, v, 0, 0.15, 0);
   if (!o.noSnow && hash(u * 3.1, v) < 0.75) F.snow(w + 0.16, 0.13, u, v, 0.08, { pad: true, h: 0.02, step: 0.22 });
@@ -180,7 +181,7 @@ export function awningAt(F, u, w, v, h1, h2, proj = 1.0) {
 
 // door with stone case, fanlight and a step. lit: warm fanlight
 export function doorAt(F, u, w, paint, o = {}) {
-  const h = o.h || 2.2;
+  const h = o.h || 2.2; (F.doors ||= []).push({ u, w });
   F.box('vc', u - w / 2, u + w / 2, 0.12, h, 0, 0.05, paint);
   F.box('vc', u - w / 2 + 0.12, u - 0.04, 0.3, h * 0.48, 0.05, 0.08, 0x1a1410);
   F.box('vc', u + 0.04, u + w / 2 - 0.12, 0.3, h * 0.48, 0.05, 0.08, 0x1a1410);
@@ -217,7 +218,7 @@ export function facade(c, F, len, H, o = {}) {
   F.box('vc', 0, len, H - 0.3, H - 0.18, 0.34, 0.44, 0x1a1c1e);   // gutter
   F.box('vc', -0.04, len + 0.04, H - 0.5, H - 0.46, 0.2, 0.7, 0x121214);  // eaves soffit
   [0.16, len - 0.16].forEach(u => { F.cyl('vc', u, 0.1, H - 0.7, 0.07, 0.045, 0.045, 0x1a1a1a); });
-  if (o.chimneys) { for (let k = 0; k < o.chimneys; k++) { const u = len * (k + 0.5) / o.chimneys + (hash(k, seed) - 0.5) * 1.5; F.box(key, u - 0.5, u + 0.5, H + 0.4, H + 3.2, -1.6, -0.6, 0, { tone: 0.55 }); F.box('stone', u - 0.58, u + 0.58, H + 3.2, H + 3.32, -1.68, -0.52, 0); F.cyl('vc', u - 0.2, H + 3.32, H + 3.7, -1.1, 0.14, 0.12, 0x7a4a2c); F.cyl('vc', u + 0.2, H + 3.32, H + 3.9, -1.1, 0.14, 0.12, 0x7a4a2c); } }
+  if (o.chimneys) { for (let k = 0; k < o.chimneys; k++) { const u = len * (k + 0.5) / o.chimneys + (hash(k, seed) - 0.5) * 1.5; F.box(key, u - 0.5, u + 0.5, H + 0.4, H + 3.2, -1.6, -0.6, 0, { tone: 0.55 }); F.box('stone', u - 0.58, u + 0.58, H + 3.2, H + 3.32, -1.68, -0.52, 0); F.cyl('vc', u - 0.2, H + 3.32, H + 3.7, -1.1, 0.14, 0.12, 0x7a4a2c); F.cyl('vc', u + 0.2, H + 3.32, H + 3.9, -1.1, 0.14, 0.12, 0x7a4a2c); const [cx, cz] = F.pt(u + 0.2, -1.1); c.chimneys.push([cx, cz, H + 3.95]); } }
   F.box('vc', 0, len, H + 0.5, H + 0.62, -2.0, -0.04, 0x16181c);                   // roof lid (seen only when looking up)
   if (o.wreaths) o.wreaths.forEach(([u, v]) => wreathAt(F, u, v));
   if (o.driftY !== undefined) {   // snow heaped at the foot of the wall, broken at the doors

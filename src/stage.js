@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { Chunk, Frame, makeMats, facade, windowAt, doorAt, wreathAt, signTexture, signAt, P, hash } from './stagekit.js';
 import * as SN from './snow.js';
+import * as D from './stagedeco.js';
 
 export const TUT_START = { x: -30, z: -79, yaw: 3 * Math.PI / 4 };           // under the station canopy, looking south-west
 export const ROAD = { w0: -34.5, w1: -32.4, e0: -25.6, e1: -21.3, z0: -81, z1: 25, cx: -29 };
@@ -36,10 +37,10 @@ export const ALLEY_X = -55;                                                    /
 const zsegs = (za, zb, cuts) => { const out = []; let cur = za; [...cuts].sort((a, b) => a[0] - b[0]).forEach(([a, b]) => { if (a > cur) out.push([cur, Math.min(a, zb)]); cur = Math.max(cur, b); }); if (cur < zb) out.push([cur, zb]); return out.filter(([a, b]) => b - a > 0.01); };
 
 export function buildStage(scene, colliders, interact) {
-  const M = makeMats();
+  const M = D.extendMats(makeMats());
   const chunks = [], lamps = [], extras = [];
   const mk = (name, vis) => { const c = new Chunk(name, vis, M); chunks.push(c); return c; };
-  const done = (c) => { c.flush(scene); c.colliders.forEach(k => colliders.push(k)); return c; };
+  const done = (c) => { D.finish(c); c.flush(scene); c.colliders.forEach(k => colliders.push(k)); return c; };
   const plane = (c, key, x0, z0, x1, z1, y) => { const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0); g.rotateX(-Math.PI / 2); g.translate((x0 + x1) / 2, y, (z0 + z1) / 2); c.put(key, g); };
   const lampAt = (c, x, z, o = {}) => { P.lamp(c, x, z, o); if (o.lit !== false) lamps.push(new THREE.Vector3(x, 3.3, z)); c.colliders.push({ x0: x - 0.12, x1: x + 0.12, z0: z - 0.12, z1: z + 0.12, y0: 0, y1: 3 }); };
   const textMesh = (parent, tx, w, h, x, y, z, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: tx, emissive: 0x6a5a40, emissiveMap: tx })); m.position.set(x, y, z); m.rotation.y = ry; parent.add(m); return m; };
@@ -122,11 +123,24 @@ export function buildStage(scene, colliders, interact) {
     for (let k = 0; k < 10; k++) { const r = 1.0 + 2.2 * hash(k, 21), g = new THREE.CylinderGeometry(r, r, 0.004, 14); g.scale(1, 1, 0.5 + 0.4 * hash(k, 22)); g.translate(-68 + 32 * hash(k, 23), 0.011, -78 + 24 * hash(k, 24)); c.put('vc', g, 0x0e131a); }
     const cobbleBreak = [[-64, -72, -56, -68.5], [-46, -62, -39, -57]];
     cobbleBreak.forEach(([x0, z0, x1, z1]) => c.box('flags', x0, 0, z0, x1, 0.02, z1));
-    // ring of buildings
-    const FN = Frame(c, -72, -81, 0, 1);  facade(c, FN, 36, 12.5, { brick: 'dkbrick', seed: 11, tone: 0.9, doors: [[8, 0x1a1a18, 0], [24, 0x2a1c14, 1]], lit: 0.22, boards: 0.35, chimneys: 3, driftY: 0, shops: [[8, 3.2, 3, 0x2a5a3a, 0xc8c0a0], [15.5, 2.8, 2, 0x7a2a22, 0xc8b890], [24, 3.4, 15, 0x20405a, 0xc8b890], [31, 2.8, 9, 0x8a6a2a, 0xd8c8a0, false]] });
-    const FW = Frame(c, -72, -52, 1, 0);  facade(c, FW, 29, 13, { brick: 'dkbrick', seed: 12, tone: 0.8, doors: [[6, 0x1a1a18, 0], [19, 0x1c2a22, 0]], lit: 0.18, boards: 0.4, chimneys: 3, shops: [[6, 3.0, 7, 0x2a2a30, 0x8a8a80], [12.8, 2.6, 4, 0x4a2a3a, 0xb8a888], [19, 3.0, 10, 0x5a3a22, 0xc8b890], [25.5, 2.6, 11, 0x2a4a2a, 0xc8c0a0, false]] });
-    const FS1 = Frame(c, -57, -52, 0, -1); facade(c, FS1, 15, 12, { brick: 'dkbrick', seed: 13, tone: 0.85, doors: [[4.5, 0x2a1c14, 0]], lit: 0.25, boards: 0.3, chimneys: 2, shops: [[4.5, 3.0, 5, 0x7a2a22, 0xc8b890], [11, 2.8, 6, 0x20405a, 0xc8c0a0]] });
-    const FS2 = Frame(c, -34.5, -52, 0, -1); facade(c, FS2, 18.5, 12, { brick: 'brick', seed: 14, tone: 0.8, doors: [[5, 0x1a1a18, 0], [13, 0x3a1416, 1]], lit: 0.22, boards: 0.3, chimneys: 2, shops: [[5, 3.0, 1, 0x3a2a14, 0xc8b890], [13, 3.0, 8, 0x8a2a22, 0xd8c8a0]] });
+    // ring of buildings: ground-floor shop fronts with named fascias (stagedeco.shopfronts), lit windows with silhouettes, window boxes, shutters, drainpipes
+    const SHOP = {
+      N: [{ u: 8, side: 1, name: 0, awn: [0x2a5a3a, 0xc8c0a0], lit: 1 }, { u: 16, side: 1, name: 2, lit: 1 }, { u: 24, side: 1, name: 6, lit: 1 }, { u: 32, side: -1, name: 3, awn: [0x7a2a22, 0xc8b890] }],
+      W: [{ u: 5, side: 1, name: 4, awn: [0x4a2a3a, 0xb8a888] }, { u: 13, side: 1, name: 1, lit: 1 }, { u: 20, side: 1, name: 5, awn: [0x8a6a2a, 0xd8c8a0], lit: 1 }, { u: 26.6, side: -1, name: 7 }],
+      S1: [{ u: 3, side: 1, name: 3, lit: 1 }, { u: 11, side: -1, name: 5 }],
+      S2: [{ u: 4, side: 1, name: 7, lit: 1 }, { u: 12, side: 1, name: 4 }],
+    };
+    const DOORC = [0x1a1a18, 0x2a1c14, 0x1c2a22, 0x3a1416, 0x20303a];
+    const front = (F, key, len, H, o, shops, pipes, seed, extra = {}) => {
+      const rg = D.shopRanges(shops);
+      facade(c, F, len, H, { ...o, doors: shops.map((sh, i) => [sh.u, DOORC[(i + seed) % 5], sh.lit ? 1 : 0]), skip: (f, u) => f === 0 && rg.some(([a, b]) => u > a && u < b) });
+      D.shopfronts(c, F, shops, extra);
+      D.facadeDetail(c, F, len, H, { seed, pipes, litUpper: 0.22, ...extra });
+    };
+    const FN = Frame(c, -72, -81, 0, 1);  front(FN, 'N', 36, 12.5, { brick: 'dkbrick', seed: 11, tone: 0.9, lit: 0.22, boards: 0.35, chimneys: 3, driftY: 0 }, SHOP.N, [12.5, 21.5, 28.2], 11);
+    const FW = Frame(c, -72, -52, 1, 0);  front(FW, 'W', 29, 13, { brick: 'dkbrick', seed: 12, tone: 0.8, lit: 0.18, boards: 0.4, chimneys: 3 }, SHOP.W, [10.2, 17.8], 12);
+    const FS1 = Frame(c, -57, -52, 0, -1); front(FS1, 'S1', 15, 12, { brick: 'dkbrick', seed: 13, tone: 0.85, lit: 0.25, boards: 0.3, chimneys: 2 }, SHOP.S1, [7.2], 13, { steps: false, pool: 0.5 });
+    const FS2 = Frame(c, -34.5, -52, 0, -1); front(FS2, 'S2', 18.5, 12, { brick: 'brick', seed: 14, tone: 0.8, lit: 0.22, boards: 0.3, chimneys: 2 }, SHOP.S2, [9.2], 14, { steps: false, pool: 0.5 });
     c.solid(-90, -97, -34.5, -81.0); c.solid(-90, -81, -72, -52.0); c.solid(-90, -52, -57, -50); c.solid(-53, -52, -34.5, -50);
     // props: perimeter ruin
     P.stall(c, -66, -78.6, 0, { broken: true }); P.stall(c, -60, -78.8, 0, { cloth: 0x3a4a3a }); P.stall(c, -70.2, -66, Math.PI / 2, { broken: true });
@@ -143,7 +157,7 @@ export function buildStage(scene, colliders, interact) {
     P.crate(c, -70.3, -73, 0.7, 0.2); P.crate(c, -70.2, -72.2, 0.55, 0.5); P.crate(c, -70.2, -73.1, 0.5, 0.1, 0.65); c.solid(-70.9, -73.7, -69.6, -71.9, 1.2);
     P.crate(c, -36.4, -57.6, 0.65, 0.3); P.crate(c, -36.9, -56.8, 0.5, -0.2); P.barrel(c, -36.0, -56.2); c.solid(-37.4, -58.0, -35.4, -55.8, 1.2);
     P.barrel(c, -69.6, -77.5); P.barrel(c, -68.9, -77.0, 0.9, 0x3a2c1c); P.sack(c, -68.4, -77.9); c.solid(-70.3, -78.2, -68.4, -76.4, 1);
-    P.brazier(c, -52, -67);
+    D.chestnutStand(c, -52, -67);   // the chestnut seller's brazier: ember glow, coals, flue, chalk board (collider below is unchanged)
     c.solid(-52.4, -67.4, -51.6, -66.6, 1);
     // more of the market: striped stalls along the north wall, toppled frames, hay, a fallen cart, poles with festoon lanterns
     P.stall(c, -53.2, -78.7, 0, { stripes: [0x8a2a22, 0xc8b890], goods: [0x6a3a22, 0x4a5a2a, 0x8a6a3a] }); c.solid(-54.4, -79.3, -52.0, -77.9, 1.2);
@@ -161,6 +175,15 @@ export function buildStage(scene, colliders, interact) {
     P.barrel(c, -46.5, -78.4, 0.9, 0x4a3420, 0.0); P.barrel(c, -45.6, -78.6); c.solid(-47.2, -79.2, -45.0, -77.8, 1);
     // a toppled stall frame and loose planks (decor only)
     for (let k = 0; k < 5; k++) { const g = new THREE.BoxGeometry(1.6, 0.05, 0.16); g.rotateY(0.6 + k * 0.5); g.translate(-48 + k * 0.5, 0.03 + (k % 2) * 0.04, -68 + k * 0.3); c.put('vc', g, 0x4a3a28); }
+    // ---- polish: stall lanterns, string lanterns across the square, ground breakup and clutter (all off the south cover corridor z -56.5..-52)
+    const stallLamp = (x, z, ry, lx) => { const cs = Math.cos(ry), sn = Math.sin(ry), wx = x + lx * cs + 0.55 * sn, wz = z - lx * sn + 0.55 * cs; D.hangLantern(c, wx, 1.95, wz, { dx: sn * 0.5, dz: cs * 0.5, pool: 3.0 }); };
+    [[-53.2, -78.7, 0], [-43, -78.8, 0], [-70.3, -60, Math.PI / 2]].forEach(([x, z, ry]) => [-0.75, 0.75].forEach(lx => stallLamp(x, z, ry, lx)));
+    [[-60, -78.8, 0], [-66, -78.6, 0], [-70.2, -66, Math.PI / 2]].forEach(([x, z, ry]) => stallLamp(x, z, ry, 0.5));
+    [-68, -61, -52, -44.5, -38].forEach((x, i) => D.lanternString(c, x, 7.2, -80.9, x + (i % 2 ? 0.8 : -0.8), 7.2, -52.1, { n: 9, sag: 2.3 + 0.2 * (i % 3), bunting: i % 2 === 0 }));
+    const KEEP = (x, z) => z > -56.5 || x > -35.2;
+    const stallsAll = [[-66, -78.6], [-60, -78.8], [-70.2, -66], [-53.2, -78.7], [-43, -78.8], [-70.3, -60], [-36.2, -66], [-62.5, -61.5]];
+    D.groundBreakup(c, { x0: -71.5, x1: -35, z0: -80.5, z1: -56.5, seed: 5, keepOut: KEEP, stalls: stallsAll, walls: [[-71.5, -81, -35, -81, 0, 1], [-72, -80, -72, -57, 1, 0]], ruts: [[-35, -74.5, -62, -64, 0.4], [-35, -58.5, -64, -67, 1.8]] });
+    D.clutter(c, { x0: -71.5, x1: -35, z0: -80.5, z1: -56.5, seed: 9, keepOut: KEEP });
     // lamps: two lit, one dead
     lampAt(c, -38.2, -66.5, { pool: 7 }); lampAt(c, -67, -75, { pool: 6 }); lampAt(c, -52.6, -53.4, { pool: 6 }); lampAt(c, -60, -68, { lit: false });
     // snow lumps against the facades
@@ -175,11 +198,13 @@ export function buildStage(scene, colliders, interact) {
     c.box('vc', -55.4, 0.0, -52, -54.6, 0.012, -30, 0x14110e);                          // central channel
     const FW = Frame(c, -57, -30, 1, 0);  facade(c, FW, 22, 13, { brick: 'dkbrick', seed: 21, tone: 0.7, wet: true, doors: [[15, 0x2a1c14, 0]], lit: 0.16, boards: 0.5, spacing: 2.6, chimneys: 2, shops: [[15, 1.9, 10, 0, 0, false]] });
     const FE = Frame(c, -53, -52, -1, 0); facade(c, FE, 22, 12.5, { brick: 'dkbrick', seed: 22, tone: 0.75, wet: true, doors: [[5, 0x1a1a18, 0], [16, 0x2a1c14, 0]], lit: 0.18, boards: 0.4, spacing: 2.6, chimneys: 2, shops: [[16, 1.9, 7, 0, 0, false]] });
+    D.facadeDetail(c, FW, 22, 13, { seed: 21, pipes: [7.5], litUpper: 0.26 }); D.facadeDetail(c, FE, 22, 12.5, { seed: 22, pipes: [10.5], litUpper: 0.26 });
+    { const [fx, fz] = FE.pt(2.2, 0); D.signBoard(c, FE, 2.2, 2.85, 9); }   // street-name plate at the alley mouth
     c.solid(-90, -52, -57, -29); c.solid(-53, -52, -34.5, -29);
     P.barrel(c, -56.5, -47.6); P.barrel(c, -56.4, -46.6, 0.9, 0x3a2c1c); c.solid(-57, -48.2, -55.9, -46.0, 1);
     P.crate(c, -53.6, -41.2, 0.7, 0.1); P.crate(c, -53.5, -40.4, 0.55, -0.2); P.crate(c, -53.6, -41.1, 0.5, 0.2, 0.63); c.solid(-53.95, -41.65, -53, -40.0, 1.2);
     P.barrel(c, -56.5, -36.7, 0.9, 0x4a3420, 0.0); P.sack(c, -56.0, -35.8); c.solid(-57, -37.3, -55.9, -35.4, 1);
-    P.washing(c, -56.9, -45, -53.1, -45.4, 4.6, 1); P.washing(c, -56.9, -38, -53.1, -37.7, 5.4, 2); P.washing(c, -56.9, -33.5, -53.1, -33.2, 4.9, 6);
+    D.laundry(c, -56.96, -45, -53.04, -45.3, 4.7, 1); D.laundry(c, -56.96, -38.3, -53.04, -37.9, 5.4, 2); D.laundry(c, -56.96, -33.7, -53.04, -33.3, 4.9, 6);
     P.litter(c, -55, -42, 2.2, 22, 4); P.litter(c, -55, -34, 2, 16, 5);
     lampAt(c, -53.55, -43, { pool: 5.5, h: 3.0 });
     SN.drift(22, 0.25, 0.05, -56.97, 0.0, -41, { ry: Math.PI / 2 }); SN.drift(22, 0.25, 0.05, -53.03, 0.0, -41, { ry: -Math.PI / 2 });
@@ -195,10 +220,12 @@ export function buildStage(scene, colliders, interact) {
     const FE = Frame(c, -53, -30, -1, 0); facade(c, FE, 17, 12.5, { brick: 'dkbrick', seed: 24, tone: 0.75, wet: true, doors: [[8, 0x1a1a18, 0]], lit: 0.14, boards: 0.5, spacing: 2.6, chimneys: 1 });
     const FB1 = Frame(c, -53, -13, 0, 1); facade(c, FB1, 18.5, 12.5, { brick: 'dkbrick', seed: 25, tone: 0.8, wet: true, doors: [[11, 0x2a1c14, 0]], lit: 0.18, boards: 0.4, spacing: 2.6 });
     const FB2 = Frame(c, -34.5, -9, 0, -1); facade(c, FB2, 22.5, 12.5, { brick: 'dkbrick', seed: 26, tone: 0.75, wet: true, doors: [[16, 0x1a1a18, 0]], lit: 0.2, boards: 0.4, spacing: 2.6 });
+    D.facadeDetail(c, FW, 21, 13, { seed: 23, pipes: [10.5, 16.5], litUpper: 0.24 }); D.facadeDetail(c, FE, 17, 12.5, { seed: 24, pipes: [4.6], litUpper: 0.24 }); D.facadeDetail(c, FB1, 18.5, 12.5, { seed: 25, pipes: [7], litUpper: 0.24 }); D.facadeDetail(c, FB2, 22.5, 12.5, { seed: 26, pipes: [9, 20], litUpper: 0.24 });
+    { const [lx, lz] = FB1.pt(0.5, 0.55); D.wallLamp(c, FB1, 0.5, 3.0); lamps.push(new THREE.Vector3(lx, 3.1, lz)); }   // the one gas lamp at the bend
     c.solid(-90, -30, -57, -8.4); c.solid(-53, -30, -34.5, -13); c.solid(-57, -9.4, -34.5, -8.4);
     P.barrel(c, -56.5, -25.6); P.crate(c, -56.4, -24.6, 0.6, 0.3); c.solid(-57, -26.2, -55.9, -24.0, 1);
     P.crate(c, -53.6, -21.5, 0.65, 0.2); P.crate(c, -53.5, -20.8, 0.5, 0.1, 0.58); P.barrel(c, -53.6, -19.7, 0.9, 0x3a2c1c); c.solid(-53.95, -22.0, -53, -19.2, 1.2);
-    P.washing(c, -56.9, -28.5, -53.1, -28.2, 4.7, 3); P.washing(c, -56.9, -17, -53.1, -16.8, 4.4, 4); P.washing(c, -48, -12.9, -48.2, -9.1, 4.6, 5); P.washing(c, -41, -12.9, -41.2, -9.1, 5.2, 7);
+    D.laundry(c, -56.96, -28.5, -53.04, -28.2, 4.7, 3); D.laundry(c, -56.96, -17, -53.04, -16.8, 4.4, 4); D.laundry(c, -48, -12.96, -48.2, -9.04, 4.6, 5); D.laundry(c, -41, -12.96, -41.2, -9.04, 5.2, 7);
     P.litter(c, -55, -22, 2.2, 22, 6); P.litter(c, -45, -11, 3, 14, 7); SN.drift(18, 0.25, 0.05, -56.97, 0.0, -20, { ry: Math.PI / 2 }); SN.drift(18, 0.25, 0.05, -53.03, 0.0, -22, { ry: -Math.PI / 2 });
     P.barrel(c, -44.5, -12.55); P.barrel(c, -43.7, -12.5, 0.9, 0x3a2c1c); c.solid(-45.1, -13, -43.1, -12.0, 1);
     P.crate(c, -38.5, -9.6, 0.6, 0.2); P.sack(c, -37.8, -9.6); c.solid(-39.0, -10.2, -37.4, -9.0, 1);
@@ -271,7 +298,8 @@ export function buildStage(scene, colliders, interact) {
   { const m = new THREE.Mesh(new THREE.BoxGeometry(0.3, 2.3, 1.1), new THREE.MeshBasicMaterial({ visible: false })); m.position.set(house.door.x + 0.15, 1.15, house.door.z); m.userData = { action: 'house2', label: '9番地の玄関' }; m.updateMatrixWorld(true); scene.add(m); interact.push(m); extras.push(m); }
 
   colliders.push({ x0: -21.4, x1: -16.8, z0: -82, z1: -14, y0: 0, y1: 20 }, { x0: -21.4, x1: -16.8, z0: 10, z1: 30, y0: 0, y1: 20 });
-  return { chunks, lamps, houseDoor: house.door, extras, mats: M };
+  const skyline = D.skyline(scene);
+  return { chunks, lamps, houseDoor: house.door, extras, mats: M, skyline };
 }
 
 // a hansom cab with a horse, standing along z (horse towards -z)
