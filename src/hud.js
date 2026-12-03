@@ -72,6 +72,7 @@ kbd{font:500 12px var(--f-cap);color:var(--ivory);border:1px solid var(--hair);m
 .eye svg{width:100%;height:100%;overflow:visible}
 .noise{position:absolute;right:max(24px,3vw);bottom:max(22px,4.5vh);width:48px;height:48px;display:grid;place-items:center}
 .noise span{position:absolute;inset:4px;border:1px solid var(--ivory);border-radius:50%;opacity:0;transform:scale(.3)}
+.locknote{position:absolute;left:50%;bottom:max(8px,2.6vh);transform:translateX(-50%);white-space:nowrap;font:500 clamp(12px,1.2vw,14px) var(--f-jbody);letter-spacing:.14em;color:var(--ivory);opacity:.85;padding:3px 16px;border-top:1px solid var(--hair);border-bottom:1px solid var(--hair);background:rgba(8,7,6,.5);text-shadow:0 1px 3px #000}
 .sub{position:absolute;left:50%;bottom:max(22px,9vh);transform:translateX(-50%);max-width:min(82vw,760px);text-align:center;
   font:600 clamp(15px,1.65vw,19px)/1.75 var(--f-jbody);letter-spacing:.04em;padding:8px 34px;
   background:radial-gradient(ellipse at center,rgba(8,7,6,.62),rgba(8,7,6,0) 74%);text-shadow:0 1px 3px #000,0 0 2px #000}
@@ -218,6 +219,7 @@ export function createHUD() {
     <div class="tutkey" id="tutKey" hidden></div>
     <div class="noise" id="noise" aria-hidden="true"><span></span><span></span></div>
     <div class="toast" id="toast" hidden></div>
+    <div class="locknote" id="lockNote" hidden></div>
     <div class="sub" id="sub" hidden></div>
     <div id="hideFrame" hidden style="position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,#000 0,#000 34%,transparent 44%,transparent 56%,#000 66%,#000 100%)"></div>
   </div>
@@ -303,6 +305,7 @@ export function createHUD() {
       const s = $('sub'); s.hidden = false; s.innerHTML = `<span class="who ${kid ? 'kid' : ''}">${who}</span>${text}`;
       clearTimeout(subTimer); subTimer = setTimeout(() => { s.hidden = true; }, ms);
     },
+    lockNote(html) { const k = $('lockNote'); if (!html) { k.hidden = true; return; } k.innerHTML = html; k.hidden = false; },
     tutKey(html) { const k = $('tutKey'); if (!html) { k.hidden = true; return; } k.innerHTML = html; k.hidden = false; },
     toast(text, ms = 2600) { const t = $('toast'); t.hidden = false; t.innerHTML = text; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, ms); },
   };

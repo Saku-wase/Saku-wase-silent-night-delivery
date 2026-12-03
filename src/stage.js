@@ -8,18 +8,24 @@ export const TUT_START = { x: -30, z: -79, yaw: 3 * Math.PI / 4 };           // 
 export const ROAD = { w0: -34.5, w1: -32.4, e0: -25.6, e1: -21.3, z0: -81, z1: 25, cx: -29 };
 export const BARROW = { x: -40, z: -72, hx: 0.75, hz: 0.5, h: 1.2 };         // tutorial prop (moved here from the lane)
 export const BARREL = { x: -56.0, z: -30.5, r: 0.52 };                        // alley hide spot
-// Step 1 layout: the drunk stands in front of the alley mouth, inside a walled "pocket" (x -59..-51, z -57..-52) that is open to the north only.
-// His view covers the whole square (150 deg, 18 m), so a standing player is always seen; only a crouched player behind low cover (his line of sight is
-// blocked at crouch eye height) is not. The cover line runs from the start side (NE) to the pocket: c0 is the big one next to the opening, its shadow is the safe lane.
-export const DRUNK_POST = { x: -55, z: -54.5, h: Math.PI, half: 1.31, range: 18, doze: 8 };
-export const POCKET = { x0: -59, x1: -51, zN: -57, zS: -52 };
-export const MARKET_COVERS = [                                                 // low cover for the crouching test (box + height), matched by the props built below
-  { id: 'c0', x0: -53.6, x1: -51.2, z0: -57.7, z1: -56.9, h: 1.05 },           // stall counter beside the pocket opening
-  { id: 'c1', x0: -49.5, x1: -47.7, z0: -62.3, z1: -60.5, h: 1.0 },            // crates
-  { id: 'c2', x0: -46.4, x1: -44.0, z0: -65.0, z1: -64.2, h: 1.05 },           // stall counter
-  { id: 'c3', x0: -43.0, x1: -41.2, z0: -68.4, z1: -67.2, h: 0.95 },           // handcart
-  { id: 'wallW', x0: -59.8, x1: -59.0, z0: -57.0, z1: -52.0, h: 1.2 },         // pocket walls (stall counters side-on)
-  { id: 'wallE', x0: -51.0, x1: -50.2, z0: -57.0, z1: -52.0, h: 1.2 },
+// Step 1 layout: the drunk wanders the CENTRE of the market (a slow loop through the middle third, pausing and sweeping his head). His view cone is wide
+// (150 deg, 16 m) so a standing player at the edges is seen whenever he faces that way. The way round is along the south edge: a corridor (z -54..-52) between
+// the building row and a line of low cover (stall counters, crates, a loaded cart, about 1.0-1.2 m). Crouched behind it = unseen; one short gap (x -47..-46)
+// has to be crossed when he looks away. The corridor opens onto the road pavement in the east and onto the alley mouth (x -57..-53) in the west.
+export const DRUNK_WANDER = { pts: [[-57, -66], [-49, -66], [-49, -61], [-57, -61]], speed: 0.9, pause: 2.4, half: 1.31, range: 16 };
+export const DRUNK_POST = { x: -53, z: -65, h: Math.PI, half: DRUNK_WANDER.half, range: DRUNK_WANDER.range };   // (start position)
+const CZ0 = -54.8, CZ1 = -54.0;                                               // cover line depth
+export const MARKET_COVERS = [                                               // low cover for the crouching test (box + height), matched by the props built below
+  { id: 'k1', kind: 'stall', x0: -38.0, x1: -35.6, z0: CZ0, z1: CZ1, h: 1.05 },
+  { id: 'k2', kind: 'crates', x0: -39.6, x1: -38.0, z0: CZ0, z1: CZ1, h: 1.1 },
+  { id: 'k3', kind: 'stall', x0: -42.0, x1: -39.6, z0: CZ0, z1: CZ1, h: 1.05 },
+  { id: 'k4', kind: 'cart', x0: -43.6, x1: -42.0, z0: CZ0, z1: CZ1, h: 1.2 },
+  { id: 'k5', kind: 'stall', x0: -46.0, x1: -43.6, z0: CZ0, z1: CZ1, h: 1.05 },
+  { id: 'k6', kind: 'stall', x0: -49.4, x1: -47.0, z0: CZ0, z1: CZ1, h: 1.05 },   // gap x -47..-46 between k6 and k5
+  { id: 'k7', kind: 'crates', x0: -51.0, x1: -49.4, z0: CZ0, z1: CZ1, h: 1.1 },
+  { id: 'k8', kind: 'stall', x0: -53.4, x1: -51.0, z0: CZ0, z1: CZ1, h: 1.05 },
+  { id: 'k9', kind: 'crates', x0: -55.0, x1: -53.4, z0: CZ0, z1: CZ1, h: 1.1 },
+  { id: 'k10', kind: 'stall', x0: -57.4, x1: -55.0, z0: CZ0, z1: CZ1, h: 1.05 },
 ];
 export const MOUTH = { x: -33.4, z: -11 };                                     // where the alley opens on the main road
 export const WATCH = { x: -29, z: 6 };                                         // the second constable
@@ -125,12 +131,13 @@ export function buildStage(scene, colliders, interact) {
     // props: perimeter ruin
     P.stall(c, -66, -78.6, 0, { broken: true }); P.stall(c, -60, -78.8, 0, { cloth: 0x3a4a3a }); P.stall(c, -70.2, -66, Math.PI / 2, { broken: true });
     c.solid(-67.2, -79.3, -64.8, -77.8, 1.2); c.solid(-61.2, -79.5, -58.8, -78.0, 1.2); c.solid(-71, -67.2, -69.4, -64.8, 1.2);
-    P.stall(c, -52.4, -57.3, 0, { cloth: 0x6a3a2a });                  // c0
-    for (let k = 0; k < 3; k++) P.crate(c, -49.0 + (k % 2) * 0.55, -61.6 + (k === 2 ? 0.25 : 0), 0.6, k * 0.3, k === 2 ? 0.55 : 0);   // c1
-    P.stall(c, -45.2, -64.6, 0, { broken: true });                      // c2
-    P.cart(c, -42.1, -67.8, 0.2);                                       // c3
-    P.stall(c, -59.4, -54.5, Math.PI / 2, { broken: true, w: 5.0 }); P.stall(c, -50.6, -54.5, -Math.PI / 2, { broken: true, w: 5.0 });   // pocket walls
-    MARKET_COVERS.forEach(v => c.colliders.push({ x0: v.x0, x1: v.x1, z0: v.z0, z1: v.z1, y0: 0, y1: v.h }));
+    MARKET_COVERS.forEach((v, i) => {   // the south-edge cover line: stall counters, crate stacks and a loaded handcart, touching each other
+      const cx = (v.x0 + v.x1) / 2, cz = (v.z0 + v.z1) / 2;
+      if (v.kind === 'stall') P.stall(c, cx, cz, 0, { broken: i % 3 === 1, cloth: [0x6a3a2a, 0x3a4a3a, 0x5a4a2a][i % 3] });
+      else if (v.kind === 'crates') { P.crate(c, v.x0 + 0.4, cz, 0.8, 0.05 * i); P.crate(c, v.x1 - 0.4, cz, 0.8, -0.06 * i); P.crate(c, cx, cz, 0.6, 0.3, 0.72, 0x5a4630); }
+      else { P.cart(c, v.x0 + 0.8, cz, Math.PI); P.crate(c, v.x0 + 0.5, cz, 0.55, 0.2, 0.75, 0x5a4630); P.crate(c, v.x0 + 1.1, cz, 0.5, -0.3, 0.75, 0x6a5438); }
+      c.colliders.push({ x0: v.x0, x1: v.x1, z0: v.z0, z1: v.z1, y0: 0, y1: v.h });
+    });
     P.crate(c, -57.9, -52.7, 0.5, 0.2); c.solid(-58.2, -53.0, -57.6, -52.4, 0.5);   // the drunk's crate and a bottle crate
     P.cart(c, -68, -57, 0.5); c.solid(-69, -58.2, -66.2, -55.8, 1);
     P.crate(c, -70.3, -73, 0.7, 0.2); P.crate(c, -70.2, -72.2, 0.55, 0.5); P.crate(c, -70.2, -73.1, 0.5, 0.1, 0.65); c.solid(-70.9, -73.7, -69.6, -71.9, 1.2);
@@ -146,7 +153,6 @@ export function buildStage(scene, colliders, interact) {
     P.cart(c, -62.5, -61.5, 2.2); c.solid(-63.6, -62.6, -61.4, -60.4, 1);
     for (let k = 0; k < 4; k++) { const g = new THREE.BoxGeometry(0.8, 0.4, 0.4); g.rotateY(0.15 * k); g.translate(-46 + (k % 2) * 0.8, 0.2 + (k > 1 ? 0.4 : 0), -70.6); c.put('vc', g, 0x8a7440); } c.solid(-46.5, -71, -44.7, -70.2, 0.8);
     P.crate(c, -57.4, -71.6, 0.6, 0.4); P.crate(c, -56.8, -72.1, 0.5, -0.3); P.barrel(c, -56.4, -71.3, 0.9, 0x3a2c1c, 0.0); c.solid(-58, -72.6, -56, -70.8, 1);
-    P.barrel(c, -40.8, -53.6, 0.9); P.barrel(c, -41.6, -53.9, 0.9, 0x3a2c1c, 1.3); c.solid(-42.0, -54.4, -40.3, -53.1, 1);
     P.post(c, -62, -70, 4.5, 0.06); P.post(c, -45.8, -64.4, 4.5, 0.06); c.solid(-62.1, -70.1, -61.9, -69.9, 4.5); c.solid(-45.9, -64.5, -45.7, -64.3, 4.5);
     P.festoon(c, -62, -70, -71.8, -66, 4.4, 4, 0.45); P.festoon(c, -62, -70, -45.8, -64.4, 4.4, 8, 0.7); P.festoon(c, -45.8, -64.4, -45.0, -52.4, 4.2, 5, 0.5); P.festoon(c, -45.8, -64.4, -45.0, -80.6, 4.4, 8, 0.8);
     P.litter(c, -52, -66, 9, 60, 1); P.litter(c, -62, -72, 5, 20, 2); P.litter(c, -45, -60, 6, 26, 3);

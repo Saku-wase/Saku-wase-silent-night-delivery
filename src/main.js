@@ -214,7 +214,7 @@ function radio(text, ms = 3600) { radioQueue.push([text, ms]); }
 function radioNow(...lines) { radioQueue.unshift(...lines.map(([t, ms]) => [t, ms])); }   // jumps the queue: a hint about the screen the player is looking at right now
 function once(key, fn) { if (!G.said[key]) { G.said[key] = true; fn(); } }
 // street tutorial (src/tutorial.js): crouch, hide, run, inspect. The street ledger line is kept apart from the 8 house clues (G.ledger / N_CLUES), so x/8 and the score sheet are unaffected.
-const tut = createTutorial({ scene, colliders: level.colliders, interact: level.interact, G, player, hud, post, A, radio, radioNow, objectives: () => objectives(), showLetter: (t, f) => showLetter(t, f), leaveHide: (s) => leaveHide(s), writeStreetLine });
+const tut = createTutorial({ scene, colliders: level.colliders, interact: level.interact, G, player, hud, post, A, camera, radio, radioNow, objectives: () => objectives(), showLetter: (t, f) => showLetter(t, f), leaveHide: (s) => leaveHide(s), writeStreetLine });
 function writeStreetLine() { if (G.streetLine) return; G.streetLine = true; hud.toast('帳簿に書き足した　<b>エミリー（7さい）</b>', 3200); A.place(); }
 
 function objectives() {
@@ -281,8 +281,23 @@ const resetTut = (e) => { tutorialDone(false); const b = e.currentTarget.querySe
 hud.$('btnTutReset').addEventListener('click', resetTut); hud.$('btnTutReset2').addEventListener('click', resetTut);
 hud.$('btnRestart').addEventListener('click', () => { try { sessionStorage.setItem('snd_restart', '1'); } catch (e) { /* ignore */ } location.reload(); });
 
+// per frame while the opening lock is on: wait for the radio to finish, then release (failsafe 20 s)
+function lockTick(dt) {
+  const L = G.openLock; if (!L) return;
+  L.t += dt;
+  if (!L.queued) { L.delay -= dt; if (L.delay <= 0) { L.queued = true; G.openOpen(); } }
+  const idle = L.queued && radioQueue.length === 0 && radioBusy <= 0;
+  L.quiet = idle ? L.quiet + dt : 0;
+  if (L.quiet >= 0.5 || L.t >= 20) {
+    G.openLock = null; player.frozen = false; player.keys = {}; G.eHeld = false; hud.lockNote(null);
+    hud.tutKey('<kbd>W A S D</kbd> 歩く　<kbd>マウス</kbd> 見回す'); if (G.phase === 'street' && tut.on) tut.T.hint = null;
+    if (!tutOn()) setTimeout(() => { if (!G.openLock) hud.tutKey(null); }, 6000);
+  }
+}
+const tutOn = () => G.phase === 'street' && tut.on;
 let gameReady = false;
-function startGame() {
+const NOLOCK = /[?&]nolock/.test(location.search);
+function startGame(opts = {}) {
   A.initAudio(); A.musicBox(0, 1);
   hud.show('title', false); hud.show('hud');
   const doTut = tutorialWanted(); G.streetLine = false;
@@ -290,12 +305,18 @@ function startGame() {
   A.wind(true); A.carolStart();
   [0, 2.6, 5.2].forEach(d => setTimeout(() => A.bell(0.9), 300 + d * 1000));
   G.state = 'play'; G.playT = 0; lock();
-  setTimeout(() => {
+  // opening lock: no walking / crouching / interacting (mouse look still works) until the opening radio lines are over
+  G.openLock = (opts.nolock || NOLOCK) ? null : { t: 0, delay: 1.2, queued: false, quiet: 0 };
+  player.frozen = !!G.openLock; player.keys = {}; G.eHeld = false;
+  const open = () => {
     radio('……真夜中の鐘だ。聞こえるか、新入り。ここはホワイトチャペル。');
     if (!doTut) { radio('高架をくぐった先、<b>28番地</b>の家に梯子を立てておいた。屋根にのぼれ。', 4200); radio('この辺りは物騒だ。寄り道するな。走るなよ、鈴の音はよく響く。', 4200); }
     else radio('駅から28番地まで、歩いて行く。夜道の歩き方も教える。……見られるな。', 4200);
-  }, 1200);
+  };
+  if (G.openLock) { G.doTut = doTut; } else setTimeout(open, 1200);
+  G.openOpen = open;
   if (doTut) tut.begin(); else tut.skipAll();
+  if (G.openLock) hud.lockNote('無線を聞いている……');
   objectives();
 }
 loading = createLoading({ onBegin: () => enterPlay() });
@@ -819,6 +840,7 @@ function frame(now) {
   player.locked = vm.locked;
   if (G.state === 'play') {
     G.playT += dt;
+    lockTick(dt);
     player.update(dt, true);
     for (const e of player.events) {
       if (e.kind === 'bells') { A.bells(1); once('bells', () => radio('鈴を鳴らすな、馬鹿者！', 2600)); }
@@ -827,7 +849,7 @@ function frame(now) {
       if (G.phase === 'inside') { if (e.y > 1.4 && Math.hypot(e.x - 6.75, e.z - 1.85) < 2.5) e.loud *= 0.4; child.hear(e); } G.noiseHud = Math.max(G.noiseHud, e.loud * (e.kind === 'creak' ? 1.5 : 2.2));
     }
     G.noiseHud = Math.max(0, G.noiseHud - dt * 1.2); hud.noise(G.noiseHud);
-    if (!G.hide) interact(dt);
+    if (!G.hide && !G.openLock) interact(dt);
     if (G.phase === 'inside' && child.update(dt, player, lightMul(), t)) caught();   // Emily only lives while you are in the house: no stirring, waking or voice from the street
     if (G.phase === 'street') {
       G.hoofT -= dt; if (G.hoofT < 0) { G.hoofT = 22 + Math.random() * 15; A.hooves(); }
@@ -854,7 +876,7 @@ function frame(now) {
     // Emily's scripted walk: some time after the first present she goes upstairs to check her stocking
     if (G.patrolT > 0 && child.state === 'sleep') { G.patrolT -= dt; if (G.patrolT <= 0) { G.patrolDone = true; child.patrol('n_stock'); } }
     if (G.hide) hideView(dt);
-    if (G.phase === 'street' && tut.on) tut.update(dt);
+    if (G.phase === 'street' && tut.on && !G.openLock) tut.update(dt);
     for (let i = 0; i < refs.dollHeads.length; i++) {
       const h = refs.dollHeads[i], target = inN ? Math.atan2(player.pos.x - h.position.x, player.pos.z - h.position.z) : Math.PI / 2;
       h.rotation.y += (target - h.rotation.y) * Math.min(1, dt * (0.6 + i * 0.15));
@@ -980,10 +1002,10 @@ const prewarmed = Promise.all([propsLoaded, vmLoaded]).then(() => new Promise(r 
 
 if (DEBUG) { window.__snd = {   // scripts wait for __snd.ready (set once everything is prewarmed) so they start on a settled page
     voiceDebug: A.voiceDebug, voiceTrigger: A.voiceTrigger, voiceRender: A.voiceRender, G, interior, farList: () => _far, player, child, vm, level, camera, renderer: post.renderer, scene,
-    post, ready: false, start() { startGame(); }, prewarmMs: () => prewarm.ms,
+    post, ready: false, start(o = {}) { startGame(o); }, prewarmMs: () => prewarm.ms,
     tp(x, z, yaw = 0, y) { player.place(x, z, yaw, y ?? (player.pos.y)); },
     caught, finish, startRoof, startClimb, enterHide, hides: level.hides, inside() { G.state = 'descend'; G.descT = 2.1; },
     reset(cp) { resetWorld(!!cp); }, readClue, chooseGift, openLedger, closeLedger, CLUES, startEpilogue, epilogueFrame,
-    THREE, stage, tut, sim(sec, dt = 0.05) { for (let t = 0; t < sec; t += dt) { if (G.state === 'play') { vm.update(dt, { speed: player.speed, crouch: player.crouch, y: player.pos.y }); player.locked = vm.locked; player.update(dt, true); if (G.hide) hideView(dt); if (G.phase === 'street' && tut.on) tut.update(dt); } else if (G.state === 'tutfail') { player.update(dt, false); tut.failFrame(dt); } } },
+    THREE, stage, tut, sim(sec, dt = 0.05) { for (let t = 0; t < sec; t += dt) { if (G.state === 'play') { vm.update(dt, { speed: player.speed, crouch: player.crouch, y: player.pos.y }); player.locked = vm.locked; if (G.openLock) { lockTick(dt); radioBusy -= dt; if (radioBusy <= 0 && radioQueue.length) { const [txt, ms] = radioQueue.shift(); hud.say('先輩', txt, ms); radioBusy = ms / 1000 + 0.3; } } player.update(dt, true); if (G.hide) hideView(dt); if (G.phase === 'street' && tut.on && !G.openLock) tut.update(dt); } else if (G.state === 'tutfail') { player.update(dt, false); tut.failFrame(dt); } } },
     done() { G.tree = G.stocking = G.letterRead = true; refs.presentTree.visible = refs.stockingPresent.visible = true; objectives(); },
   }; prewarmed.then(() => { window.__snd.ready = true; }); }

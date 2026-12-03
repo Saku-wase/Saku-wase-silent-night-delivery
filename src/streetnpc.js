@@ -60,7 +60,17 @@ export function buildDrunk(M) {
   const legG = () => merge([limb(V(0, 0, 0), V(0, -0.45, 0.02), 0.075, 0.065, trou), limb(V(0, -0.45, 0.02), V(0, -0.72, 0.03), 0.06, 0.05, trou), part(new THREE.BoxGeometry(0.11, 0.1, 0.22), 0x1a1410, 0, -0.76, 0.07)]);
   const legL = new THREE.Mesh(legG(), M.lam), legR = new THREE.Mesh(legG(), M.lam); legL.position.set(-0.1, 0.82, 0); legR.position.set(0.1, 0.82, 0); tilt.add(legL, legR);
   const armL = new THREE.Mesh(merge([limb(V(0, 0, 0), V(0, -0.5, 0.04), 0.05, 0.045, coat), part(new THREE.SphereGeometry(0.045, 5, 4), skin, 0, -0.54, 0.05)]), M.lam); armL.position.set(-0.25, 1.42, 0); tilt.add(armL);
-  return { root, tilt, legL, legR, armL, armR: null, body, tris: [bodyG, legL.geometry, armL.geometry].reduce((a, g) => a + g.attributes.position.count / 3, 0) + legR.geometry.attributes.position.count / 3 };
+  // hand lantern in the left hand: little brass-capped box with an emissive glass pane on every side (no real light, see buildDrunkLamp for the fake glow)
+  const lamp = new THREE.Group(); lamp.position.set(0, -0.62, 0.07); armL.add(lamp);
+  const lampBody = new THREE.Mesh(merge([
+    part(new THREE.BoxGeometry(0.11, 0.015, 0.11), 0x3a2c14, 0, -0.095, 0), part(new THREE.BoxGeometry(0.125, 0.03, 0.125), 0xb8923e, 0, 0.1, 0),
+    part(new THREE.BoxGeometry(0.012, 0.19, 0.012), 0x3a2c14, -0.055, 0, -0.055), part(new THREE.BoxGeometry(0.012, 0.19, 0.012), 0x3a2c14, 0.055, 0, -0.055),
+    part(new THREE.BoxGeometry(0.012, 0.19, 0.012), 0x3a2c14, -0.055, 0, 0.055), part(new THREE.BoxGeometry(0.012, 0.19, 0.012), 0x3a2c14, 0.055, 0, 0.055),
+    part(new THREE.TorusGeometry(0.045, 0.008, 4, 8, Math.PI), 0xb8923e, 0, 0.1, 0),
+  ]), M.lam); lamp.add(lampBody);
+  const lampGlass = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.16, 0.085), M.glow); lamp.add(lampGlass);
+  const tris = [bodyG, legL.geometry, armL.geometry].reduce((a, g) => a + g.attributes.position.count / 3, 0) + legR.geometry.attributes.position.count / 3 + 60;
+  return { root, tilt, legL, legR, armL, armR: null, body, lamp, tris };
 }
 
 // ---------- the constable: dark greatcoat, cape, belt, custodian helmet, bullseye lantern in the right hand ----------
@@ -107,6 +117,18 @@ export function animateWalk(n, phase, k, sway = 0) {
 
 // ---------- the lantern's fake light: a lit fan on the ground plus a faint beam in the fog (no light object) ----------
 export const BEAM = { R: 9.5, HALF: 0.4 };
+// the drunk's lantern glow: a camera-facing additive halo and a faint warm pool on the ground (both fake, same material kind as the constable's fan)
+export function buildDrunkLamp() {
+  const mk = (n, f) => { const c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'), id = g.createImageData(n, n);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const d = Math.hypot(x / (n - 1) * 2 - 1, y / (n - 1) * 2 - 1), a = f(Math.min(1, d)); const o = (y * n + x) * 4; id.data[o] = 255; id.data[o + 1] = 200; id.data[o + 2] = 120; id.data[o + 3] = Math.round(255 * a); }
+    g.putImageData(id, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter; return t; };
+  const mat = (t, o) => new THREE.MeshBasicMaterial({ map: t, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: o, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat(mk(64, d => Math.pow(1 - d, 2.2)), 0.8)); glow.renderOrder = 6;
+  const pg = new THREE.PlaneGeometry(1, 1); pg.rotateX(-Math.PI / 2);
+  const pool = new THREE.Mesh(pg, mat(mk(64, d => Math.pow(1 - d, 1.6) * 0.5), 0.5)); pool.renderOrder = 2;
+  return { glow, pool };
+}
+
 export function buildBeam() {
   const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), id = g.createImageData(64, 64);
   for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
