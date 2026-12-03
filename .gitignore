@@ -9,3 +9,4 @@ ui_screens/
 critique_whitechapel/
 public/models/*.json
 __pycache__/
+scripts/.fontcache/

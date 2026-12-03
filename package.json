@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "fonts": "python3 scripts/subset-fonts.py",
+    "fonts:check": "python3 scripts/subset-fonts.py --check"
   },
   "dependencies": {
     "three": "0.160.0"

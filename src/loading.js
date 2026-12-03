@@ -54,16 +54,16 @@ const CSS = `
 #loading .ld-tip.on{opacity:1}
 #loading .ld-lab{font:500 11px var(--f-cap,Georgia,serif);letter-spacing:.4em;margin-right:-.4em;color:var(--ld-gold);display:flex;align-items:center;gap:12px}
 #loading .ld-lab::before,#loading .ld-lab::after{content:"";width:28px;height:1px;background:var(--ld-gold);opacity:.55}
-#loading .ld-txt{font:italic 500 clamp(20px,2.5vw,29px)/1.5 var(--f-roman,"Cormorant Garamond",Georgia,serif);color:var(--ink,#ece4d2);text-shadow:0 1px 8px rgba(0,0,0,.85);text-wrap:balance}
+#loading .ld-txt{font:italic 500 clamp(20px,2.5vw,29px)/1.5 var(--f-roman,Georgia,serif);color:var(--ink,#ece4d2);text-shadow:0 1px 8px rgba(0,0,0,.85);text-wrap:balance}
 #loading .ld-click{font:500 15px var(--f-cap,Georgia,serif);letter-spacing:.34em;margin-right:-.34em;text-transform:uppercase;color:var(--ivory,#e6dcc4);
   border-top:1px solid var(--hair,rgba(230,220,196,.38));border-bottom:1px solid var(--hair,rgba(230,220,196,.38));padding:9px 22px;cursor:pointer;animation:ldPulse 1.6s ease-in-out infinite}
 @keyframes ldPulse{50%{opacity:.45}}
 #loading .ld-ui{align-self:flex-end;width:min(380px,100%);margin-right:clamp(0px,2.5vw,40px)}
-#loading .ld-word{font:italic 600 clamp(24px,3vw,32px)/1 var(--f-roman,"Cormorant Garamond",Georgia,serif);letter-spacing:.04em;color:#f3e6c8;text-shadow:0 0 14px rgba(200,49,43,.45),0 2px 4px #000;display:flex;align-items:baseline;gap:1px;margin-bottom:10px}
+#loading .ld-word{font:italic 400 clamp(24px,3vw,32px)/1 var(--f-roman,Georgia,serif);letter-spacing:.04em;color:#f3e6c8;text-shadow:0 0 14px rgba(200,49,43,.45),0 2px 4px #000;display:flex;align-items:baseline;gap:1px;margin-bottom:10px}
 #loading .ld-word .dots i{font-style:normal;animation:ldDot 1.2s infinite both}
 #loading .ld-word .dots i:nth-child(2){animation-delay:.2s}#loading .ld-word .dots i:nth-child(3){animation-delay:.4s}
 @keyframes ldDot{0%,70%,100%{opacity:.15;transform:translateY(0)}35%{opacity:1;transform:translateY(-3px)}}
-#loading .ld-pct{margin-left:auto;font:500 13px var(--f-sc,Georgia,serif);letter-spacing:.14em;color:var(--mute,#9d937f);font-variant-numeric:lining-nums tabular-nums}
+#loading .ld-pct{margin-left:auto;font:500 13px var(--f-jbody,Georgia,serif);letter-spacing:.14em;color:var(--mute,#9d937f);font-variant-numeric:lining-nums tabular-nums}
 /* A: candy cane bar + wobbling present */
 #loading .ld-cr{display:flex;align-items:center;gap:12px}
 #loading .ld-bar{position:relative;flex:1;height:18px;border-radius:9px;background:rgba(246,239,224,.1);box-shadow:inset 0 0 0 1px rgba(246,239,224,.28),inset 0 2px 4px rgba(0,0,0,.6);overflow:hidden}

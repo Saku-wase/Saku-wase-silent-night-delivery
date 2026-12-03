@@ -792,7 +792,7 @@ export function buildLevel(scene0) {
 
 
   // ---------- clues (Good or Naughty?): props, canvas notes, hit boxes ----------
-  const HAND = '"Klee One","Yu Mincho","Hiragino Mincho ProN","Noto Serif CJK JP","WenQuanYi Zen Hei",serif';
+  const HAND = '"New Tegomin","Yu Mincho","Hiragino Mincho ProN","Noto Serif CJK JP","WenQuanYi Zen Hei",serif';
   function paperTex(w, h, draw, tint = '#e6d9ba') {
     const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d');
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
@@ -802,11 +802,11 @@ export function buildLevel(scene0) {
       draw(g, w, h); tex.needsUpdate = true;
     };
     paint();
-    try { if (document.fonts) { document.fonts.load('600 24px "Klee One"', 'あ').then(paint, () => {}); document.fonts.ready.then(paint, () => {}); } } catch (e) { /* ignore */ }
+    try { if (document.fonts) { document.fonts.load('400 24px "New Tegomin"', 'あ').then(paint, () => {}); document.fonts.ready.then(paint, () => {}); } } catch (e) { /* ignore */ }
     return tex;
   }
   const ink = (g, lines, x, y, lh, size, color = '#2a1c10', align = 'center') => {
-    g.fillStyle = color; g.textAlign = align; g.textBaseline = 'middle'; g.font = `600 ${size}px ${HAND}`;
+    g.fillStyle = color; g.textAlign = align; g.textBaseline = 'middle'; g.font = `400 ${size}px ${HAND}`;
     lines.forEach((t, i) => { g.save(); g.translate(x, y + i * lh); g.rotate((i % 2 ? 0.012 : -0.012)); g.fillText(t, 0, 0); g.restore(); });
   };
   const noteMat = (tex) => L({ map: tex });
@@ -844,7 +844,7 @@ export function buildLevel(scene0) {
       g.strokeStyle = 'rgba(60,40,24,.55)'; g.lineWidth = 2;
       for (let d = 1; d <= 24; d++) {
         const c = (d - 1) % 4, r = Math.floor((d - 1) / 4), x = 32 + c * 80, y = 116 + r * 60;
-        g.strokeRect(x, y, 76, 56); g.fillStyle = '#5a3a22'; g.font = `600 14px ${HAND}`; g.textAlign = 'left'; g.fillText(String(d), x + 5, y + 14);
+        g.strokeRect(x, y, 76, 56); g.fillStyle = '#5a3a22'; g.font = `400 14px ${HAND}`; g.textAlign = 'left'; g.fillText(String(d), x + 5, y + 14);
         if (d < 24) { g.fillStyle = '#d6a419'; g.strokeStyle = '#8a6a10'; g.lineWidth = 1.5; g.beginPath(); for (let k = 0; k < 10; k++) { const rr = k % 2 ? 9 : 21, an = -Math.PI / 2 + k * Math.PI / 5; g.lineTo(x + 40 + Math.cos(an) * rr, y + 33 + Math.sin(an) * rr); } g.closePath(); g.fill(); g.stroke(); g.strokeStyle = 'rgba(60,40,24,.55)'; g.lineWidth = 2; }
       }
       ink(g, ['MDCCCLXXXVIII'], w / 2, h - 22, 0, 16, '#7a6040'); }, '#e9dfc6');

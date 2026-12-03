@@ -8,9 +8,9 @@ const CSS = `
 #intro .in-snow i{position:absolute;top:-4vh;left:var(--x);width:var(--s);height:var(--s);border-radius:50%;background:#e9eef5;opacity:var(--o);animation:inFall var(--d) linear var(--dl) infinite}
 @keyframes inFall{from{transform:translate3d(0,-6vh,0)}to{transform:translate3d(var(--dx),108vh,0)}}
 #intro .in-c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;padding:0 16px}
-#intro h1{margin:0;font:400 clamp(26px,5vw,58px)/1.1 var(--f-cap,Georgia,serif);letter-spacing:.2em;margin-right:-.2em;color:#f1e4c6;text-transform:uppercase;opacity:0;
+#intro h1{margin:0;font:400 clamp(30px,5.6vw,66px)/1.1 var(--f-black,serif);letter-spacing:.04em;margin-right:-.04em;color:#f1e4c6;opacity:0;
   animation:inTitle 2.6s ease .9s forwards}
-@keyframes inTitle{0%{opacity:0;filter:blur(16px);letter-spacing:.34em;text-shadow:0 0 0 rgba(255,170,80,0)}60%{opacity:.95;filter:blur(2px)}100%{opacity:1;filter:blur(0);letter-spacing:.2em;text-shadow:0 0 28px rgba(255,170,90,.55),0 0 70px rgba(255,140,60,.25)}}
+@keyframes inTitle{0%{opacity:0;filter:blur(16px);letter-spacing:.16em;text-shadow:0 0 0 rgba(255,170,80,0)}60%{opacity:.95;filter:blur(2px)}100%{opacity:1;filter:blur(0);letter-spacing:.04em;text-shadow:0 0 28px rgba(255,170,90,.55),0 0 70px rgba(255,140,60,.25)}}
 #intro p{margin:0;font:italic 400 clamp(15px,2vw,22px) var(--f-roman,Georgia,serif);letter-spacing:.08em;color:#c9b78f;opacity:0;animation:inSub 1.4s ease 3.2s forwards}
 @keyframes inSub{to{opacity:.9}}
 #intro .in-rule{width:min(260px,50%);height:1px;background:linear-gradient(90deg,transparent,#b89a5e,transparent);opacity:0;animation:inSub 1.4s ease 3s forwards}

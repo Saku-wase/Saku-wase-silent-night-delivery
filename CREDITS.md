@@ -14,7 +14,14 @@
 
 ## Fonts
 
-Cinzel, Cormorant Garamond, Cormorant SC, Shippori Mincho B1, Klee One — SIL Open Font License (Google Fonts)
+All fonts are licensed under the SIL Open Font License 1.1 (full texts in `licenses/fonts/`). They are subset to the characters the game uses and inlined into the build (`npm run fonts` regenerates the subsets; see `scripts/subset-fonts.py`). UnifrakturMaguntia and IM Fell DW Pica declare a Reserved Font Name, so their subsets are renamed internally ("SND Fraktur", "SND Fell Pica").
+
+- UnifrakturMaguntia — j. 'mach' wust (blackletter display: title and large headings) — https://github.com/google/fonts/tree/main/ofl/unifrakturmaguntia — SIL OFL 1.1
+- IM Fell DW Pica (Roman, Italic) — Igino Marini (Latin text and small labels) — https://github.com/google/fonts/tree/main/ofl/imfelldwpica — SIL OFL 1.1
+- Kaisei Decol (Bold) — The Kaisei Project Authors (Japanese, festive headings and menus) — https://github.com/Font-Kai/Kaisei , https://github.com/google/fonts/tree/main/ofl/kaiseidecol — SIL OFL 1.1
+- Kaisei Tokumin (ExtraBold) — The Kaisei Project Authors (Japanese, fear and alert headings) — https://github.com/Font-Kai/Kaisei , https://github.com/google/fonts/tree/main/ofl/kaiseitokumin — SIL OFL 1.1
+- Zen Old Mincho (Medium, Bold) — The Zen Old Mincho Project Authors (Japanese subtitles and body text) — https://github.com/googlefonts/zen-oldmincho , https://github.com/google/fonts/tree/main/ofl/zenoldmincho — SIL OFL 1.1
+- New Tegomin (Regular) — The New Tegomin Project Authors (handwriting: ledger and notes) — https://github.com/nagamaki008/NewTegomin , https://github.com/google/fonts/tree/main/ofl/newtegomin — SIL OFL 1.1
 
 ## Music
 
