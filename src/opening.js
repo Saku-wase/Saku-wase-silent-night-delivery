@@ -40,14 +40,14 @@ function starCanvas() {
 function buildPath(E, tut) {
   const ey = 1.55, fx = -Math.sin(E.yaw), fz = -Math.cos(E.yaw);   // forward vector of the player's yaw
   const P = tut ? [
-    [48, 104, 52], [34, 70, 26], [-5, 46, 10], [-26, 14, -3], [-30, 9, -28], [-31, 5.5, -58], [E.x, ey, E.z],
+    [48, 104, 52], [52, 46, 24], [14, 30, 4], [-26, 14, -3], [-30, 9, -28], [-31, 5.5, -58], [E.x, ey, E.z],
   ] : [
-    [48, 104, 52], [34, 70, 26], [-5, 46, 10], [-26, 14, -3], [-27.5, 6.5, -2.3], [-23.5, 3, -2.3], [E.x, ey, E.z],
+    [48, 104, 52], [52, 46, 24], [14, 30, 4], [-26, 14, -3], [-27.5, 6.5, -2.3], [-23.5, 3, -2.3], [E.x, ey, E.z],
   ];
   const T = tut ? [
-    [8, 150, -70], [-20, 0, -30], [-14, 0, -6], [-13, 4, -1], [-30, 3, -50], [-31, 2, -70], [E.x + fx * 20, ey, E.z + fz * 20],
+    [8, 150, -70], [-28, 6, -50], [-18, 2, -10], [-13, 4, -1], [-30, 3, -50], [-31, 2, -70], [E.x + fx * 20, ey, E.z + fz * 20],
   ] : [
-    [8, 150, -70], [-20, 0, -30], [-14, 0, -6], [-13, 4, -1], [-12.9, 4, -0.5], [-8, 2.4, -1.5], [E.x + fx * 20, ey, E.z + fz * 20],
+    [8, 150, -70], [-28, 6, -50], [-18, 2, -10], [-13, 4, -1], [-12.9, 4, -0.5], [-8, 2.4, -1.5], [E.x + fx * 20, ey, E.z + fz * 20],
   ];
   const mk = (a) => new THREE.CatmullRomCurve3(a.map(v => new THREE.Vector3(...v)), false, 'centripetal');
   return { pos: mk(P), look: mk(T) };
@@ -82,7 +82,7 @@ export function createOpening({ camera, scene, post, dread, hud, reduced = () =>
       camera.rotateZ(Math.sin(Math.PI * k) * 0.05 * (1 - smooth((t - T_LAND) / 1.8)));   // a slight tilt that straightens as it lands
       const fov = FOV_END + 14 * Math.pow(1 - k, 2); if (Math.abs(camera.fov - fov) > 1e-4) { camera.fov = fov; camera.updateProjectionMatrix(); }
       // fog: thin while high (so the whole town shows), the normal street fog by the time the eye is at head height
-      if (o.fog0) scene.fog.density = o.fog0 / (1 + Math.max(0, p.y - 3) * 0.1);
+      if (o.fog0) scene.fog.density = o.fog0 / (1 + Math.max(0, p.y - 3) * 0.06);
       overlay(t);
       // the child in No. 28's window: visible while the camera swings past (k ~ .55-.85), never a permanent figure
       const w = smooth((t - 9.2) / 0.5) * (1 - smooth((t - 11.0) / 0.7));

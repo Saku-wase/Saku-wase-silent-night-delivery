@@ -61,7 +61,7 @@ const skyFill = new THREE.HemisphereLight(0x405880, 0x1a1208, 0.6); scene.add(sk
   const lid = new THREE.Mesh(new THREE.CircleGeometry(80, 24), new THREE.MeshBasicMaterial({ color: 0x1a2230, fog: false, side: THREE.DoubleSide })); lid.rotation.x = Math.PI / 2; lid.position.y = 65; lid.name = 'skyLid'; scene.add(lid); ext.skyLid = lid;
 }
 { // opening cinematic only: a snowy ground far below the town, so the high shots never show a void (same material key as the lid, so no new shader program)
-  const g = new THREE.Mesh(new THREE.CircleGeometry(79, 40), new THREE.MeshBasicMaterial({ color: 0x2a364d, fog: false, side: THREE.DoubleSide, depthWrite: false })); g.rotation.x = -Math.PI / 2; g.position.y = -0.3; g.name = 'cineGround'; g.renderOrder = -12; g.visible = false; scene.add(g); ext.cineGround = g;
+  const g = new THREE.Mesh(new THREE.CircleGeometry(125, 48), new THREE.MeshBasicMaterial({ color: 0x161d2c, fog: false, side: THREE.DoubleSide, depthWrite: false })); g.rotation.x = -Math.PI / 2; g.position.y = -0.3; g.name = 'cineGround'; g.renderOrder = -12; g.visible = false; scene.add(g); ext.cineGround = g;
 }
 const puddles = createPuddles(scene, [moon, skyFill, ...ext.lamps]);
 
@@ -1044,7 +1044,8 @@ function frame(now) {
   }
   moon.intensity = G.state === 'epilogue' ? 1.9 : G.phase === 'inside' ? 0 : (G.phase === 'roof' ? 3.2 : 2.4);
   skyFill.intensity = G.state === 'epilogue' ? 1.0 : G.phase === 'inside' ? 0 : 1.2;
-  post.uniforms.exposure.value += ((G.state === 'epilogue' ? 1.45 : G.phase === 'inside' ? 1.28 : 1.5) + (G.state === 'opening' ? opening.exposure : 0) - post.uniforms.exposure.value) * Math.min(1, dt * 3);
+  if (G.state === 'opening') post.uniforms.exposure.value = 1.5 + opening.exposure;   // exact (no lag): the handover frame has the normal grade
+  else post.uniforms.exposure.value += ((G.state === 'epilogue' ? 1.45 : G.phase === 'inside' ? 1.28 : 1.5) + (G.state === 'opening' ? opening.exposure : 0) - post.uniforms.exposure.value) * Math.min(1, dt * 3);
   if (G.state === 'title') {
     // cinematic flythrough of the real scene behind the title card (src/flythrough.js)
     fly.reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;

@@ -19,3 +19,6 @@ Plays every run start (Commence, tutorial, loading-screen start, restart -> Comm
 - Skip with Escape, Enter, Space, click: state `play`, camera pos/yaw/pitch/fov identical to the natural end, player not frozen, fog density restored, overlay hidden. Restart (最初から -> restart-yes -> reload -> Commence) replays; tutorial start ends at TUT_START exactly.
 - Shots: scratchpad `shots/op_1..4.png` (text in sky t=2, mid-descent t=6, arch/child t=10.8, landing t=11.95).
 - No new asset files (fonts reused).
+
+## Revision 2
+Mid-descent now stays oblique (keyframes 2-3: y 46 then 30, looking toward the horizon, never straight down), thicker smog (fog density falls off slower with altitude), dark ground disc radius 125 (never a void/edge). Handover: exposure is set exactly (no lerp lag) during the cinematic; ground/far-mode only while y>5/6, so the landing frame equals normal play. Peak calls 313 at 6.2 s (medium), tris <=358k; programs 511.
