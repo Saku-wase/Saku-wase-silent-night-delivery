@@ -7,6 +7,7 @@ import { FONT, fitFont } from './fonts.js';
 import { pbr, metricBox, metricUV } from './pbr.js';
 import { W, HW, FL2 } from './level.js';
 import * as SN from './snow.js';
+import { winAtlas, winUV, winCell, hearthFlicker } from './winatlas.js';
 import { buildLane, LANE_Z, roundSign, policeNotice } from './lane.js';
 
 export const STREET = { x0: -21, x1: 30, zNear: 0, zFar: LANE_Z };
@@ -106,7 +107,7 @@ export function buildExterior(scene, colliders, interact) {
     paint0: L({ color: 0x9a9484 }), paint1: L({ color: 0x2c3a30 }), paint2: L({ color: 0x4a2222 }),
     door0: L({ color: 0x0e0d0c }), door1: L({ color: 0x1d2a22 }), door2: L({ color: 0x3a1416 }),
     glass: glassMat, iron: pbr('rusty_painted_metal', { tile: 0.5, tint: 0x555555 }),
-    lit: B({ map: litTex }), amber: B({ color: 0xa8702f }), dark: B({ color: 0x070606 }),
+    lit: B({ map: winAtlas }), litH: B({ map: winAtlas }), amber: B({ color: 0xa8702f }), dark: B({ color: 0x070606 }),
     brass: L({ color: 0x8a6a2a }), wreath: L({ color: 0x1e3a20 }), red: L({ color: 0x9a1a1a }), board: pbr('weathered_planks', { tile: 0.6, tint: 0x6a5a48 }), pubgreen: L({ color: 0x1a2a20 }),
   };
   function tintBrick(g) {
@@ -123,7 +124,7 @@ export function buildExterior(scene, colliders, interact) {
     g.setAttribute('color', new THREE.BufferAttribute(c, 3));
   }
   function flush() {
-    for (const k in bufs) { const g = mergeGeometries(bufs[k]); if (!g) continue; if (k === 'brick') tintBrick(g); { const fm = new THREE.Mesh(g, mats[k]); fm.layers.enable(2); scene.add(fm); } }
+    for (const k in bufs) { const g = mergeGeometries(bufs[k]); if (!g) continue; if (k === 'brick') tintBrick(g); { const fm = new THREE.Mesh(g, mats[k]); fm.layers.enable(2); if (k === 'litH') fm.onBeforeRender = () => hearthFlicker(mats.litH); scene.add(fm); } }
   }
 
   // ---------- A1 ground ----------
@@ -231,6 +232,7 @@ float rvn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh2(
     bx(cur, xb, ya, yb);
   };
   const sillPts = [[-0.06, 0], [0.06, 0], [0.06, 0.05], [0.07, 0.06], [0.07, 0.122], [-0.06, 0.14]];
+  let winN = 0;
   function sashWin(a, b, yb, yt, pk, cols, rows, o = {}) {
     const w = b - a, h = yt - yb, cx = (a + b) / 2, cy = (yb + yt) / 2, zc = Fz + (o.rev || 0.10), pn = 'paint' + pk, iw = w - 0.08;
     put(pn, BG(0.04, h, 0.06), a + 0.02, cy, zc); put(pn, BG(0.04, h, 0.06), b - 0.02, cy, zc);
@@ -247,7 +249,7 @@ float rvn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh2(
     sash(ym - 0.02, yt - 0.04, zc - 0.02, 0.05, 0.04);
     sash(yb + 0.03 + r, ym + 0.02 + r, zc, 0.04, 0.06);
     put('glass', new THREE.PlaneGeometry(iw, h - 0.07).rotateY(Math.PI), cx, cy, zc + 0.02);
-    if (o.lit) put('lit', new THREE.PlaneGeometry(w, h).rotateY(Math.PI), cx, cy, -0.2);
+    if (o.lit) { const wc = winCell(winN++, [3, 8]); put(wc === 1 ? 'litH' : 'lit', winUV(new THREE.PlaneGeometry(w, h).rotateY(Math.PI), wc), cx, cy, -0.2); }
     if (o.boards) {
       for (let k = 0; k < 4; k++) put('board', metricBox(0.22, h + 0.12, 0.03).rotateZ((hash(k, a) - 0.5) * 0.04), a + w * (k + 0.5) / 4, cy, Fz - 0.03);
       [0.25, 0.75].forEach((f, k) => {
