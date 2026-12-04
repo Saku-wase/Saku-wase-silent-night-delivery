@@ -1,0 +1,105 @@
+# untextured (no map) materials. total without map: 87; listed (must be textured): 0; intentional exclusions: 87
+# grouped by the texture class they are assigned (src/texclass.js); columns: flat colour, type, file:line of the material, mesh count, instance count, max size m, owner
+
+## intentional exclusions (87)
+
+### additive / see-through glow or glass (5)
+#0d0b09 tr1  Standard  exterior.js:194  meshes=1 inst=1  max=57.50x0.16x2.28  owner=Mesh<Scene
+#141a1a tr1 emi#ffffff  Standard  exterior.js:101  meshes=1 inst=1  max=53.52x4.33x0.05  owner=Mesh<Scene
+#8a8478 tr0.3  Lambert  level.js:614  meshes=1 inst=1  max=0.00x0.00x0.00  owner=Mesh<houseRoot<interior<Scene
+#c8d4e0 tr0.5  Lambert  level.js:664  meshes=1 inst=1  max=0.68x0.12x1.68  owner=Mesh<houseRoot<interior<Scene
+#ffffff tr0.05  Standard  glb/unknown  meshes=1 inst=1  max=0.25x1.36x0.42  owner=Mesh<Group<interior<Scene
+
+### emissive glass (lamp tulip) (2)
+#ffd9a0 emi#ffd9a0  Standard  glb/unknown  meshes=3 inst=3  max=0.14x0.20x0.14  owner=tulip<gasbracket<Scene<Group
+#ffd9a0 emi#ffd9a0  Standard  glb/unknown  meshes=4 inst=4  max=0.54x0.17x0.61  owner=tulip<gasolier<Scene<Group
+
+### glass / wet surface (puddle, gutter water, window) (3)
+#0a0806  Standard  exterior.js:172  meshes=1 inst=1  max=56.00x0.02x0.30  owner=Mesh<Scene
+#1a2026  Standard  level.js:773  meshes=1 inst=1  max=0.05x1.66x0.58  owner=baked<houseRoot<interior<Scene
+#e4e0d4  Standard  glb/unknown  meshes=1 inst=1  max=0.75x0.48x1.62  owner=shell<bath<Scene<Group
+
+### invisible hit box / hidden helper (21)
+#ffffff  Basic  exterior.js:82  meshes=17 inst=17  max=5.50x6.80x0.30  owner=Mesh<Scene
+#ffffff  Basic  exterior.js:473  meshes=1 inst=1  max=0.90x2.00x0.90  owner=Mesh<Scene
+#ffffff  Basic  exterior.js:486  meshes=1 inst=1  max=2.00x2.00x1.60  owner=Mesh<Scene
+#ffffff  Basic  stage.js:298  meshes=1 inst=1  max=0.30x2.30x1.10  owner=Mesh<Scene
+#ffffff  Basic  level.js:313  meshes=7 inst=7  max=0.50x0.80x0.90  owner=Mesh<houseRoot<interior<Scene
+#ffffff  Basic  level.js:125  meshes=1 inst=1  max=0.14x0.30x0.16  owner=Mesh<houseRoot<interior<Scene
+#ffffff  Basic  level.js:125  meshes=1 inst=1  max=0.50x1.20x1.40  owner=Mesh<houseRoot<interior<Scene
+#ffffff  Basic  level.js:125  meshes=1 inst=1  max=1.20x0.50x1.20  owner=Mesh<houseRoot<interior<Scene
+#ffffff  Basic  level.js:125  meshes=1 inst=1  max=0.34x0.30x0.24  owner=Mesh<houseRoot<interior<Scene
+#ffffff  Basic  level.js:125  meshes=1 inst=1  max=0.40x0.40x0.40  owner=Mesh<houseRoot<interior<Scene
+#ffffff  Basic  level.js:125  meshes=1 inst=1  max=0.80x1.50x1.40  owner=Mesh<houseRoot<interior<Scene
+#ffffff  Basic  level.js:125  meshes=1 inst=1  max=0.50x1.20x2.70  owner=Mesh<houseRoot<interior<Scene
+#ffffff  Basic  level.js:125  meshes=1 inst=1  max=0.70x1.00x0.70  owner=Mesh<houseRoot<interior<Scene
+#ffffff  Basic  level.js:125  meshes=1 inst=1  max=0.35x0.45x0.35  owner=Mesh<houseRoot<interior<Scene
+#ffffff  Basic  level.js:125  meshes=1 inst=1  max=1.10x0.30x1.20  owner=Mesh<houseRoot<interior<Scene
+#ffffff  Basic  level.js:125  meshes=1 inst=1  max=0.55x0.70x0.30  owner=Mesh<houseRoot<interior<Scene
+#ffffff  Basic  level.js:125  meshes=1 inst=1  max=0.40x0.30x0.40  owner=Mesh<houseRoot<interior<Scene
+#ffffff  Basic  level.js:125  meshes=1 inst=1  max=0.22x0.20x0.22  owner=Mesh<houseRoot<interior<Scene
+#ffffff  Basic  level.js:125  meshes=1 inst=1  max=0.30x0.80x1.00  owner=Mesh<houseRoot<interior<Scene
+#ffffff  Basic  level.js:125  meshes=1 inst=1  max=1.00x0.30x1.00  owner=Mesh<houseRoot<interior<Scene
+#ffffff  Basic  tutorial.js:45  meshes=3 inst=3  max=1.10x1.60x1.10  owner=Mesh<Scene
+
+### shader / particles (smoke, reflector) (2)
+#- tr1  Shader  lane.js:533  meshes=1 inst=7  max=0.00x0.00x0.00  owner=Mesh<Scene
+#- tr1  Shader  puddles.js:117  meshes=1 inst=1  max=59.38x5.34x0.16  owner=Reflector<Scene
+
+### unlit basic: glow, flame, bulb, glass, sky, silhouette (51)
+#5a3a18  Basic  exterior.js:422  meshes=1 inst=1  max=50.10x0.27x0.75  owner=Mesh<Scene
+#ffffff vc  Basic  lane.js:180  meshes=1 inst=1  max=45.05x19.15x12.24  owner=Mesh<Scene
+#ffffff vc tr1  Basic  lane.js:185  meshes=1 inst=1  max=0.00x0.00x0.00  owner=Mesh<Scene
+#ffd28a  Basic  lane.js:493  meshes=1 inst=1  max=0.18x0.24x0.18  owner=Mesh<Scene
+#6a5030 tr1  Basic  clutter.js:171  meshes=1 inst=1  max=0.15x0.00x0.90  owner=Mesh<Scene
+#070606  Basic  exterior.js:109  meshes=1 inst=1  max=0.00x0.00x0.00  owner=Mesh<Scene
+#a8702f  Basic  exterior.js:109  meshes=1 inst=1  max=0.00x0.00x0.00  owner=Mesh<Scene
+#ffd28a  Basic  exterior.js:501  meshes=1 inst=7  max=0.21x0.34x0.21  owner=Mesh<Scene
+#fff4d8  Basic  exterior.js:502  meshes=1 inst=7  max=0.09x0.09x0.07  owner=Mesh<Scene
+#ffcf86  Basic  stagekit.js:61  meshes=7 inst=7  max=33.97x3.58x28.94  owner=stn:lampG<stn<Scene | market:lampG<market<Scene | alleyN:lampG<alleyN<Scene
+#6f9696 tr0.22  Basic  stagekit.js:65  meshes=1 inst=1  max=7.90x0.33x3.28  owner=stn:glassRoof<stn<Scene
+#a0a0a0  Basic  glb/unknown  meshes=1 inst=20  max=0.30x0.38x0.30  owner=market:lanterns<market<Scene
+#dfe6f4  Basic  stagedeco.js:530  meshes=1 inst=1  max=0.00x0.00x0.00  owner=moonDisc<skyline<Scene
+#ffffff vc  Basic  stagedeco.js:517  meshes=1 inst=1  max=160.91x55.40x160.52  owner=skylineBlocks<skyline<Scene
+#1a2230  Basic  main.js:56  meshes=1 inst=1  max=0.00x0.00x0.00  owner=skyLid<Scene
+#0e1622 tr0.55  Basic  level.js:389  meshes=1 inst=1  max=0.00x0.00x0.00  owner=Mesh<houseRoot<interior<Scene
+#0e1622 tr0.55  Basic  level.js:389  meshes=1 inst=1  max=0.00x0.00x0.00  owner=Mesh<houseRoot<interior<Scene
+#0e1622 tr0.55  Basic  level.js:389  meshes=1 inst=1  max=0.00x0.00x0.00  owner=Mesh<houseRoot<interior<Scene
+#0e1622 tr0.55  Basic  level.js:389  meshes=1 inst=1  max=0.00x0.00x0.00  owner=Mesh<houseRoot<interior<Scene
+#0e1622 tr0.55  Basic  level.js:389  meshes=1 inst=1  max=0.00x0.00x0.00  owner=Mesh<houseRoot<interior<Scene
+#ffd27a  Basic  level.js:536  meshes=1 inst=1  max=0.02x0.04x0.02  owner=Mesh<houseRoot<interior<Scene
+#ec8900  Basic  level.js:547  meshes=1 inst=1  max=0.18x0.08x0.55  owner=Mesh<houseRoot<interior<Scene
+#ffd27a  Basic  level.js:574  meshes=1 inst=1  max=0.02x0.03x0.02  owner=Mesh<houseRoot<interior<Scene
+#ffd27a  Basic  level.js:574  meshes=1 inst=1  max=0.02x0.04x0.02  owner=Mesh<houseRoot<interior<Scene
+#ffd27a  Basic  level.js:574  meshes=1 inst=1  max=0.02x0.05x0.02  owner=Mesh<houseRoot<interior<Scene
+#ffd27a  Basic  level.js:574  meshes=1 inst=1  max=0.02x0.04x0.02  owner=Mesh<houseRoot<interior<Scene
+#ffd27a  Basic  level.js:574  meshes=1 inst=1  max=0.02x0.03x0.02  owner=Mesh<houseRoot<interior<Scene
+#ffd27a  Basic  level.js:574  meshes=1 inst=1  max=0.02x0.02x0.02  owner=Mesh<houseRoot<interior<Scene
+#ffd27a  Basic  level.js:574  meshes=1 inst=1  max=0.02x0.03x0.02  owner=Mesh<houseRoot<interior<Scene
+#ffd27a  Basic  level.js:574  meshes=1 inst=1  max=0.02x0.04x0.02  owner=Mesh<houseRoot<interior<Scene
+#ffd27a  Basic  level.js:574  meshes=1 inst=1  max=0.02x0.05x0.02  owner=Mesh<houseRoot<interior<Scene
+#ffd27a  Basic  level.js:574  meshes=1 inst=1  max=0.02x0.04x0.02  owner=Mesh<houseRoot<interior<Scene
+#ffd27a  Basic  level.js:574  meshes=1 inst=1  max=0.02x0.03x0.02  owner=Mesh<houseRoot<interior<Scene
+#ffd27a  Basic  level.js:574  meshes=1 inst=1  max=0.02x0.03x0.02  owner=Mesh<houseRoot<interior<Scene
+#ffd27a  Basic  level.js:574  meshes=1 inst=1  max=0.02x0.03x0.02  owner=Mesh<houseRoot<interior<Scene
+#ffd27a  Basic  level.js:574  meshes=1 inst=1  max=0.02x0.04x0.02  owner=Mesh<houseRoot<interior<Scene
+#f0d070  Basic  level.js:576  meshes=1 inst=1  max=0.07x0.12x0.02  owner=Mesh<houseRoot<interior<Scene
+#0a0a0a  Basic  level.js:628  meshes=1 inst=1  max=0.04x0.05x0.04  owner=Mesh<houseRoot<interior<Scene
+#9bd29a  Basic  level.js:630  meshes=1 inst=1  max=0.25x0.14x0.26  owner=Mesh<houseRoot<interior<Scene
+#6a2a10  Basic  level.js:669  meshes=1 inst=1  max=0.40x0.20x0.04  owner=Mesh<houseRoot<interior<Scene
+#ffc070  Basic  level.js:682  meshes=1 inst=1  max=0.03x0.04x0.03  owner=Mesh<houseRoot<interior<Scene
+#ffc070  Basic  level.js:717  meshes=1 inst=1  max=0.10x0.16x0.10  owner=Mesh<houseRoot<interior<Scene
+#b0a080 tr0.25  Basic  level.js:929  meshes=1 inst=1  max=0.00x0.00x0.00  owner=Mesh<houseRoot<interior<Scene
+#ffd9a0  Basic  level.js:947  meshes=5 inst=5  max=0.20x0.20x0.19  owner=Mesh<houseRoot<interior<Scene
+#6a5a40  Basic  level.js:968  meshes=1 inst=1  max=0.00x0.00x0.00  owner=Mesh<houseRoot<interior<Scene
+#55607a  Basic  level.js:969  meshes=1 inst=1  max=0.00x0.00x0.00  owner=Mesh<houseRoot<interior<Scene
+#ffd27a  Basic  level.js:640  meshes=1 inst=1  max=0.03x0.06x0.03  owner=baked<houseRoot<interior<Scene
+#ffd27a  Basic  child.js:31  meshes=1 inst=1  max=0.02x0.04x0.02  owner=Mesh<Group<interior<Scene
+#ff5a18  Basic  models.js:163  meshes=1 inst=1  max=0.00x0.00x0.00  owner=Mesh<interior<Scene
+#fff0c8  Basic  streetnpc.js:34  meshes=2 inst=2  max=0.09x0.16x0.09  owner=Mesh<Group<Mesh<Group | Mesh<Group<Group<Scene
+#ffd8a0 tr0.12  Basic  streetnpc.js:147  meshes=1 inst=1  max=7.83x8.03x9.50  owner=Mesh<Scene
+
+### viewmodel / first-person hands (left as is) (3)
+#7a2424 emi#1a0606  Lambert  main.js:145  meshes=1 inst=1  max=0.21x0.26x0.11  owner=Mesh<Group<PerspectiveCamera<Scene
+#a82a2e  Lambert  main.js:122  meshes=1 inst=1  max=0.19x0.34x0.19  owner=Mesh<Group<PerspectiveCamera<Scene
+#8a6a2a emi#1e160c  Lambert  viewmodel.js:115  meshes=1 inst=1  max=0.15x0.07x0.05  owner=Mesh<Group<Group<palm

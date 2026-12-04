@@ -9,6 +9,7 @@ import { createPlayer } from './player.js';
 import { createChild } from './child.js';
 import { createPost, RES_W, RES_H } from './post.js';
 import { createHUD } from './hud.js';
+import { texturize, texReady, exclusion, classify } from './texlib.js';
 import { santaFaceTex } from './textures.js';
 import * as A from './audio.js';
 import { loadProps } from './models.js';
@@ -201,6 +202,7 @@ const propsLoaded = loadProps(scene, level, (n, k, total) => { LP.props = k / to
     if (o !== level.root && !o.userData.interior && !(!o.visible && o.getObjectByProperty('isPointLight', true))) { const b = new THREE.Box3().setFromObject(o); if (b.isEmpty() || b.min.x < 0.05 || b.max.x > 11.5 || b.min.z < 0.3 || b.max.z > 11.5 || b.max.y >= 6.5) continue; }
     interior.attach(o);
   }
+  texPass();   // modelled props: GLB materials that are still flat colours
 });
 
 let _far = null, _inShadow = true, _frontMode = false; const NEAR_Z = 1.9;
@@ -485,13 +487,18 @@ function takeKey() {
 }
 // ---------- the ladder: found at the dead end of the lane, carried over the shoulder, leaned on No. 28 ----------
 // G.ladder: 'none' (still in the lane) | 'carry' | 'placed'. It only resets on a new game (a reset inside the house never touches it).
-const carryLadder = new THREE.Group();
+const carryLadder = new THREE.Group(); carryLadder.name = 'carryLadder';
 { const parts = [], len = 3.4;
   [-0.22, 0.22].forEach(dx => parts.push(new THREE.CylinderGeometry(0.035, 0.035, len, 4).rotateY(Math.PI / 4).translate(dx, len / 2, 0)));
   for (let y = 0.3; y < len; y += 0.3) parts.push(new THREE.CylinderGeometry(0.014, 0.014, 0.44, 8).rotateZ(Math.PI / 2).translate(0, y, 0));
   const m = new THREE.Mesh(mergeGeometries(parts), new THREE.MeshLambertMaterial({ color: 0x6a5038, depthTest: false })); m.renderOrder = 999; m.frustumCulled = false;
   carryLadder.add(m); carryLadder.position.set(-0.42, -0.62, -0.2); carryLadder.rotation.set(-1.18, 0.0, 0.42); camera.add(carryLadder); carryLadder.visible = false; }
 const setLadder = (st) => { G.ladder = st; player.carry = st === 'carry'; carryLadder.visible = st === 'carry'; ext.ladder.group.userData.want = ext.ladder.group.visible = st === 'placed'; ext.stash.userData.ladder.visible = st === 'none'; const i = level.interact.indexOf(ext.stash.userData.take); if (st === 'none') { if (i < 0) level.interact.push(ext.stash.userData.take); } else if (i >= 0) level.interact.splice(i, 1); objectives(); };
+// ---- textures on every flat colour (src/texlib.js): the street, the house and the tutorial props now; the GLB props again once they have loaded. ?notex keeps the old flat look (for before/after).
+const NOTEX = /[?&]notex/.test(location.search);
+const texSkip = (o) => { for (let n = o; n; n = n.parent) { if (n === carryLadder) return false; if (n === camera) return true; } return false; };   // the viewmodel / fallback glove are camera children (left as they are); the shouldered ladder is not
+function texPass() { if (NOTEX) return null; return texturize(scene, { skip: texSkip }); }
+texPass();
 function noEntryHint() {
   if (G.ladderHint || G.phase !== 'street' || tut.on) return; G.ladderHint = true; objectives();
   radio('入口はなし、か……。通りの奥に、使えそうな梯子でもないか探してみろ。', 4200);
@@ -1025,7 +1032,7 @@ function prewarm() {
     setTimeout(next, 0);
   });
 }
-const prewarmed = Promise.all([propsLoaded, vmLoaded]).then(() => new Promise(r => setTimeout(r, 50))).then(() => prewarm());
+const prewarmed = Promise.all([propsLoaded, vmLoaded]).then(() => { texPass(); return texReady(); }).then(() => new Promise(r => setTimeout(r, 50))).then(() => prewarm());
 
 if (DEBUG) { window.__snd = {   // scripts wait for __snd.ready (set once everything is prewarmed) so they start on a settled page
     voiceDebug: A.voiceDebug, voiceTrigger: A.voiceTrigger, voiceRender: A.voiceRender, G, interior, farList: () => _far, player, child, vm, level, camera, renderer: post.renderer, scene,
@@ -1033,6 +1040,6 @@ if (DEBUG) { window.__snd = {   // scripts wait for __snd.ready (set once everyt
     tp(x, z, yaw = 0, y) { player.place(x, z, yaw, y ?? (player.pos.y)); },
     caught, finish, startRoof, startClimb, enterHide, hides: level.hides, inside() { G.state = 'descend'; G.descT = 2.1; },
     reset(cp) { resetWorld(!!cp); }, readClue, chooseGift, openLedger, closeLedger, CLUES, startEpilogue, epilogueFrame,
-    THREE, stage, tut, ext, setLadder, sim(sec, dt = 0.05) { for (let t = 0; t < sec; t += dt) { if (G.state === 'play') { vm.update(dt, { speed: player.speed, crouch: player.crouch, y: player.pos.y }); player.locked = vm.locked; if (G.openLock) { lockTick(dt); radioBusy -= dt; if (radioBusy <= 0 && radioQueue.length) { const [txt, ms] = radioQueue.shift(); hud.say('先輩', txt, ms); radioBusy = ms / 1000 + 0.3; } } player.update(dt, true); if (G.hide) hideView(dt); if (G.phase === 'street' && tut.on && !G.openLock) tut.update(dt); } else if (G.state === 'tutfail') { player.update(dt, false); tut.failFrame(dt); } } },
+    THREE, stage, tut, ext, setLadder, tx: { exclusion, classify, texturize }, sim(sec, dt = 0.05) { for (let t = 0; t < sec; t += dt) { if (G.state === 'play') { vm.update(dt, { speed: player.speed, crouch: player.crouch, y: player.pos.y }); player.locked = vm.locked; if (G.openLock) { lockTick(dt); radioBusy -= dt; if (radioBusy <= 0 && radioQueue.length) { const [txt, ms] = radioQueue.shift(); hud.say('先輩', txt, ms); radioBusy = ms / 1000 + 0.3; } } player.update(dt, true); if (G.hide) hideView(dt); if (G.phase === 'street' && tut.on && !G.openLock) tut.update(dt); } else if (G.state === 'tutfail') { player.update(dt, false); tut.failFrame(dt); } } },
     done() { G.tree = G.stocking = G.letterRead = true; refs.presentTree.visible = refs.stockingPresent.visible = true; objectives(); },
   }; prewarmed.then(() => { window.__snd.ready = true; }); }

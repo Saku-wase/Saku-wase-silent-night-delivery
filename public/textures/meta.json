@@ -1,0 +1,115 @@
+{
+ "woodD": {
+  "mean": 0.7,
+  "kind": "detail",
+  "size": 512
+ },
+ "woodP": {
+  "mean": 0.7,
+  "kind": "detail",
+  "size": 512
+ },
+ "woodB": {
+  "mean": 0.7,
+  "kind": "detail",
+  "size": 512
+ },
+ "woodR": {
+  "mean": 0.6999999999999998,
+  "kind": "detail",
+  "size": 512
+ },
+ "iron": {
+  "mean": 0.7,
+  "kind": "detail",
+  "size": 512
+ },
+ "leather": {
+  "mean": 0.7,
+  "kind": "detail",
+  "size": 256
+ },
+ "velvet": {
+  "mean": 0.7,
+  "kind": "detail",
+  "size": 256
+ },
+ "wool": {
+  "mean": 0.7,
+  "kind": "detail",
+  "size": 256
+ },
+ "hessian": {
+  "mean": 0.7,
+  "kind": "detail",
+  "size": 256
+ },
+ "plaster": {
+  "mean": 0.88,
+  "kind": "detail",
+  "size": 512
+ },
+ "stone": {
+  "mean": 0.7,
+  "kind": "detail",
+  "size": 512
+ },
+ "slate": {
+  "mean": 0.7,
+  "kind": "detail",
+  "size": 512
+ },
+ "brass": {
+  "mean": 0.7,
+  "kind": "detail",
+  "size": 256
+ },
+ "wicker": {
+  "mean": 0.7,
+  "kind": "detail",
+  "size": 256
+ },
+ "porcelain": {
+  "mean": 0.88,
+  "kind": "detail",
+  "size": 256
+ },
+ "lace": {
+  "mean": 0.8797601146369416,
+  "kind": "detail",
+  "size": 256
+ },
+ "damask": {
+  "mean": 0.7,
+  "kind": "detail",
+  "size": 256
+ },
+ "tartan": {
+  "mean": 0.3199838101863861,
+  "kind": "pattern",
+  "size": 256
+ },
+ "canvas": {
+  "mean": 0.5500154495239258,
+  "kind": "pattern",
+  "size": 256
+ },
+ "_atlas": [
+  "woodD",
+  "woodP",
+  "woodB",
+  "woodR",
+  "iron",
+  "leather",
+  "velvet",
+  "wool",
+  "hessian",
+  "plaster",
+  "stone",
+  "slate",
+  "brass",
+  "wicker",
+  "damask",
+  "porcelain"
+ ]
+}

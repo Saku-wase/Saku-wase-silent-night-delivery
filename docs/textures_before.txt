@@ -1,0 +1,334 @@
+# untextured (no map) materials. total without map: 278; listed (must be textured): 191; intentional exclusions: 87
+# grouped by the texture class they are assigned (src/texclass.js); columns: flat colour, type, file:line of the material, mesh count, instance count, max size m, owner
+
+## atlas(per-vertex) (9)
+#3a3631 vc  Standard  models.js:157  meshes=1 inst=1  max=1.18x1.18x0.04  owner=Mesh<Group<interior<Scene
+#3a3631 vc  Standard  models.js:157  meshes=1 inst=1  max=1.18x0.26x0.20  owner=Mesh<Group<interior<Scene
+#3a3631 vc  Standard  models.js:157  meshes=1 inst=1  max=0.82x0.19x0.07  owner=Mesh<Group<interior<Scene
+#8a4a2a vc  Lambert  exterior.js:403  meshes=1 inst=58  max=0.28x0.45x0.28  owner=Mesh<Scene
+#ffffff vc  Lambert  stagekit.js:59  meshes=8 inst=8  max=40.71x17.22x33.00  owner=stn:vc<stn<Scene | market:vc<market<Scene | alleyN:vc<alleyN<Scene
+#ffffff vc  Lambert  glb/unknown  meshes=2 inst=2  max=15.85x1.89x18.83  owner=alleyN:cloth<alleyN<Scene | alleyS:cloth<alleyS<Scene
+#ffffff vc  Lambert  level.js:530  meshes=9 inst=9  max=0.84x1.56x1.63  owner=Mesh<houseRoot<interior<Scene
+#ffffff vc emi#0c0c10  Lambert  level.js:652  meshes=1 inst=1  max=0.14x0.23x0.50  owner=Mesh<houseRoot<interior<Scene
+#ffffff vc  Lambert  streetnpc.js:33  meshes=11 inst=11  max=2.82x1.22x0.99  owner=Mesh<Group<Scene | Mesh<Group<Group<Scene | Mesh<Group<Mesh<Group
+
+## brass (23)
+#6a5022  Lambert  level.js:155  meshes=16 inst=16  max=7.66x4.85x10.97  owner=Mesh<Group<Group<houseRoot | Mesh<houseRoot<interior<Scene | baked<houseRoot<interior<Scene
+#8a6a2a  Lambert  exterior.js:369  meshes=1 inst=1  max=0.68x0.04x0.68  owner=Mesh<Scene
+#8a6a2a  Lambert  exterior.js:110  meshes=1 inst=1  max=49.96x3.03x1.17  owner=Mesh<Scene
+#8a6a2a  Lambert  level.js:330  meshes=2 inst=2  max=10.42x1.37x6.87  owner=Mesh<houseRoot<interior<Scene | baked<houseRoot<interior<Scene
+#8a6a2a  Lambert  child.js:29  meshes=1 inst=1  max=0.09x0.12x0.10  owner=Mesh<Group<interior<Scene
+#8a6a2a  Lambert  tutorial.js:51  meshes=1 inst=1  max=0.34x0.07x0.02  owner=Mesh<Scene
+#b08a30  Lambert  lane.js:183  meshes=1 inst=1  max=0.46x0.42x0.19  owner=Mesh<Scene
+#b08a3c  Standard  glb/unknown  meshes=1 inst=1  max=1.07x0.41x0.01  owner=Mesh<Group<interior<Scene
+#b08a3c  Standard  glb/unknown  meshes=1 inst=1  max=0.08x0.10x0.01  owner=lockplate<toychest<Scene<Group
+#b08a3c  Standard  glb/unknown  meshes=1 inst=1  max=0.18x0.16x0.14  owner=tap<bath<Scene<Group
+#b08a3c  Standard  glb/unknown  meshes=1 inst=1  max=0.53x0.85x0.03  owner=knob<linen<Scene<Group
+#b08a3c  Standard  glb/unknown  meshes=3 inst=3  max=0.08x0.24x0.26  owner=wall<gasbracket<Scene<Group
+#b08a3c  Standard  glb/unknown  meshes=4 inst=4  max=0.44x0.50x0.50  owner=rose<gasolier<Scene<Group
+#b08a3c  Standard  glb/unknown  meshes=1 inst=1  max=0.27x0.09x0.33  owner=bezel<mantelclock<Scene<Group
+#b08a3c  Standard  glb/unknown  meshes=3 inst=3  max=0.13x0.03x0.03  owner=knob<fireirons<Scene<Group
+#b8923a  Standard  glb/unknown  meshes=1 inst=1  max=0.30x0.42x0.05  owner=top<frame_s<Scene<Group
+#b8923a  Standard  glb/unknown  meshes=2 inst=2  max=0.57x0.77x0.05  owner=top<frame_l<Scene<Group
+#c09a40 emi#3a2808  Lambert  level.js:533  meshes=1 inst=1  max=0.01x0.19x0.07  owner=Mesh<houseRoot<interior<Scene
+#c8a850  Lambert  level.js:900  meshes=1 inst=1  max=0.09x0.01x0.03  owner=Mesh<Group<Group<Group
+#d8b060  Lambert  level.js:580  meshes=2 inst=2  max=0.31x0.23x0.05  owner=Mesh<Group<houseRoot<interior
+#e8dcc0  Lambert  level.js:704  meshes=1 inst=1  max=0.01x0.10x0.08  owner=Mesh<Group<houseRoot<interior
+#e8dcc0  Lambert  child.js:30  meshes=1 inst=1  max=0.03x0.14x0.04  owner=Mesh<Group<interior<Scene
+#eee4c8  Lambert  level.js:899  meshes=1 inst=1  max=0.08x0.11x0.02  owner=Mesh<Group<Group<Group
+
+## damask (6)
+#1f4a2e  Lambert  level.js:580  meshes=1 inst=1  max=0.30x0.22x0.30  owner=Mesh<Group<houseRoot<interior
+#381416  Lambert  level.js:155  meshes=4 inst=4  max=0.75x0.42x0.75  owner=Mesh<houseRoot<interior<Scene
+#4a1618  Lambert  level.js:604  meshes=2 inst=2  max=0.51x2.20x0.07  owner=Mesh<houseRoot<interior<Scene
+#4a1c1e  Lambert  level.js:155  meshes=4 inst=4  max=1.80x0.42x0.75  owner=Mesh<houseRoot<interior<Scene
+#a82a2e  Lambert  main.js:122  meshes=1 inst=1  max=0.68x1.15x0.68  owner=Mesh<Group<Scene
+#a82a2e  Lambert  main.js:122  meshes=1 inst=1  max=0.40x0.42x0.40  owner=Mesh<Group<Scene
+
+## hessian (14)
+#6a5a3a  Lambert  lane.js:169  meshes=1 inst=1  max=0.77x0.68x0.46  owner=Mesh<Scene
+#b08a50  Lambert  level.js:642  meshes=1 inst=1  max=0.30x0.10x0.50  owner=Mesh<houseRoot<interior<Scene
+#b8805a  Lambert  level.js:895  meshes=1 inst=1  max=0.06x0.12x0.06  owner=Mesh<Group<Group<Group
+#b89458  Standard  glb/unknown  meshes=1 inst=1  max=0.44x0.03x0.44  owner=seat<dollchair<Scene<Group
+#b8a890  Lambert  level.js:750  meshes=1 inst=1  max=0.33x0.41x0.33  owner=Mesh<Group<houseRoot<interior
+#c8b8a0  Lambert  level.js:880  meshes=1 inst=1  max=0.15x0.19x0.15  owner=Mesh<Group<houseRoot<interior
+#c8bfa8  Lambert  level.js:674  meshes=1 inst=1  max=0.10x0.18x0.10  owner=Mesh<houseRoot<interior<Scene
+#d0c4aa  Lambert  level.js:752  meshes=1 inst=1  max=0.29x0.14x0.28  owner=Mesh<Mesh<Group<houseRoot
+#d0c4aa  Lambert  level.js:753  meshes=1 inst=1  max=0.29x0.14x0.03  owner=Mesh<Mesh<Group<houseRoot
+#d8cfae  Lambert  level.js:680  meshes=1 inst=1  max=0.04x0.07x0.04  owner=baked<houseRoot<interior<Scene
+#e0c4a0  Lambert  level.js:896  meshes=1 inst=1  max=0.07x0.07x0.07  owner=Mesh<Group<Group<Group
+#e6dcc0  Lambert  tutorial.js:54  meshes=1 inst=1  max=0.00x0.00x0.00  owner=Mesh<Scene
+#e6dfd2  Lambert  main.js:122  meshes=1 inst=1  max=0.10x0.10x0.09  owner=Mesh<Group<Scene
+#e8e0d0  Lambert  level.js:901  meshes=1 inst=1  max=0.09x0.12x0.09  owner=Mesh<Group<Group<Group
+
+## iron (26)
+#050505  Lambert  level.js:690  meshes=1 inst=1  max=0.30x2.94x0.49  owner=baked<houseRoot<interior<Scene
+#050506  Lambert  lane.js:169  meshes=1 inst=1  max=1.30x2.60x1.30  owner=Mesh<Scene
+#070708  Lambert  lane.js:582  meshes=10 inst=10  max=0.84x1.55x0.84  owner=Mesh<Group<Scene
+#0d0d0d  Lambert  lane.js:170  meshes=5 inst=5  max=60.14x26.20x16.00  owner=Mesh<Group<Scene | Mesh<Scene
+#0f0f0f  Lambert  exterior.js:500  meshes=1 inst=7  max=0.28x0.69x0.71  owner=Mesh<Scene
+#100e0c  Lambert  clutter.js:145  meshes=1 inst=10  max=0.00x0.00x0.00  owner=Mesh<Scene
+#101216  Lambert  level.js:654  meshes=1 inst=1  max=1.00x0.03x2.40  owner=baked<houseRoot<interior<Scene
+#141210  Lambert  models.js:165  meshes=5 inst=5  max=0.01x0.17x0.01  owner=Mesh<interior<Scene
+#141414  Lambert  level.js:156  meshes=5 inst=5  max=1.40x0.90x0.60  owner=Mesh<houseRoot<interior<Scene | baked<houseRoot<interior<Scene
+#15130f  Lambert  clutter.js:31  meshes=1 inst=9  max=0.66x0.66x0.66  owner=Mesh<Scene
+#161616  Lambert  level.js:903  meshes=4 inst=4  max=0.07x0.06x0.08  owner=Mesh<Group<Group<Group
+#1a120c  Lambert  level.js:557  meshes=1 inst=1  max=0.04x0.84x0.70  owner=baked<houseRoot<interior<Scene
+#1c1a18  Lambert  exterior.js:479  meshes=5 inst=5  max=0.60x0.42x0.54  owner=Mesh<Group<Scene
+#1c1b1a  Standard  glb/unknown  meshes=1 inst=1  max=1.02x0.52x0.61  owner=strap<toychest<Scene<Group
+#1e1e20  Standard  glb/unknown  meshes=1 inst=1  max=0.30x0.37x0.11  owner=base<mantelclock<Scene<Group
+#20262a  Lambert  level.js:747  meshes=1 inst=1  max=1.51x0.03x1.26  owner=baked<houseRoot<interior<Scene
+#2a2824  Standard  glb/unknown  meshes=1 inst=1  max=0.60x0.21x1.47  owner=ball<bath<Scene<Group
+#2a2826  Lambert  clutter.js:148  meshes=1 inst=9  max=0.00x0.00x0.00  owner=Mesh<Scene
+#2a2826  Standard  glb/unknown  meshes=3 inst=3  max=0.18x0.52x0.10  owner=rod<fireirons<Scene<Group
+#2a2a2c  Lambert  lane.js:484  meshes=1 inst=224  max=0.05x0.06x0.06  owner=Mesh<Scene
+#2a2c30  Lambert  exterior.js:397  meshes=1 inst=120  max=0.45x0.13x0.15  owner=Mesh<Scene
+#7a5a5a  Lambert  level.js:712  meshes=1 inst=1  max=1.60x0.30x1.02  owner=Mesh<houseRoot<interior<Scene
+#7a6a58 emi#3a2c1c  Lambert  level.js:486  meshes=1 inst=1  max=0.95x1.06x0.92  owner=baked<houseRoot<interior<Scene
+#7a7a78  Lambert  level.js:679  meshes=1 inst=1  max=0.09x0.01x0.09  owner=baked<houseRoot<interior<Scene
+#8a8272  Lambert  level.js:638  meshes=1 inst=1  max=1.12x0.07x2.52  owner=Mesh<houseRoot<interior<Scene
+#8a8a88  Lambert  level.js:677  meshes=1 inst=1  max=0.30x0.01x0.09  owner=baked<houseRoot<interior<Scene
+
+## lace (2)
+#d8d0c2 emi#2a2724  Lambert  level.js:157  meshes=2 inst=2  max=0.35x0.10x0.85  owner=Mesh<houseRoot<interior<Scene
+#d8d0c2 emi#2a2724  Lambert  child.js:13  meshes=3 inst=3  max=0.59x0.95x0.58  owner=Mesh<Group<interior<Scene
+
+## leather (4)
+#1a3a2a  Lambert  level.js:626  meshes=24 inst=24  max=0.05x0.30x0.12  owner=Mesh<houseRoot<interior<Scene
+#2a2a4a  Lambert  level.js:626  meshes=24 inst=24  max=0.05x0.30x0.12  owner=Mesh<houseRoot<interior<Scene
+#5a1a1a  Lambert  level.js:626  meshes=24 inst=24  max=0.05x0.30x0.12  owner=Mesh<houseRoot<interior<Scene
+#6a2a24  Lambert  level.js:628  meshes=1 inst=1  max=0.30x0.03x0.22  owner=Mesh<houseRoot<interior<Scene
+
+## plaster (9)
+#3a3630  Lambert  lane.js:170  meshes=1 inst=1  max=34.48x14.26x2.20  owner=Mesh<Scene
+#8a8070  Lambert  level.js:245  meshes=1 inst=1  max=11.00x5.65x11.00  owner=mouldings_paint<houseRoot<interior<Scene
+#9a9484  Lambert  exterior.js:106  meshes=1 inst=1  max=53.60x4.89x0.15  owner=Mesh<Scene
+#b8a888  Lambert  level.js:162  meshes=1 inst=1  max=2.70x2.90x7.64  owner=baked<houseRoot<interior<Scene
+#d8d2c4  Lambert  level.js:678  meshes=1 inst=1  max=0.68x0.07x0.43  owner=baked<houseRoot<interior<Scene
+#e0d8c8  Lambert  level.js:158  meshes=21 inst=21  max=8.23x2.76x5.06  owner=Mesh<houseRoot<interior<Scene | Mesh<Group<houseRoot<interior | baked<houseRoot<interior<Scene
+#e6dfd2  Lambert  main.js:122  meshes=1 inst=1  max=0.70x0.08x0.70  owner=Mesh<Group<Scene
+#ffffff  Lambert  clutter.js:146  meshes=1 inst=210  max=2.00x2.00x2.00  owner=Mesh<Scene
+#ffffff  Lambert  level.js:736  meshes=1 inst=12  max=0.15x0.19x0.15  owner=Mesh<houseRoot<interior<Scene
+
+## porcelain (1)
+#e8e0c8  Standard  glb/unknown  meshes=1 inst=1  max=0.15x0.01x0.15  owner=dial<mantelclock<Scene<Group
+
+## slate (7)
+#0a0a0a  Lambert  level.js:653  meshes=1 inst=1  max=10.20x3.68x2.42  owner=baked<houseRoot<interior<Scene
+#0c0c0e  Standard  glb/unknown  meshes=3 inst=3  max=0.34x0.12x0.34  owner=coal<coalscuttle<Scene<Group
+#100e0c  Lambert  lane.js:170  meshes=1 inst=1  max=50.35x23.23x14.85  owner=Mesh<Scene
+#111215  Lambert  lane.js:176  meshes=1 inst=1  max=39.90x5.69x8.10  owner=Mesh<Scene
+#18181a  Lambert  lane.js:480  meshes=1 inst=1  max=5.00x0.92x14.00  owner=Mesh<Scene
+#1e1c1a  Standard  glb/unknown  meshes=3 inst=3  max=0.40x0.51x0.40  owner=body<coalscuttle<Scene<Group
+#3a4a5a  Lambert  level.js:790  meshes=1 inst=1  max=0.60x0.05x1.45  owner=Mesh<houseRoot<interior<Scene
+
+## stone (5)
+#14120f  Lambert  exterior.js:211  meshes=1 inst=1  max=56.00x0.10x0.95  owner=Mesh<Scene
+#14120f  Lambert  exterior.js:211  meshes=1 inst=1  max=56.00x0.10x0.95  owner=Mesh<Scene
+#2c2622  Lambert  level.js:155  meshes=4 inst=4  max=0.32x1.15x1.70  owner=Mesh<houseRoot<interior<Scene | baked<houseRoot<interior<Scene
+#7a7568  Lambert  lane.js:503  meshes=1 inst=1  max=3.80x14.00x3.80  owner=Mesh<Scene
+#8a8576  Lambert  lane.js:503  meshes=1 inst=1  max=5.50x30.70x5.50  owner=Mesh<Scene
+
+## tartan (1)
+#6b7a6a  Lambert  level.js:157  meshes=2 inst=2  max=0.39x1.12x0.22  owner=Mesh<houseRoot<interior<Scene | baked<houseRoot<interior<Scene
+
+## velvet (7)
+#3a1214  Lambert  level.js:613  meshes=1 inst=1  max=2.50x0.22x0.16  owner=baked<houseRoot<interior<Scene
+#3a1a18  Lambert  level.js:622  meshes=1 inst=1  max=1.00x0.00x3.60  owner=baked<houseRoot<interior<Scene
+#3e1214 tr0  Lambert  level.js:616  meshes=1 inst=1  max=1.60x2.20x0.10  owner=Mesh<houseRoot<interior<Scene
+#7a1c20  Lambert  level.js:330  meshes=1 inst=1  max=4.79x2.91x6.28  owner=Mesh<houseRoot<interior<Scene
+#7a2a20  Lambert  level.js:600  meshes=1 inst=1  max=0.04x0.10x0.04  owner=Mesh<houseRoot<interior<Scene
+#9a2a22  Lambert  level.js:908  meshes=1 inst=1  max=0.03x0.02x0.03  owner=Mesh<Group<Group<Group
+#9a3a2a  Lambert  level.js:897  meshes=1 inst=1  max=0.07x0.02x0.07  owner=Mesh<Group<Group<Group
+
+## wicker (3)
+#4a3418  Standard  glb/unknown  meshes=1 inst=1  max=0.56x0.23x0.56  owner=rim<basket<Scene<Group
+#7a5a30  Standard  glb/unknown  meshes=1 inst=1  max=0.54x0.26x0.54  owner=body<basket<Scene<Group
+#ffffff  Lambert  stagedeco.js:379  meshes=1 inst=9  max=0.48x0.26x0.48  owner=market:clutter3<market<Scene
+
+## woodB (2)
+#0e0d0c  Lambert  exterior.js:107  meshes=1 inst=1  max=50.36x1.99x0.07  owner=Mesh<Scene
+#1a2a20  Lambert  exterior.js:110  meshes=1 inst=1  max=5.54x3.44x0.62  owner=Mesh<Scene
+
+## woodD (18)
+#1a1210  Lambert  lane.js:588  meshes=2 inst=2  max=0.30x0.20x0.12  owner=Mesh<Group<Scene
+#1a1410  Lambert  level.js:621  meshes=1 inst=1  max=0.30x0.12x0.30  owner=Mesh<houseRoot<interior<Scene
+#1c1410  Lambert  level.js:689  meshes=1 inst=1  max=0.38x0.15x0.48  owner=baked<houseRoot<interior<Scene
+#1d130c  Lambert  level.js:154  meshes=10 inst=10  max=11.00x0.15x4.00  owner=Mesh<houseRoot<interior<Scene
+#24170e  Lambert  lane.js:170  meshes=1 inst=1  max=34.07x11.75x2.69  owner=Mesh<Scene
+#24180f  Lambert  level.js:156  meshes=1 inst=1  max=9.20x4.40x11.36  owner=baked<houseRoot<interior<Scene
+#2a0e10  Lambert  level.js:665  meshes=1 inst=1  max=0.10x0.22x0.11  owner=baked<houseRoot<interior<Scene
+#2a1608  Lambert  level.js:882  meshes=5 inst=5  max=0.12x0.03x0.12  owner=Mesh<Mesh<Group<houseRoot
+#2a1a0e  Standard  glb/unknown  meshes=1 inst=1  max=1.40x0.73x0.77  owner=Mesh<Group<interior<Scene
+#2a1a14  Lambert  level.js:769  meshes=5 inst=5  max=0.40x0.55x0.80  owner=Mesh<houseRoot<interior<Scene
+#2a1c12  Lambert  level.js:383  meshes=1 inst=1  max=5.25x2.94x6.33  owner=Mesh<houseRoot<interior<Scene
+#2a1e14  Lambert  clutter.js:55  meshes=1 inst=1  max=0.45x0.45x0.06  owner=Mesh<Group<Group<Scene
+#2a1e14  Lambert  clutter.js:55  meshes=1 inst=1  max=0.45x0.45x0.06  owner=Mesh<Group<Group<Scene
+#2e1a10  Standard  glb/unknown  meshes=1 inst=1  max=1.86x1.01x0.54  owner=plinth<sideboard<Scene<Group
+#2e1c10  Lambert  level.js:966  meshes=5 inst=5  max=0.90x2.10x0.05  owner=Mesh<houseRoot<interior<Scene
+#3a2414  Lambert  level.js:245  meshes=1 inst=1  max=2.54x3.70x11.00  owner=mouldings_wood<houseRoot<interior<Scene
+#3a2a1a  Lambert  level.js:626  meshes=24 inst=24  max=0.05x0.30x0.12  owner=Mesh<houseRoot<interior<Scene
+#4a2e1a  Standard  glb/unknown  meshes=1 inst=1  max=1.40x0.74x0.80  owner=Mesh<Group<interior<Scene
+
+## woodP (12)
+#1d2a22  Lambert  exterior.js:107  meshes=1 inst=1  max=33.86x1.99x0.07  owner=Mesh<Scene
+#1e3a26  Standard  glb/unknown  meshes=1 inst=1  max=1.28x0.00x0.68  owner=Mesh<Group<interior<Scene
+#2c3a30  Lambert  exterior.js:106  meshes=1 inst=1  max=37.10x4.89x0.10  owner=Mesh<Scene
+#3a1416  Lambert  exterior.js:107  meshes=1 inst=1  max=33.86x1.99x0.07  owner=Mesh<Scene
+#3a2514  Lambert  level.js:417  meshes=15 inst=15  max=0.78x1.86x0.08  owner=Mesh<Mesh<houseRoot<interior | Mesh<Group<Group<houseRoot
+#3e2a18  Standard  glb/unknown  meshes=1 inst=1  max=1.07x1.90x0.51  owner=plinth<linen<Scene<Group
+#4a2222  Lambert  exterior.js:106  meshes=1 inst=1  max=37.10x4.89x0.10  owner=Mesh<Scene
+#4a2412  Lambert  level.js:366  meshes=1 inst=1  max=5.29x3.98x6.34  owner=Mesh<houseRoot<interior<Scene
+#4a2a1a  Standard  glb/unknown  meshes=1 inst=1  max=1.80x0.88x0.52  owner=carcass<sideboard<Scene<Group
+#4a2c18  Lambert  level.js:331  meshes=1 inst=1  max=5.29x3.13x6.32  owner=Mesh<houseRoot<interior<Scene
+#6a6252  Lambert  level.js:407  meshes=1 inst=1  max=9.20x4.40x11.35  owner=sashes<houseRoot<interior<Scene
+#9a1a1a  Lambert  exterior.js:110  meshes=1 inst=1  max=49.90x0.46x0.05  owner=Mesh<Scene
+
+## woodR (27)
+#4a3420  Lambert  clutter.js:31  meshes=1 inst=9  max=0.63x0.80x0.63  owner=Mesh<Scene
+#4a3a2a  Lambert  level.js:365  meshes=1 inst=1  max=5.25x2.90x6.01  owner=Mesh<houseRoot<interior<Scene
+#5a2a18  Lambert  level.js:564  meshes=1 inst=1  max=0.40x0.30x0.40  owner=Mesh<houseRoot<interior<Scene
+#5a3020  Lambert  lane.js:169  meshes=1 inst=1  max=45.86x12.92x11.45  owner=Mesh<Scene
+#5a3a24  Lambert  level.js:755  meshes=1 inst=1  max=1.00x0.60x0.55  owner=Mesh<houseRoot<interior<Scene
+#5a3a24  Standard  glb/unknown  meshes=1 inst=1  max=1.00x0.50x0.55  owner=body<toychest<Scene<Group
+#5a4028  Lambert  level.js:368  meshes=2 inst=2  max=0.00x0.00x0.00  owner=Mesh<houseRoot<interior<Scene
+#5a4430  Lambert  exterior.js:479  meshes=3 inst=3  max=0.03x1.70x0.03  owner=Mesh<Group<Scene
+#5a4632  Lambert  main.js:122  meshes=1 inst=1  max=0.53x0.56x0.55  owner=Mesh<Group<Scene
+#5a4a30  Lambert  lane.js:182  meshes=1 inst=1  max=0.00x0.00x0.00  owner=Mesh<Scene
+#5e4e38  Lambert  clutter.js:81  meshes=2 inst=2  max=2.89x0.19x0.02  owner=Mesh<Group<Group<Scene
+#6a4220  Standard  glb/unknown  meshes=1 inst=1  max=0.47x1.07x0.48  owner=seatring<dollchair<Scene<Group
+#6a4a2c  Lambert  level.js:906  meshes=6 inst=6  max=0.01x0.26x0.01  owner=Mesh<Group<Group<Group
+#6a4a2c  Standard  glb/unknown  meshes=1 inst=1  max=1.00x1.70x0.47  owner=body<linen<Scene<Group
+#6a5038  Lambert  main.js:496  meshes=1 inst=1  max=0.49x3.40x0.05  owner=Mesh<carryLadder<PerspectiveCamera<Scene
+#6a5038  Lambert  exterior.js:472  meshes=1 inst=1  max=0.49x6.40x0.05  owner=Mesh<Group<Scene
+#6a5038  Lambert  exterior.js:478  meshes=1 inst=1  max=0.49x4.40x0.05  owner=Mesh<Group<Scene
+#6a5238  Lambert  level.js:328  meshes=1 inst=1  max=4.89x0.90x2.96  owner=baked<houseRoot<interior<Scene
+#6a5238 emi#1c1610  Lambert  level.js:489  meshes=1 inst=1  max=0.03x1.05x0.80  owner=baked<houseRoot<interior<Scene
+#6a6244  Lambert  level.js:944  meshes=3 inst=3  max=0.22x0.28x0.07  owner=Mesh<houseRoot<interior<Scene
+#7a5a32  Lambert  level.js:777  meshes=1 inst=1  max=0.32x0.20x0.34  owner=baked<houseRoot<interior<Scene
+#7a6a4a emi#1c1810  Lambert  level.js:491  meshes=1 inst=1  max=0.02x0.16x0.84  owner=baked<houseRoot<interior<Scene
+#8a6a46  Lambert  level.js:906  meshes=2 inst=2  max=0.01x0.26x0.01  owner=Mesh<Group<Group<Group
+#8a6a4a  Lambert  level.js:715  meshes=1 inst=1  max=0.25x0.55x0.80  owner=Mesh<houseRoot<interior<Scene
+#9a6a38  Lambert  level.js:676  meshes=1 inst=1  max=0.28x0.10x0.18  owner=baked<houseRoot<interior<Scene
+#9a6a3a  Lambert  level.js:599  meshes=4 inst=4  max=0.08x0.03x0.09  owner=Mesh<houseRoot<interior<Scene | baked<houseRoot<interior<Scene
+#9a8460  Lambert  level.js:670  meshes=1 inst=1  max=1.40x0.06x0.90  owner=Mesh<houseRoot<interior<Scene
+
+## wool (15)
+#16261a  Lambert  level.js:565  meshes=3 inst=3  max=1.56x0.70x1.52  owner=Mesh<houseRoot<interior<Scene
+#1e3220  Lambert  level.js:565  meshes=2 inst=2  max=1.29x0.65x1.25  owner=Mesh<houseRoot<interior<Scene
+#1e3a20  Lambert  exterior.js:110  meshes=1 inst=1  max=50.00x0.50x0.10  owner=Mesh<Scene
+#2a4a2a  Lambert  level.js:623  meshes=1 inst=1  max=0.20x0.50x0.20  owner=Mesh<houseRoot<interior<Scene
+#2c4a7a  Lambert  level.js:899  meshes=1 inst=1  max=0.09x0.12x0.03  owner=Mesh<Group<Group<Group
+#4a7a5a  Lambert  level.js:898  meshes=1 inst=1  max=0.09x0.05x0.09  owner=Mesh<Group<Group<Group
+#8a3a3a  Lambert  level.js:777  meshes=1 inst=1  max=0.18x0.18x0.18  owner=baked<houseRoot<interior<Scene
+#8a5a4a  Lambert  level.js:758  meshes=1 inst=1  max=0.15x0.19x0.15  owner=Mesh<Group<houseRoot<interior
+#8aa0a0 emi#1a2428  Lambert  clutter.js:155  meshes=1 inst=8  max=0.00x0.00x0.00  owner=Mesh<Scene
+#9a2228  Lambert  level.js:157  meshes=2 inst=2  max=0.05x0.34x0.13  owner=Mesh<Group<houseRoot<interior
+#9a2228  Lambert  child.js:14  meshes=2 inst=2  max=0.12x0.06x0.06  owner=Mesh<Group<interior<Scene | Mesh<Group<Group<interior
+#a69d8a  Lambert  level.js:158  meshes=1 inst=1  max=1.10x0.45x2.50  owner=Mesh<houseRoot<interior<Scene
+#c8bca0  Standard  glb/unknown  meshes=1 inst=1  max=0.48x0.14x0.48  owner=rags<basket<Scene<Group
+#c8c0b0 tr0.85  Lambert  level.js:672  meshes=1 inst=1  max=1.46x0.40x0.96  owner=Mesh<houseRoot<interior<Scene
+#ffffff  Lambert  glb/unknown  meshes=3 inst=386  max=0.55x0.04x0.10  owner=market:clutter0<market<Scene | market:clutter1<market<Scene | market:clutter2<market<Scene
+
+## intentional exclusions (87)
+
+### additive / see-through glow or glass (5)
+#0d0b09 tr1  Standard  exterior.js:194  meshes=1 inst=1  max=57.50x0.16x2.28  owner=Mesh<Scene
+#141a1a tr1 emi#ffffff  Standard  exterior.js:101  meshes=1 inst=1  max=53.52x4.33x0.05  owner=Mesh<Scene
+#8a8478 tr0.3  Lambert  level.js:614  meshes=1 inst=1  max=0.00x0.00x0.00  owner=Mesh<houseRoot<interior<Scene
+#c8d4e0 tr0.5  Lambert  level.js:664  meshes=1 inst=1  max=0.68x0.12x1.68  owner=Mesh<houseRoot<interior<Scene
+#ffffff tr0.05  Standard  glb/unknown  meshes=1 inst=1  max=0.25x1.36x0.42  owner=Mesh<Group<interior<Scene
+
+### emissive glass (lamp tulip) (2)
+#ffd9a0 emi#ffd9a0  Standard  glb/unknown  meshes=3 inst=3  max=0.14x0.20x0.14  owner=tulip<gasbracket<Scene<Group
+#ffd9a0 emi#ffd9a0  Standard  glb/unknown  meshes=4 inst=4  max=0.54x0.17x0.61  owner=tulip<gasolier<Scene<Group
+
+### glass / wet surface (puddle, gutter water, window) (3)
+#0a0806  Standard  exterior.js:172  meshes=1 inst=1  max=56.00x0.02x0.30  owner=Mesh<Scene
+#1a2026  Standard  level.js:773  meshes=1 inst=1  max=0.05x1.66x0.58  owner=baked<houseRoot<interior<Scene
+#e4e0d4  Standard  glb/unknown  meshes=1 inst=1  max=0.75x0.48x1.62  owner=shell<bath<Scene<Group
+
+### invisible hit box / hidden helper (21)
+#ffffff  Basic  exterior.js:82  meshes=17 inst=17  max=5.50x6.80x0.30  owner=Mesh<Scene
+#ffffff  Basic  exterior.js:473  meshes=1 inst=1  max=0.90x2.00x0.90  owner=Mesh<Scene
+#ffffff  Basic  exterior.js:486  meshes=1 inst=1  max=2.00x2.00x1.60  owner=Mesh<Scene
+#ffffff  Basic  stage.js:298  meshes=1 inst=1  max=0.30x2.30x1.10  owner=Mesh<Scene
+#ffffff  Basic  level.js:313  meshes=7 inst=7  max=0.50x0.80x0.90  owner=Mesh<houseRoot<interior<Scene
+#ffffff  Basic  level.js:125  meshes=1 inst=1  max=0.14x0.30x0.16  owner=Mesh<houseRoot<interior<Scene
+#ffffff  Basic  level.js:125  meshes=1 inst=1  max=0.50x1.20x1.40  owner=Mesh<houseRoot<interior<Scene
+#ffffff  Basic  level.js:125  meshes=1 inst=1  max=1.20x0.50x1.20  owner=Mesh<houseRoot<interior<Scene
+#ffffff  Basic  level.js:125  meshes=1 inst=1  max=0.34x0.30x0.24  owner=Mesh<houseRoot<interior<Scene
+#ffffff  Basic  level.js:125  meshes=1 inst=1  max=0.40x0.40x0.40  owner=Mesh<houseRoot<interior<Scene
+#ffffff  Basic  level.js:125  meshes=1 inst=1  max=0.80x1.50x1.40  owner=Mesh<houseRoot<interior<Scene
+#ffffff  Basic  level.js:125  meshes=1 inst=1  max=0.50x1.20x2.70  owner=Mesh<houseRoot<interior<Scene
+#ffffff  Basic  level.js:125  meshes=1 inst=1  max=0.70x1.00x0.70  owner=Mesh<houseRoot<interior<Scene
+#ffffff  Basic  level.js:125  meshes=1 inst=1  max=0.35x0.45x0.35  owner=Mesh<houseRoot<interior<Scene
+#ffffff  Basic  level.js:125  meshes=1 inst=1  max=1.10x0.30x1.20  owner=Mesh<houseRoot<interior<Scene
+#ffffff  Basic  level.js:125  meshes=1 inst=1  max=0.55x0.70x0.30  owner=Mesh<houseRoot<interior<Scene
+#ffffff  Basic  level.js:125  meshes=1 inst=1  max=0.40x0.30x0.40  owner=Mesh<houseRoot<interior<Scene
+#ffffff  Basic  level.js:125  meshes=1 inst=1  max=0.22x0.20x0.22  owner=Mesh<houseRoot<interior<Scene
+#ffffff  Basic  level.js:125  meshes=1 inst=1  max=0.30x0.80x1.00  owner=Mesh<houseRoot<interior<Scene
+#ffffff  Basic  level.js:125  meshes=1 inst=1  max=1.00x0.30x1.00  owner=Mesh<houseRoot<interior<Scene
+#ffffff  Basic  tutorial.js:45  meshes=3 inst=3  max=1.10x1.60x1.10  owner=Mesh<Scene
+
+### shader / particles (smoke, reflector) (2)
+#- tr1  Shader  lane.js:533  meshes=1 inst=7  max=0.00x0.00x0.00  owner=Mesh<Scene
+#- tr1  Shader  puddles.js:117  meshes=1 inst=1  max=59.38x5.34x0.16  owner=Reflector<Scene
+
+### unlit basic: glow, flame, bulb, glass, sky, silhouette (51)
+#5a3a18  Basic  exterior.js:422  meshes=1 inst=1  max=50.10x0.27x0.75  owner=Mesh<Scene
+#ffffff vc  Basic  lane.js:180  meshes=1 inst=1  max=45.05x19.15x12.24  owner=Mesh<Scene
+#ffffff vc tr1  Basic  lane.js:185  meshes=1 inst=1  max=0.00x0.00x0.00  owner=Mesh<Scene
+#ffd28a  Basic  lane.js:493  meshes=1 inst=1  max=0.18x0.24x0.18  owner=Mesh<Scene
+#6a5030 tr1  Basic  clutter.js:171  meshes=1 inst=1  max=0.15x0.00x0.90  owner=Mesh<Scene
+#070606  Basic  exterior.js:109  meshes=1 inst=1  max=0.00x0.00x0.00  owner=Mesh<Scene
+#a8702f  Basic  exterior.js:109  meshes=1 inst=1  max=0.00x0.00x0.00  owner=Mesh<Scene
+#ffd28a  Basic  exterior.js:501  meshes=1 inst=7  max=0.21x0.34x0.21  owner=Mesh<Scene
+#fff4d8  Basic  exterior.js:502  meshes=1 inst=7  max=0.09x0.09x0.07  owner=Mesh<Scene
+#ffcf86  Basic  stagekit.js:61  meshes=7 inst=7  max=33.97x3.58x28.94  owner=stn:lampG<stn<Scene | market:lampG<market<Scene | alleyN:lampG<alleyN<Scene
+#6f9696 tr0.22  Basic  stagekit.js:65  meshes=1 inst=1  max=7.90x0.33x3.28  owner=stn:glassRoof<stn<Scene
+#a0a0a0  Basic  glb/unknown  meshes=1 inst=20  max=0.30x0.38x0.30  owner=market:lanterns<market<Scene
+#dfe6f4  Basic  stagedeco.js:530  meshes=1 inst=1  max=0.00x0.00x0.00  owner=moonDisc<skyline<Scene
+#ffffff vc  Basic  stagedeco.js:517  meshes=1 inst=1  max=160.91x55.40x160.52  owner=skylineBlocks<skyline<Scene
+#1a2230  Basic  main.js:56  meshes=1 inst=1  max=0.00x0.00x0.00  owner=skyLid<Scene
+#0e1622 tr0.55  Basic  level.js:389  meshes=1 inst=1  max=0.00x0.00x0.00  owner=Mesh<houseRoot<interior<Scene
+#0e1622 tr0.55  Basic  level.js:389  meshes=1 inst=1  max=0.00x0.00x0.00  owner=Mesh<houseRoot<interior<Scene
+#0e1622 tr0.55  Basic  level.js:389  meshes=1 inst=1  max=0.00x0.00x0.00  owner=Mesh<houseRoot<interior<Scene
+#0e1622 tr0.55  Basic  level.js:389  meshes=1 inst=1  max=0.00x0.00x0.00  owner=Mesh<houseRoot<interior<Scene
+#0e1622 tr0.55  Basic  level.js:389  meshes=1 inst=1  max=0.00x0.00x0.00  owner=Mesh<houseRoot<interior<Scene
+#ffd27a  Basic  level.js:536  meshes=1 inst=1  max=0.02x0.05x0.02  owner=Mesh<houseRoot<interior<Scene
+#ed8a00  Basic  level.js:547  meshes=1 inst=1  max=0.18x0.08x0.55  owner=Mesh<houseRoot<interior<Scene
+#ffd27a  Basic  level.js:574  meshes=1 inst=1  max=0.02x0.04x0.02  owner=Mesh<houseRoot<interior<Scene
+#ffd27a  Basic  level.js:574  meshes=1 inst=1  max=0.02x0.04x0.02  owner=Mesh<houseRoot<interior<Scene
+#ffd27a  Basic  level.js:574  meshes=1 inst=1  max=0.02x0.04x0.02  owner=Mesh<houseRoot<interior<Scene
+#ffd27a  Basic  level.js:574  meshes=1 inst=1  max=0.02x0.03x0.02  owner=Mesh<houseRoot<interior<Scene
+#ffd27a  Basic  level.js:574  meshes=1 inst=1  max=0.02x0.03x0.02  owner=Mesh<houseRoot<interior<Scene
+#ffd27a  Basic  level.js:574  meshes=1 inst=1  max=0.02x0.03x0.02  owner=Mesh<houseRoot<interior<Scene
+#ffd27a  Basic  level.js:574  meshes=1 inst=1  max=0.02x0.03x0.02  owner=Mesh<houseRoot<interior<Scene
+#ffd27a  Basic  level.js:574  meshes=1 inst=1  max=0.02x0.04x0.02  owner=Mesh<houseRoot<interior<Scene
+#ffd27a  Basic  level.js:574  meshes=1 inst=1  max=0.02x0.04x0.02  owner=Mesh<houseRoot<interior<Scene
+#ffd27a  Basic  level.js:574  meshes=1 inst=1  max=0.02x0.04x0.02  owner=Mesh<houseRoot<interior<Scene
+#ffd27a  Basic  level.js:574  meshes=1 inst=1  max=0.02x0.03x0.02  owner=Mesh<houseRoot<interior<Scene
+#ffd27a  Basic  level.js:574  meshes=1 inst=1  max=0.02x0.02x0.02  owner=Mesh<houseRoot<interior<Scene
+#ffd27a  Basic  level.js:574  meshes=1 inst=1  max=0.02x0.03x0.02  owner=Mesh<houseRoot<interior<Scene
+#ffd27a  Basic  level.js:574  meshes=1 inst=1  max=0.02x0.04x0.02  owner=Mesh<houseRoot<interior<Scene
+#f0d070  Basic  level.js:576  meshes=1 inst=1  max=0.07x0.12x0.02  owner=Mesh<houseRoot<interior<Scene
+#0a0a0a  Basic  level.js:628  meshes=1 inst=1  max=0.04x0.05x0.04  owner=Mesh<houseRoot<interior<Scene
+#9bd29a  Basic  level.js:630  meshes=1 inst=1  max=0.25x0.14x0.26  owner=Mesh<houseRoot<interior<Scene
+#6a2a10  Basic  level.js:669  meshes=1 inst=1  max=0.40x0.20x0.04  owner=Mesh<houseRoot<interior<Scene
+#ffc070  Basic  level.js:682  meshes=1 inst=1  max=0.03x0.04x0.03  owner=Mesh<houseRoot<interior<Scene
+#ffc070  Basic  level.js:717  meshes=1 inst=1  max=0.10x0.16x0.10  owner=Mesh<houseRoot<interior<Scene
+#b0a080 tr0.25  Basic  level.js:929  meshes=1 inst=1  max=0.00x0.00x0.00  owner=Mesh<houseRoot<interior<Scene
+#ffd9a0  Basic  level.js:947  meshes=5 inst=5  max=0.20x0.20x0.19  owner=Mesh<houseRoot<interior<Scene
+#6a5a40  Basic  level.js:968  meshes=1 inst=1  max=0.00x0.00x0.00  owner=Mesh<houseRoot<interior<Scene
+#55607a  Basic  level.js:969  meshes=1 inst=1  max=0.00x0.00x0.00  owner=Mesh<houseRoot<interior<Scene
+#ffd27a  Basic  level.js:640  meshes=1 inst=1  max=0.03x0.06x0.03  owner=baked<houseRoot<interior<Scene
+#ffd27a  Basic  child.js:31  meshes=1 inst=1  max=0.02x0.04x0.02  owner=Mesh<Group<interior<Scene
+#ff5a18  Basic  models.js:163  meshes=1 inst=1  max=0.00x0.00x0.00  owner=Mesh<interior<Scene
+#fff0c8  Basic  streetnpc.js:34  meshes=2 inst=2  max=0.09x0.16x0.09  owner=Mesh<Group<Mesh<Group | Mesh<Group<Group<Scene
+#ffd8a0 tr0.12  Basic  streetnpc.js:147  meshes=1 inst=1  max=7.83x8.03x9.50  owner=Mesh<Scene
+
+### viewmodel / first-person hands (left as is) (3)
+#7a2424 emi#1a0606  Lambert  main.js:145  meshes=1 inst=1  max=0.21x0.26x0.11  owner=Mesh<Group<PerspectiveCamera<Scene
+#a82a2e  Lambert  main.js:122  meshes=1 inst=1  max=0.19x0.34x0.19  owner=Mesh<Group<PerspectiveCamera<Scene
+#8a6a2a emi#1e160c  Lambert  viewmodel.js:115  meshes=1 inst=1  max=0.15x0.07x0.05  owner=Mesh<Group<Group<palm

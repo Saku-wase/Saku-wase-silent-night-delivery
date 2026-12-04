@@ -41,3 +41,11 @@ All fonts are licensed under the SIL Open Font License 1.1 (full texts in `licen
 - Texture `worn_tile_floor` — Poly Haven (CC0), https://polyhaven.com/a/worn_tile_floor
 - Texture `slate_floor` — Poly Haven (CC0), https://polyhaven.com/a/slate_floor
 - First-person hand base mesh: "Female hand" by 3dmakerman (CGTrader, https://www.cgtrader.com/designers/3dmakerman), item https://www.cgtrader.com/items/2484738. Royalty Free License. Modified for this game: mirrored to a right hand, re-rigged, knit glove, sleeve and fur cuff added. Embedded in the game only, never distributed as a standalone file.
+- Texture `dark_wood` — Poly Haven (CC0), https://polyhaven.com/a/dark_wood
+- Texture `distressed_painted_planks` — Poly Haven (CC0), https://polyhaven.com/a/distressed_painted_planks
+- Texture `black_painted_planks` — Poly Haven (CC0), https://polyhaven.com/a/black_painted_planks
+- Texture `hessian_380` — Poly Haven (CC0), https://polyhaven.com/a/hessian_380
+- Texture `brown_leather` — Poly Haven (CC0), https://polyhaven.com/a/brown_leather
+- Texture `velour_velvet` — Poly Haven (CC0), https://polyhaven.com/a/velour_velvet
+- Texture `poly_wool_herringbone` — Poly Haven (CC0), https://polyhaven.com/a/poly_wool_herringbone
+- AI-generated textures (`public/textures/brass`, `wicker`, `tartan`, `damask`, `lace`, `canvas`, `porcelain`): FLUX.1-schnell (Black Forest Labs, Apache-2.0); prompts in `docs/textures.md`. Processed into tintable low-contrast maps by `tools/make_textures.py`.
