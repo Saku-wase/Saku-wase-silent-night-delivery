@@ -20,12 +20,15 @@ import { createLoading } from './loading.js';
 import { createIntro } from './intro.js';
 import { createTutorial, tutorialWanted, tutorialDone } from './tutorial.js';
 import { buildStage, TUT_START } from './stage.js';
+import { createFlythrough } from './flythrough.js';
+import { createDread } from './dread.js';
+import { createMenus, sensOf, stepOfSens } from './menus.js';
 
 const DEBUG = /[?&]debug/.test(location.search);
 const hud = createHUD();
 // opening logo sequence: skipped with ?debug / ?nointro, and after the Restart button's reload
 let _restarted = false; try { _restarted = !!sessionStorage.getItem('snd_restart'); sessionStorage.removeItem('snd_restart'); } catch (e) { /* ignore */ }
-if (!DEBUG && !/[?&]nointro/.test(location.search) && !_restarted) createIntro();
+const intro = (!DEBUG && !/[?&]nointro/.test(location.search) && !_restarted) ? createIntro() : null;
 // let the browser paint the title screen before the heavy synchronous scene build below (top-level await; the timeout covers hidden tabs where rAF never fires)
 await new Promise(r => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 300); });
 const post = createPost(hud.canvas);
@@ -41,6 +44,7 @@ const level = buildLevel(scene);
 bakeIrradiance(level, ROOMS, roomAt, FL2);
 const { refs, lights } = level;
 const player = createPlayer(camera, level.colliders);
+player.place(-30, -79, 0);   // title screen: the player stands far from the house, so the interior is culled (the flythrough camera decides what is near)
 const child = createChild(scene, refs, level.occluders, level.nav);
 const _nBeforeExt = scene.children.length;
 const ext = buildExterior(scene, level.colliders, level.interact);
@@ -213,6 +217,8 @@ const G = {
   spotted: 0, holdT: 0, eHeld: false, ePrev: false, noiseHud: 0, said: {}, caughtT: 0, photoURL: null, inNursery: false,
   heartT: 0, crackT: 0, breathT: 0, endStep: 0, phase: 'street', roofT: 0, hoofT: 12, lookYaw: 0, lookPitch: 0,
 };
+const fly = createFlythrough(camera);
+const dread = createDread({ scene, post, reduced: () => matchMedia('(prefers-reduced-motion: reduce)').matches });
 const radioQueue = []; let radioBusy = 0;
 function radio(text, ms = 3600) { radioQueue.push([text, ms]); }
 function radioNow(...lines) { radioQueue.unshift(...lines.map(([t, ms]) => [t, ms])); }   // jumps the queue: a hint about the screen the player is looking at right now
@@ -267,8 +273,8 @@ addEventListener('keyup', (e) => { player.keys[e.code] = false; if (e.code === '
 addEventListener('blur', () => { player.keys = {}; G.eHeld = false; });
 document.addEventListener('mousemove', (e) => {
   const locked = document.pointerLockElement === canvas || (DEBUG && e.buttons);
-  if (G.state === 'climb' && locked) { G.lookYaw = Math.max(-1.22, Math.min(1.22, G.lookYaw - e.movementX * player.sens)); G.lookPitch = Math.max(-1.2, Math.min(0.5, G.lookPitch - e.movementY * player.sens)); return; }
-  if (G.state === 'roof' && locked) { G.lookYaw = Math.max(-1.2, Math.min(1.2, G.lookYaw - e.movementX * player.sens)); G.lookPitch = Math.max(-0.7, Math.min(0.7, G.lookPitch - e.movementY * player.sens)); return; }
+  if (G.state === 'climb' && locked) { G.lookYaw = Math.max(-1.22, Math.min(1.22, G.lookYaw - e.movementX * player.sens)); G.lookPitch = Math.max(-1.2, Math.min(0.5, G.lookPitch - e.movementY * player.sens * (player.invertY ? -1 : 1))); return; }
+  if (G.state === 'roof' && locked) { G.lookYaw = Math.max(-1.2, Math.min(1.2, G.lookYaw - e.movementX * player.sens)); G.lookPitch = Math.max(-0.7, Math.min(0.7, G.lookPitch - e.movementY * player.sens * (player.invertY ? -1 : 1))); return; }
   if (G.state !== 'play') return;
   if (locked) player.look(e.movementX || 0, e.movementY || 0);
 });
@@ -276,16 +282,40 @@ document.addEventListener('pointerlockchange', () => { if (document.pointerLockE
 canvas.addEventListener('click', () => { if (G.state === 'roof' || G.state === 'climb') lock(); });
 canvas.addEventListener('click', () => { if (G.state === 'play') lock(); });
 
-function pause(on) {
-  if (on) { G.state = 'paused'; hud.show('pause'); hud.prompt(null); player.keys = {}; }
-  else { G.state = 'play'; hud.show('pause', false); lock(); }
+let _pauseRedraw = 0;   // the paused frame is frozen (the loop skips rendering); a quality change / resize asks for a fresh one
+window.addEventListener('qualitychange', () => { _pauseRedraw = 3; });
+function pauseInfo() {   // the real current objective and ledger count for the pause screen's left block
+  const L = hud.lastObjectives || [], o = L.find(x => !x.done) || L[L.length - 1];
+  return { text: o ? o.text : '28番地の家へ行く', ledger: G.ledger.length, total: N_CLUES };
 }
-hud.$('sens').value = player.sens; hud.$('sens').addEventListener('input', (e) => { player.sens = +e.target.value; });
-hud.$('vol').value = 0.8; hud.$('vol').addEventListener('input', (e) => A.setVolume(+e.target.value));
-hud.$('btnResume').addEventListener('click', () => pause(false));
-const resetTut = (e) => { tutorialDone(false); const b = e.currentTarget.querySelector('.en'); if (b) b.textContent = '✓ 次の配達で、もう一度やります'; };
-hud.$('btnTutReset').addEventListener('click', resetTut); hud.$('btnTutReset2').addEventListener('click', resetTut);
-hud.$('btnRestart').addEventListener('click', () => { try { sessionStorage.setItem('snd_restart', '1'); } catch (e) { /* ignore */ } location.reload(); });
+function pauseTick(dt) {   // paused inside the house: now and then a faint creak or a distant footstep (kept silent with reduced motion off-limits: sound only)
+  if (G.phase !== 'inside' || (G.pauseT -= dt) > 0) return;
+  G.pauseT = 7 + Math.random() * 11;
+  if (Math.random() < 0.5) A.creak(0.16); else { A.step('walk', 0.14); setTimeout(() => A.step('walk', 0.1), 640); }
+}
+function pause(on) {
+  if (on) { G.state = 'paused'; hud.prompt(null); player.keys = {}; hud.lockNote(null); hud.show('hud', false); menus.setPause(pauseInfo()); menus.open('pause'); G.pauseT = 6 + Math.random() * 6; }
+  else { G.state = 'play'; menus.close(); hud.show('hud'); lock(); if (!DEBUG) setTimeout(() => { if (G.state === 'play' && document.pointerLockElement !== canvas) hud.lockNote('クリックで操作に戻る'); }, 500); }
+}
+document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement === canvas) hud.lockNote(null); });
+const resetTut = () => { tutorialDone(false); };
+const menus = createMenus({
+  start: () => commence(),
+  tutorial: resetTut,
+  resume: () => pause(false),
+  restart: () => { try { sessionStorage.setItem('snd_restart', '1'); } catch (e) { /* ignore */ } location.reload(); },
+  apply(k, v) {
+    if (k === 'sens') player.sens = sensOf(v);
+    else if (k === 'vol') A.setVolume(v / 100);
+    else if (k === 'invert') player.invertY = v === 'on';
+    else if (k === 'subs') document.documentElement.style.setProperty('--subscale', { s: 0.85, m: 1, l: 1.3 }[v] || 1);
+  },
+});
+menus.init(); menus.open('title');
+{ // title ambience (src/audio.js) starts with the first key press / click: browsers keep audio locked until then
+  const go = () => { removeEventListener('pointerdown', go, true); removeEventListener('keydown', go, true); if (G.state === 'title') { A.initAudio(); A.titleAmbience(true); } };
+  addEventListener('pointerdown', go, true); addEventListener('keydown', go, true);
+}
 
 // per frame while the opening lock is on: wait for the radio to finish, then release (failsafe 20 s)
 function lockTick(dt) {
@@ -305,7 +335,7 @@ let gameReady = false;
 const NOLOCK = /[?&]nolock/.test(location.search);
 function startGame(opts = {}) {
   A.initAudio(); A.musicBox(0, 1);
-  hud.show('title', false); hud.show('hud');
+  post.uniforms.fade.value = 1; menus.close(); hud.show('hud'); camera.fov = 62; camera.updateProjectionMatrix(); camera.up.set(0, 1, 0); G.commence = null; G.fadeIn = true; A.titleAmbience(false); dread.off();
   const doTut = tutorialWanted(); G.streetLine = false;
   G.ladderHint = false; setLadder('none');
   G.phase = 'street'; const S0 = doTut ? TUT_START : START; player.place(S0.x, S0.z, S0.yaw); player.crouch = false; player.eye = 1.55; objectives();
@@ -329,11 +359,13 @@ function startGame(opts = {}) {
 loading = createLoading({ onBegin: () => enterPlay() });
 function enterPlay() { if (G.state !== 'title') return; loading.hide(300); startGame(); }
 // Start: straight into play when everything is already prewarmed, otherwise show the loading screen until it is
-hud.$('btnStart').addEventListener('click', () => {
-  if (gameReady) { startGame(); return; }
+function commence() {
+  if (G.state !== 'title' || G.commence || (intro && intro.active)) return;
+  lock();   // from the user's gesture, as before (Enter / click); startGame asks again once the screen has faded
+  if (gameReady) { G.commence = { t: 0 }; menus.close(); return; }
   if (wantStart) return; wantStart = true;
-  hud.show('title', false); loading.show(); reportProgress();
-});
+  menus.close(); loading.show(); reportProgress();
+}
 // end of loading: bar fills, then try to take the pointer lock; when the browser refuses (no fresh user gesture) ask for a click instead
 function finishLoading() {
   const go = () => {
@@ -842,6 +874,7 @@ const flick = (t, k) => Math.sin(t * k) * 0.5 + Math.sin(t * k * 2.37 + 1.3) * 0
 let last = performance.now();
 function frame(now) {
   requestAnimationFrame(frame);
+  if (G.state === 'paused') { if (_pauseRedraw <= 0) { pauseTick(Math.min(0.1, (now - last) / 1000)); last = now; return; } _pauseRedraw--; }   // paused: the last frame stays on screen
   const dt = Math.min(0.05, (now - last) / 1000); last = now; G.t += dt;
   const t = G.t;
   // flicker
@@ -972,16 +1005,19 @@ function frame(now) {
   skyFill.intensity = G.state === 'epilogue' ? 1.0 : G.phase === 'inside' ? 0 : 1.2;
   post.uniforms.exposure.value += ((G.state === 'epilogue' ? 1.45 : G.phase === 'inside' ? 1.28 : 1.5) - post.uniforms.exposure.value) * Math.min(1, dt * 3);
   if (G.state === 'title') {
-    // slow drift down the foggy street behind the title card
-    camera.position.set(-19.6 + Math.sin(t * 0.08) * 0.4, 1.65, -2.3);
-    camera.rotation.set(0.06, -Math.PI / 2 + Math.sin(t * 0.12) * 0.08, 0, 'YXZ');
+    // cinematic flythrough of the real scene behind the title card (src/flythrough.js)
+    fly.reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (G.commence) { G.commence.t += dt; if (G.commence.t >= 0.85) startGame(); }
+    post.uniforms.fade.value = Math.max(fly.update(dt), G.commence ? Math.min(1, G.commence.t / 0.8) : 0);
+    dread.update(dt, fly);
   }
   if (G.phase !== 'inside' && ext.snow.visible) ext.snow.update(dt, camera.position.x, camera.position.y, camera.position.z, t, camera);
-  if (G.state === 'play' && G.phase === 'inside') post.uniforms.fade.value = Math.max(0, post.uniforms.fade.value - dt * 1.5);
+  if (G.state === 'play' && (G.phase === 'inside' || G.fadeIn)) { post.uniforms.fade.value = Math.max(0, post.uniforms.fade.value - dt * (G.fadeIn ? 1.2 : 1.5)); if (post.uniforms.fade.value <= 0) G.fadeIn = false; }
   A.voiceUpdate(dt, child, player, camera, G.phase === 'inside' && (G.state === 'play' || G.state === 'caught_anim'));
   autoTune(dt, G.state === 'play');
   post.uniforms.time.value = t; puddles.update(t, scene.fog);
   updateZones();
+  if (G.state === 'title') dread.afterZones();
   post.render(scene, camera);
 }
 requestAnimationFrame(frame);
@@ -1036,7 +1072,7 @@ const prewarmed = Promise.all([propsLoaded, vmLoaded]).then(() => { texPass(); r
 
 if (DEBUG) { window.__snd = {   // scripts wait for __snd.ready (set once everything is prewarmed) so they start on a settled page
     voiceDebug: A.voiceDebug, voiceTrigger: A.voiceTrigger, voiceRender: A.voiceRender, G, interior, farList: () => _far, player, child, vm, level, camera, renderer: post.renderer, scene,
-    post, ready: false, start(o = {}) { startGame(o); }, prewarmMs: () => prewarm.ms,
+    post, fly, ready: false, start(o = {}) { startGame(o); }, prewarmMs: () => prewarm.ms,
     tp(x, z, yaw = 0, y) { player.place(x, z, yaw, y ?? (player.pos.y)); },
     caught, finish, startRoof, startClimb, enterHide, hides: level.hides, inside() { G.state = 'descend'; G.descT = 2.1; },
     reset(cp) { resetWorld(!!cp); }, readClue, chooseGift, openLedger, closeLedger, CLUES, startEpilogue, epilogueFrame,

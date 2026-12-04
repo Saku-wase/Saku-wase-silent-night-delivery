@@ -8,7 +8,7 @@ const R = 0.25, STAND_EYE = 1.55, CROUCH_EYE = 0.8, STAND_H = 1.7, CROUCH_H = 1.
 export function createPlayer(camera, colliders) {
   const p = {
     pos: new THREE.Vector3(), yaw: 0, pitch: 0, eye: STAND_EYE, crouch: false, running: false,
-    keys: {}, sens: 0.0022, stepDist: 0, lastStep: -1, onBoard: false, bob: 0, moving: 0, speed: 0,
+    keys: {}, sens: 0.0022, invertY: false, stepDist: 0, lastStep: -1, onBoard: false, bob: 0, moving: 0, speed: 0,
     events: [],   // noise events {kind, x, y, z, loud}
   };
   const height = () => (p.crouch ? CROUCH_H : STAND_H);
@@ -32,7 +32,7 @@ export function createPlayer(camera, colliders) {
     return true;
   };
   p.place = (x, z, yaw, y = 0) => { p.pos.set(x, y, z); p.yaw = yaw; p.pitch = 0; };
-  p.look = (dx, dy) => { p.yaw -= dx * p.sens; p.pitch = Math.max(-1.35, Math.min(1.35, p.pitch - dy * p.sens)); };
+  p.look = (dx, dy) => { p.yaw -= dx * p.sens; p.pitch = Math.max(-1.35, Math.min(1.35, p.pitch - dy * p.sens * (p.invertY ? -1 : 1))); };
 
   p.update = (dt, enabled) => {
     p.events.length = 0;

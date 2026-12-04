@@ -1,6 +1,7 @@
 // DOM overlay in the manner of a Victorian playbill: Tuscan wood type, high-contrast small caps,
 // double brass rules, scroll-and-diamond dividers, a cabinet-card photograph for the game over.
 import { loadFonts } from './fonts.js';
+import { MENU_CSS, titleHTML, pauseHTML, FILTER_SVG } from './menus.js';
 
 // Early-modern restraint: copperplate hairlines, Roman inscriptional capitals, Garamond italics,
 // ivory ink on soot, one thread of crimson. No boxes where a rule will do.
@@ -79,9 +80,9 @@ kbd{font:400 13px var(--f-cap);color:var(--ivory);border:1px solid var(--hair);m
 .noise span{position:absolute;inset:4px;border:1px solid var(--ivory);border-radius:50%;opacity:0;transform:scale(.3)}
 .locknote{position:absolute;left:50%;bottom:max(8px,2.6vh);transform:translateX(-50%);white-space:nowrap;font:500 clamp(12px,1.2vw,14px) var(--f-jbody);letter-spacing:.14em;color:var(--ivory);opacity:.85;padding:3px 16px;border-top:1px solid var(--hair);border-bottom:1px solid var(--hair);background:rgba(8,7,6,.5);text-shadow:0 1px 3px #000}
 .sub{position:absolute;left:50%;bottom:max(22px,9vh);transform:translateX(-50%);max-width:min(82vw,760px);text-align:center;
-  font:700 clamp(15px,1.65vw,19px)/1.75 var(--f-jbody);letter-spacing:.04em;padding:8px 34px;
+  font:700 calc(clamp(15px,1.65vw,19px) * var(--subscale,1))/1.75 var(--f-jbody);letter-spacing:.04em;padding:8px 34px;
   background:radial-gradient(ellipse at center,rgba(8,7,6,.62),rgba(8,7,6,0) 74%);text-shadow:0 1px 3px #000,0 0 2px #000}
-.sub .who{display:block;font:700 13px var(--f-cap);letter-spacing:.3em;color:var(--sage);margin-bottom:1px;text-transform:uppercase}
+.sub .who{display:block;font:700 calc(13px * var(--subscale,1)) var(--f-cap);letter-spacing:.3em;color:var(--sage);margin-bottom:1px;text-transform:uppercase}
 .sub .who.kid{color:var(--rose)}
 .toast{position:absolute;left:50%;top:70%;transform:translateX(-50%);text-align:center;font:500 clamp(14px,1.4vw,16px)/1.8 var(--f-jbody);letter-spacing:.05em;
   color:var(--ivory);text-shadow:0 1px 3px #000;padding:6px 34px;background:radial-gradient(ellipse at center,rgba(8,7,6,.7),rgba(8,7,6,0) 74%)}
@@ -208,7 +209,7 @@ export const btn = (jp, en, cls = '', id = '') => `<button type="button" ${id ? 
 
 export function createHUD() {
   const fontsReady = loadFonts();
-  const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+  const st = document.createElement('style'); st.textContent = CSS + MENU_CSS; document.head.appendChild(st);
   const root = document.getElementById('app') || document.body;
   root.insertAdjacentHTML('beforeend', `
   <div id="stage"><canvas id="game"></canvas></div>
@@ -230,40 +231,9 @@ export function createHUD() {
     <div class="sub" id="sub" hidden></div>
     <div id="hideFrame" hidden style="position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,#000 0,#000 34%,transparent 44%,transparent 56%,#000 66%,#000 100%)"></div>
   </div>
-  <div class="layer click" id="title">
-    <div class="card title"><div class="frame">${orn.corners}
-      <div class="eyebrow">Whitechapel &nbsp;·&nbsp; Londinium</div>
-      ${orn.divider}
-      <h1>Silent Night</h1>
-      <div class="deliv">Delivery</div>
-      <div class="date">the xxiv<sup style="font-size:.6em">th</sup> of December, MDCCCLXXXVIII</div>
-      ${orn.divider}
-      <div class="tag">新人サンタの初仕事。子どもに<b>見られてはいけない</b>。</div>
-      <div class="keys">
-        <span class="k"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span><span>歩く（マウスで見回す）</span>
-        <span class="k"><kbd>C</kbd></span><span>しゃがむ ― 足音が消え、物陰に隠れられる</span>
-        <span class="k"><kbd>Shift</kbd></span><span>走る ― ローブの鈴が鳴る</span>
-        <span class="k"><kbd>E</kbd></span><span>調べる・隠れる／長押しでプレゼントを置く</span>
-        <span class="k"><kbd>Esc</kbd></span><span>一時停止</span>
-      </div>
-      <div class="qrow" role="group" aria-label="Graphics quality"><span class="qlab">画質 Quality</span>${['low','medium','high'].map(v=>`<button type="button" data-q="${v}"><span class="en">${v[0].toUpperCase()+v.slice(1)}</span></button>`).join('')}</div>
-      ${btn('配達をはじめる', 'Commence', 'primary', 'btnStart')}
-      <button type="button" class="tutbtn" id="btnTutReset" style="min-height:0;padding:5px 18px;min-width:0"><span class="en" style="letter-spacing:.2em;text-transform:none;font:500 12px var(--f-jbody)">チュートリアルをもう一度</span></button>
-      <div class="note">音が出ます。ヘッドホン推奨。</div>
-    </div></div>
-  </div>
-  <div class="layer click" id="pause" hidden>
-    <div class="card pause"><div class="frame">${orn.corners}
-      <div class="eyebrow">Intermission</div>
-      <div class="big">一時停止</div>
-      ${orn.divider}
-      <label class="sl" for="sens">マウス感度 <input type="range" id="sens" min="0.0008" max="0.005" step="0.0001"></label>
-      <label class="sl" for="vol">音量 <input type="range" id="vol" min="0" max="1" step="0.05"></label>
-      <div class="qrow" role="group" aria-label="Graphics quality"><span class="qlab">画質 Quality</span>${['low','medium','high'].map(v=>`<button type="button" data-q="${v}"><span class="en">${v[0].toUpperCase()+v.slice(1)}</span></button>`).join('')}</div>
-      <div class="row">${btn('再開', 'Resume', 'primary', 'btnResume')}${btn('最初から', 'Restart', '', 'btnRestart')}</div>
-      <button type="button" class="tutbtn" id="btnTutReset2" style="min-height:0;padding:5px 18px;min-width:0"><span class="en" style="letter-spacing:.2em;text-transform:none;font:500 12px var(--f-jbody)">チュートリアルをもう一度</span></button>
-    </div></div>
-  </div>
+  ${FILTER_SVG}
+  <div class="layer click mn" id="title">${titleHTML()}</div>
+  <div class="layer click mn" id="pause" hidden>${pauseHTML()}</div>
   <div class="layer click" id="letter" hidden><div class="card"><div class="inner"><div class="letter" id="letterText"></div>${btn('閉じる', 'Close', '', 'btnLetter')}</div></div></div>
   <div class="layer click" id="ledger" hidden><div class="card"><div class="inner">
     <div class="paper ledger"><div class="ph"><span class="pt">サンタの帳簿</span><span class="pc" id="ledgerCount">0 / 8</span></div>
@@ -297,7 +267,7 @@ export function createHUD() {
   const hud = {
     $, canvas: $('game'), orn, btn, fontsReady,
     show(id, on = true) { $(id).hidden = !on; },
-    objectives(list) { $('obj').innerHTML = '<h2>Deliveries</h2><ol>' + list.map(o => `<li class="${o.done ? 'done' : ''}">${o.text}</li>`).join('') + '</ol>'; },
+    objectives(list) { hud.lastObjectives = list; $('obj').innerHTML = '<h2>Deliveries</h2><ol>' + list.map(o => `<li class="${o.done ? 'done' : ''}">${o.text}</li>`).join('') + '</ol>'; },
     // called every frame by the game loop: only touch the DOM when the value changed
     prompt(text) { const p = $('prompt'); if (!text) { if (!p.hidden) p.hidden = true; _pt = null; return; } if (text !== _pt) { _pt = text; p.innerHTML = text; } if (p.hidden) p.hidden = false; },
     ring(v) { const r = $('ring'), h = v <= 0, k = h ? '' : v.toFixed(3); if (r.hidden !== h) r.hidden = h; if (k !== _rk) { _rk = k; if (!h) r.style.setProperty('--p', k); } },

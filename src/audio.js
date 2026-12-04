@@ -1,6 +1,7 @@
 // Every sound is synthesised with Web Audio: no recordings, no licences to check.
 import { Vector3 } from 'three';
 import { NAV_NODES, NAV_EDGES, roomAt, stairAt, FL2, DOOR_DEFS, DOOR_OPEN, doorCross } from './level.js';
+const TV = { on: false, bus: null, timer: 0, gen: 0 };
 let ctx = null, master = null, musicBus = null, sfxBus = null, noiseBuf = null;
 let volume = 0.8;
 
@@ -312,7 +313,7 @@ function utter(t, o) {
     const fg = ctx.createGain(); fg.gain.setValueAtTime(v0[3 + k], t); fg.gain.linearRampToValueAtTime(v1[3 + k], t + dur * 0.85);
     mix.connect(bp); bp.connect(fg); fg.connect(out);
   }
-  out.connect(vIn);
+  out.connect(vIn); if (TV.on && TV.bus) out.connect(TV.bus);
 }
 function consonant(t, kind, amp = 0.05) {
   const [type, fr, q, d] = kind === 's' ? ['highpass', 5200, 0.7, 0.09] : ['bandpass', 3400, 2.5, 0.02];
@@ -493,3 +494,29 @@ export async function voiceRender(kind) {
   finally { [ctx, master, noiseBuf, vIn, vAnalyser, VP.direct, VP.portal] = live; }
 }
 export function rustle() { if (!ctx) return; const t = now(); for (let i = 0; i < 3; i++) noise(t + i * 0.07, 0.08, 'highpass', 3500, 1, 0.05); }
+
+// ---------- title screen ambience (only runs once the browser has allowed audio) ----------
+// A low wind, now and then a distant sleigh bell that is slightly wrong (slowed, a quarter-tone flat, sliding down) and a faint child's giggle or hummed tune.
+export function titleAmbience(on) {
+  if (!on) { TV.on = false; TV.gen++; clearTimeout(TV.timer); if (TV.bus) TV.bus.gain.setTargetAtTime(0, ctx.currentTime, 0.4); wind(false); return; }
+  if (!ctx || TV.on) return;
+  TV.on = true; const gen = ++TV.gen;
+  if (!TV.bus) {
+    TV.bus = ctx.createGain(); TV.bus.gain.value = 0; const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400;
+    const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null; TV.pan = pan;
+    TV.bus.connect(lp); if (pan) { lp.connect(pan); pan.connect(master); } else lp.connect(master);
+  }
+  TV.bus.gain.setTargetAtTime(1, ctx.currentTime, 0.8);
+  wind(true); if (wind.g) wind.g.gain.setTargetAtTime(0.035, ctx.currentTime, 1);
+  const wrongBell = () => {   // three sleigh-bell jingles, each slower and flatter than the last
+    const t = now(); let tt = t;
+    for (let i = 0; i < 3; i++) {
+      const f = 2350 * Math.pow(0.97, i * 2), gap = 0.18 + i * 0.12;
+      for (let k = 0; k < 4; k++) { const o = tone(tt + k * gap * 0.25, f * (1 + k * 0.31), 0.9, 'sine', 0.05 / (1 + k * 0.7), TV.bus, 0.004, (Math.random() - 0.5) * 40); o.frequency.exponentialRampToValueAtTime(f * 0.93 * (1 + k * 0.31), tt + k * gap * 0.25 + 0.9); }
+      noise(tt, 0.1, 'highpass', 6000, 1, 0.025, TV.bus); tt += gap + 0.3 + i * 0.25;
+    }
+  };
+  const child = () => { if (Math.random() < 0.55) vGiggle(); else vHum(); };
+  const next = (fn, lo, hi) => { TV.timer = setTimeout(() => { if (gen !== TV.gen) return; if (TV.pan) TV.pan.pan.value = (Math.random() - 0.5) * 1.6; if (!document.hidden) fn(); next(Math.random() < 0.6 ? wrongBell : child, 14000, 30000); }, lo + Math.random() * (hi - lo)); };
+  next(wrongBell, 7000, 12000);
+}
