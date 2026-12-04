@@ -75,7 +75,7 @@ export function createChild(scene, refs, occluders, nav) {
     attachModel(gltf) {
       const S = 1.06, root = gltf.scene;
       root.updateMatrixWorld(true);
-      root.traverse(o => { if (o.isMesh) { const bs = new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3()); o.castShadow = Math.max(bs.x, bs.y, bs.z) >= 0.12; o.receiveShadow = true; } });
+      root.traverse(o => { if (o.isMesh) { const bs = new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3()); o.castShadow = Math.max(bs.x, bs.y, bs.z) >= 0.3; o.receiveShadow = true; } });
       const headNode = root.getObjectByName('head');
       const hy = headNode ? headNode.position.y : 0.99;
       root.scale.setScalar(S); root.rotation.y = Math.PI;      // the model faces +z; Emily walks towards -z
