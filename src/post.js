@@ -54,6 +54,7 @@ void main(){
     float dd=texture2D(tDepth,vUv).r;
     vec4 vp=invProj*vec4(vUv*2.-1.,min(dd,.99999)*2.-1.,1.);vp/=vp.w;
     vec3 wp=(camWorld*vec4(vp.xyz,1.)).xyz;
+    if(dd<.9999&&wp.y<.6){float gp=0.;for(int i=0;i<6;i++){vec3 dl=wp-lampPos[i];float hd=dot(dl.xz,dl.xz);gp+=step(0.,lampPos[i].y)*(exp(-hd/.9)*.8+exp(-hd/4.5)*.45);}gp*=1.-smoothstep(.25,.6,wp.y);float nr=(1.-smoothstep(1.5,10.,length(wp-cp)))*(1.-smoothstep(.25,.6,wp.y));c=c*(1.+.3*nr*vec3(1.,.92,.8))+vec3(.02,.017,.013)*nr*mist;{float gk=1.-smoothstep(10.,26.,length(wp-cp));c=c*(1.+gp*gk*vec3(1.5,1.05,.5))+vec3(.55,.3,.12)*gp*gk*.06*mist;}}
     vec3 rd=wp-cp;float L=min(length(rd),40.);rd=normalize(rd);vec3 pe=cp+rd*L;
     float k=0.9,dy=pe.y-cp.y;
     float hs=abs(k*dy)<.01?exp(-k*cp.y):exp(-k*cp.y)*(1.-exp(-k*dy))/(k*dy);

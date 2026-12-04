@@ -133,6 +133,19 @@ const puffTex = canvasTex(128, 128, (g) => {
   for (let k = 0; k < 9; k++) { const x = 64 + (rnd() - 0.5) * 36, y = 64 + (rnd() - 0.5) * 28, rr = 22 + rnd() * 22, r = g.createRadialGradient(x, y, 0, x, y, rr); r.addColorStop(0, 'rgba(255,255,255,0.5)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); }
 });
 
+// lamp positions (set from main.js to the post pass's lampPos array) and clock: flakes inside a lamp's glow grow, turn warm and twinkle
+export const flakeLamps = { value: [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector3(0, -99, 0)) };
+const flakeT = { value: 0 };
+function flakeLit(m) {
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uLamps = flakeLamps; sh.uniforms.uFT = flakeT;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 uLamps[6];uniform float uFT;varying float vLg;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\n{vec3 fw=(modelMatrix*vec4(transformed,1.)).xyz;float lg=0.;for(int i=0;i<6;i++){vec3 d=fw-uLamps[i];lg+=step(0.,uLamps[i].y)*exp(-dot(d,d)/7.);}lg=min(lg,1.5);float tw=.65+.35*sin(uFT*9.+fw.x*7.+fw.y*13.+fw.z*5.);vLg=lg*tw;gl_PointSize*=1.+vLg*1.6;}');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vLg;')
+      .replace('#include <map_particle_fragment>', '#include <map_particle_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.86,.52),clamp(vLg,0.,1.)*.75);diffuseColor.a=min(1.,diffuseColor.a*(1.+vLg*.8));');
+  };
+  m.customProgramCacheKey = () => 'flakelit1'; return m;
+}
 const qFactor = () => { const q = typeof window !== 'undefined' ? window.__quality : undefined; return q === 'low' ? 0.5 : q === 'high' ? 1.4 : 1; };
 
 export function makeFlakes() {
@@ -144,7 +157,7 @@ export function makeFlakes() {
     const pos = new Float32Array(L.N * 3), ph = new Float32Array(L.N), sp = new Float32Array(L.N);
     for (let i = 0; i < L.N; i++) { pos[i * 3] = (Math.random() - 0.5) * L.spread; pos[i * 3 + 1] = Math.random() * 14; pos[i * 3 + 2] = (Math.random() - 0.5) * L.spread; ph[i] = Math.random() * 6.28; sp[i] = L.fall[0] + Math.random() * (L.fall[1] - L.fall[0]); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const pts = new THREE.Points(g, new THREE.PointsMaterial({ map: flakeTex, color: 0xeef3fa, size: L.size, sizeAttenuation: true, transparent: true, opacity: L.op, depthWrite: false, alphaTest: 0.01 }));
+    const pts = new THREE.Points(g, flakeLit(new THREE.PointsMaterial({ map: flakeTex, color: 0xeef3fa, size: L.size, sizeAttenuation: true, transparent: true, opacity: L.op, depthWrite: false, alphaTest: 0.01 })));
     pts.frustumCulled = false; root.add(pts); return { L, g, pos, ph, sp, pts };
   });
   // breath puffs (4 pooled sprites)
@@ -156,6 +169,7 @@ export function makeFlakes() {
   applyQ();
   // called every frame while outside; camera is optional (breath needs it)
   root.update = (dt, cx, cy, cz, t, camera) => {
+    flakeT.value = t;
     if (window.__quality !== lastQ) applyQ();
     for (const l of layers) {
       const a = l.pos, n = l.L.N; const R = l.L.spread;

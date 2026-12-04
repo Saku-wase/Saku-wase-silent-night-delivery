@@ -489,7 +489,7 @@ float rvn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh2(
 
   // ---------- A9 gas lanterns: tapered glazed lantern, crown + finial, scrolled bracket; 7 instances ----------
   const lamps = [];
-  const glowTex = tex(32, 32, (g) => { const r = g.createRadialGradient(16, 16, 0, 16, 16, 16); r.addColorStop(0, 'rgba(255,220,150,1)'); r.addColorStop(.15, 'rgba(255,170,80,.3)'); r.addColorStop(1, 'rgba(255,140,50,0)'); g.fillStyle = r; g.fillRect(0, 0, 32, 32); });
+  const glowTex = tex(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,236,190,1)'); r.addColorStop(.1, 'rgba(255,190,100,.55)'); r.addColorStop(.3, 'rgba(255,160,70,.2)'); r.addColorStop(.6, 'rgba(255,140,50,.06)'); r.addColorStop(1, 'rgba(255,140,50,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
   glowTex.magFilter = THREE.LinearFilter; glowTex.minFilter = THREE.LinearFilter;
   const streak = tex(32, 64, (g) => { const r = g.createRadialGradient(16, 32, 0, 16, 32, 30); r.addColorStop(0, 'rgba(255,190,110,.9)'); r.addColorStop(.4, 'rgba(255,150,70,.35)'); r.addColorStop(1, 'rgba(255,140,50,0)'); g.fillStyle = r; g.fillRect(0, 0, 32, 64); });
   streak.magFilter = streak.minFilter = THREE.LinearFilter;
@@ -501,17 +501,25 @@ float rvn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh2(
     const glI = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.15, 0.105, 0.34, 4).rotateY(Math.PI / 4), B({ color: 0xffd28a }), 7);
     const maI = new THREE.InstancedMesh(new THREE.SphereGeometry(0.045, 6, 5), B({ color: 0xfff4d8 }), 7), m4 = new THREE.Matrix4();
     const reflI = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.25, 1.6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: streak, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.35, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 5); let nRef = 0;
+    // faint light cone in the fog under every lit lantern: one instanced open cone, additive, soft edges (fresnel) and a fade toward the ground and toward the eye
+    const coneM = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false,
+      uniforms: { uT: { value: 0 } },
+      vertexShader: 'varying float vH;varying vec3 vN;varying vec3 vV;void main(){vH=-position.y/3.;vec4 wp=modelMatrix*instanceMatrix*vec4(position,1.);vN=normalize(mat3(modelMatrix)*mat3(instanceMatrix)*normal);vV=cameraPosition-wp.xyz;gl_Position=projectionMatrix*viewMatrix*wp;}',
+      fragmentShader: 'uniform float uT;varying float vH;varying vec3 vN;varying vec3 vV;void main(){float dv=length(vV);float f=pow(abs(dot(normalize(vN),vV/dv)),1.6);float a=f*(1.-vH*.75)*smoothstep(.0,.12,vH)*smoothstep(.5,2.5,dv)*(1.-smoothstep(5.,14.,dv))*(.9+.1*sin(uT*7.+vH*3.));gl_FragColor=vec4(vec3(1.,.7,.36)*a*.075,1.);}' });
+    const coneI = new THREE.InstancedMesh(new THREE.ConeGeometry(2.1, 3.0, 20, 1, true).translate(0, -1.5, 0), coneM, 7); let nCone = 0;
+    coneI.renderOrder = 3; coneI.onBeforeRender = () => { coneM.uniforms.uT.value = performance.now() / 1000; };
     lanterns.forEach(([x, side, light], i) => {
       const wz = side > 0 ? Fz : LANE_Z + 0.75, out = side > 0 ? -0.55 : 0.55, y = 3.1;
       m4.compose(new THREE.Vector3(x, y, wz + out), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), side > 0 ? Math.PI : 0), new THREE.Vector3(1, 1, 1)); ironI.setMatrixAt(i, m4); glI.setMatrixAt(i, m4); maI.setMatrixAt(i, m4);
       SN.add(new THREE.CylinderGeometry(0.02, 0.125, 0.058, 4).rotateY(Math.PI / 4), x, y + 0.254, wz + out);
-      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.6, fog: false }));
-      s.position.set(x, y, wz + out); s.scale.set(0.8, 0.8, 1); s.layers.enable(2); scene.add(s);
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.65, fog: false }));
+      s.position.set(x, y, wz + out); s.scale.set(1.4, 1.4, 1); s.layers.enable(2); scene.add(s);
       const lz = wz + out, dir = lz > -2.3 ? -1 : 1, rz = lz + dir * 0.85, ry = roadH(Math.min(1.25, Math.abs(rz + 2.3))) + 0.006;   // reflection streak lies on the road, long axis toward the road centre
       m4.compose(new THREE.Vector3(x, ry, rz), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1)); if (light) reflI.setMatrixAt(nRef++, m4);
+      if (light) { m4.compose(new THREE.Vector3(x, y - 0.1, wz + out), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1)); coneI.setMatrixAt(nCone++, m4); }
       if (light) { const l = new THREE.PointLight(0xffb060, 8, 12, 1.4); l.position.set(x, y - 0.1, wz + out); scene.add(l); lamps.push(l); }
     });
-    reflI.count = nRef; ironI.layers.enable(2); glI.layers.enable(2); maI.layers.enable(2); scene.add(ironI, glI, maI, reflI); }
+    reflI.count = nRef; coneI.count = nCone; scene.add(coneI); ironI.layers.enable(2); glI.layers.enable(2); maI.layers.enable(2); scene.add(ironI, glI, maI, reflI); }
 
   // sky
   const sky = new THREE.Mesh(new THREE.CylinderGeometry(80, 80, 70, 24, 1, true), B({ map: skyTex, side: THREE.BackSide, fog: false }));

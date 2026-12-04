@@ -1,4 +1,5 @@
 // SILENT NIGHT DELIVERY — house 1 prototype.
+import { flakeLamps } from './snow.js';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -48,6 +49,7 @@ const _laneRoots = scene.children.slice(_nBeforeExt);
 const stage = buildStage(scene, level.colliders, level.interact);
 ext.lamps.slice(0, 5).forEach((l, i) => post.uniforms.lampPos.value[i].copy(l.position));
 post.uniforms.lampPos.value[5].copy((scene.getObjectByName('archLamp') || { position: new THREE.Vector3(-18.5, 3.2, -2.3) }).position);
+flakeLamps.value = post.uniforms.lampPos.value;   // flakes sparkle inside the lamp glow
 const moon = new THREE.DirectionalLight(0x7088b0, 0.9); moon.position.set(22, 30, -20); moon.target.position.set(3, 0, 3); scene.add(moon, moon.target);
 const skyFill = new THREE.HemisphereLight(0x405880, 0x1a1208, 0.6); scene.add(skyFill);
 { // the sky cylinder is open at the top: a dark lid (same tone as the top of the sky texture) so its rim never shows from the long route
