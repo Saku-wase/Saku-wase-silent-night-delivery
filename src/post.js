@@ -62,12 +62,12 @@ void main(){
     float nz=.5+.5*sin(np.x*1.7+sin(np.y*1.3+time*.1)*1.6)*sin(np.y*2.1-np.x*.6+time*.07);
     float od=.3*L*hs*(.55+.9*nz)*(1.+.7*exp(-1.6*max(pm.y,0.)));
     float fm=(1.-exp(-od))*mist;
-    float warm=0.;for(int i=0;i<6;i++){vec3 dl=pm-lampPos[i];warm+=exp(-dot(dl,dl)/(5.5+0.))+.5*exp(-dot(dl,dl)/60.)*step(0.,lampPos[i].y);}
-    vec3 smog=mix(vec3(.16,.17,.22),vec3(.27,.22,.15),smoothstep(6.,26.,L));vec3 mc=mix(smog,vec3(.62,.44,.24),clamp(warm,0.,1.)*.5)*(.85+.3*nz)*(1.-.22*smoothstep(16.,36.,L));
+    float warm=0.;for(int i=0;i<6;i++){vec3 dl=pm-lampPos[i];warm+=exp(-dot(dl,dl)/(5.5+0.))+.15*exp(-dot(dl,dl)/60.)*step(0.,lampPos[i].y);}
+    vec3 smog=mix(vec3(.16,.17,.22),vec3(.18,.145,.095),smoothstep(6.,26.,L));vec3 mc=mix(smog,vec3(.62,.44,.24),clamp(warm,0.,1.)*.4)*(.85+.3*nz)*(1.-.3*smoothstep(16.,36.,L));
     if(dd<.9999)c*=mix(1.,.5,smoothstep(10.,25.,L)*smoothstep(.45,.8,rd.y));   // far masses seen from below sink into the sky instead of showing as pale sheets
     {float fw=smoothstep(10.,30.,L)*(dd<.9999?1.:0.)*(1.-smoothstep(.45,.8,rd.y));if(fw>0.){vec2 o1=vec2(3.,0.)/res*kk,o2=vec2(0.,3.)/res*kk;
       vec3 nb=(pow(max(texture2D(tDiffuse,vUv+o1).rgb*exposure,0.),vec3(1./2.2))+pow(max(texture2D(tDiffuse,vUv-o1).rgb*exposure,0.),vec3(1./2.2))+pow(max(texture2D(tDiffuse,vUv+o2).rgb*exposure,0.),vec3(1./2.2))+pow(max(texture2D(tDiffuse,vUv-o2).rgb*exposure,0.),vec3(1./2.2)))*.25;
-      vec3 lw=vec3(.3,.59,.11);float y0=dot(c,lw),y1=y0+clamp(dot(c-nb,lw),-.06,.06)*0.*fw;y1=max(mix(y1,(y1-.22)*8.+.22,fw),0.);c*=clamp(y1/max(y0,.004),0.,3.);}}
+      vec3 lw=vec3(.3,.59,.11);float y0=dot(c,lw),y1=y0+clamp(dot(c-nb,lw),-.06,.06)*0.*fw;y1=min(max(mix(y1,(y1-.22)*8.+.22,fw),0.),y0*1.5+.03);c*=clamp(y1/max(y0,.004),0.,3.);}}
     c=mix(c,mc,min(clamp(fm,0.,.8),(dd<.9999?mix(.8,.15,smoothstep(6.,22.,L)):.8)));
     c*=mix(1.,dd<.9999?.92:1.,smoothstep(12.,34.,L));
     if(volOn>.5){float sl=min(L,30.);float sh=0.;float ds=sl/12.;float j0=hash(px+time)*ds;
@@ -106,7 +106,7 @@ void main(){
     c=mix(c,vec3(lq)*mix(vec3(.95,.98,1.04),vec3(1.06,.97,.85),inside),danger*.4);
     // 8: film finish (medium+): halation round hot lights, soft period grade, gentle extra vignette, finer animated grain
     if(finish>.5){
-      if(bloomW>0.){c+=texture2D(tBloomB,vUv).rgb*vec3(1.,.38,.16)*.22;}
+      if(bloomW>0.){c+=texture2D(tBloomB,vUv).rgb*vec3(1.,.38,.16)*.1;}
       c=mix(c,c*c*(3.-2.*c),.12);
       c=max(c+vec3(.006,.008,.012)*(1.-lq),0.);
       vec2 qq=(vUv-.5)*vec2(1.,.8);c*=1.-.22*smoothstep(.25,.75,length(qq)*1.35);
