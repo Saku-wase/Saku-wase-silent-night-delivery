@@ -133,12 +133,12 @@ const handPresent = new THREE.Group(); hand.add(handPresent); handPresent.positi
   g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(224, 0, 3, 512); g.fillRect(0, 224, 512, 3);
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
   const box = new THREE.Mesh(new RoundedBoxGeometry(0.2, 0.16, 0.2, 3, 0.012), new THREE.MeshLambertMaterial({ map: tex }));
-  handPresent.add(box);
+  box.scale.setScalar(0.85); handPresent.add(box);
   const parts = [];
   for (const sx of [-1, 1]) { const t = new THREE.TorusGeometry(0.035, 0.01, 6, 12); t.scale(1, 0.7, 0.6); t.rotateZ(sx * 0.5); t.translate(sx * 0.035, 0.09, 0); parts.push(t); }
   for (const sx of [-1, 1]) { const p = new THREE.PlaneGeometry(0.02, 0.07); p.rotateX(-0.6); p.rotateZ(sx * 0.35); p.translate(sx * 0.03, 0.085, 0.03); parts.push(p); }
   const bow = new THREE.Mesh(mergeGeometries(parts.map(p => p.index ? p.toNonIndexed() : p)), new THREE.MeshLambertMaterial({ color: 0x7a6028, side: THREE.DoubleSide }));
-  handPresent.add(bow);
+  bow.scale.setScalar(0.85); bow.position.y = -0.012; handPresent.add(bow);
 }
 {
   // glove: lathe hand, fur cuff, tapered sleeve
