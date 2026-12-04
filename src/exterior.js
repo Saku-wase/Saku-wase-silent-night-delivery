@@ -151,7 +151,7 @@ export function buildExterior(scene, colliders, interact) {
       rc[i * 3] = k * f * (1.0 * Math.min(1, pl) + 0.85 * cool + 0.0); rc[i * 3 + 1] = k * f * (0.75 * Math.min(1, pl) + 0.9 * cool); rc[i * 3 + 2] = track;
     }
     rg.setAttribute('color', new THREE.BufferAttribute(rc, 3)); rg.computeVertexNormals(); metricUV(rg, 'y'); }
-  const roadMat = pbr('square_cobblestone', { tile: 0.6, standard: true, rough: true, roughness: 0.55, vertexColors: true, normalScale: 1.6 }).clone();
+  const roadMat = pbr('square_cobblestone', { tile: 0.6, standard: true, rough: true, roughness: 0.42, vertexColors: true, normalScale: 1.8 }).clone();
   roadMat.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRW=(modelMatrix*vec4(transformed,1.)).xyz;');
     const FN = `varying vec3 vRW;
@@ -160,7 +160,7 @@ float rvn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh2(
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\n' + FN)
       .replace('#include <color_fragment>', 'diffuseColor.rgb *= vec3(vColor.r, vColor.g, vColor.g * vColor.g / max(vColor.r, 0.02));')
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor *= mix(1.0, 0.45, vColor.b);\n { float jz = 1.0 - smoothstep(0.86, 0.96, texture2D(normalMap, vNormalMapUv).z * 2.0 - 1.0); float sk = 1.0 - smoothstep(0.12, 0.5, abs(vRW.z + 2.3)); roughnessFactor *= mix(1.0, 0.6, jz * sk); }')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor *= mix(1.0, 0.3, vColor.b);\n { float jz = 1.0 - smoothstep(0.86, 0.96, texture2D(normalMap, vNormalMapUv).z * 2.0 - 1.0); float sk = 1.0 - smoothstep(0.12, 0.5, abs(vRW.z + 2.3)); roughnessFactor *= mix(1.0, 0.6, jz * sk); }')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n { vec3 nj = texture2D(normalMap, vNormalMapUv).xyz * 2.0 - 1.0; diffuseColor.rgb *= mix(0.5, 1.0, smoothstep(0.86, 0.96, nj.z));\n float jt = 1.0 - smoothstep(0.86, 0.96, nj.z); float sa = abs(vRW.z + 2.3); float nk = smoothstep(0.7, 1.2, sa) + (1.0 - smoothstep(0.1, 0.5, sa));\n float mw = clamp(jt * (0.5 + 0.5 * rvn(vRW.xz / 0.7)) * (1.0 + 0.8 * nk), 0.0, 1.0);\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.16, .11, .07) * .55, mw); }');
   };
   roadMat.customProgramCacheKey = () => 'roadwet2';
