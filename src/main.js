@@ -69,6 +69,7 @@ const _laneItems = [];
   };
   for (const o of _laneRoots) { if (o === ext.sky || o === ext.snow || o === ext.stranger || o.name === 'passerby') continue; reg(o); }
 }
+ext.ladder.group.userData.want = false;   // hidden until placed (see setLadder)
 const _lampBase = [0, 1, 2, 3, 4, 5].map(i => post.uniforms.lampPos.value[i].clone());
 const _lampSlots = _lampBase.map(v => v.clone());
 let _zoneT = 0;
@@ -78,7 +79,7 @@ function updateZones(force) {
   for (const it of _laneItems) {
     let v = lanePVS;
     if (v && it.box) { const dx = Math.max(it.box.min.x - px, 0, px - it.box.max.x), dz = Math.max(it.box.min.z - pz, 0, pz - it.box.max.z); v = dx * dx + dz * dz < 46 * 46; }
-    it.o.visible = v;
+    it.o.visible = v && it.o.userData.want !== false;   // gameplay-hidden roots (the No. 28 ladder) carry userData.want = false and must never be re-shown by culling
   }
   for (const ch of stage.chunks) ch.group.visible = ch.vis(px, pz);
   puddles.mesh.visible = outside && px > -25 && pz > -20 && pz < 14;
@@ -490,7 +491,7 @@ const carryLadder = new THREE.Group();
   for (let y = 0.3; y < len; y += 0.3) parts.push(new THREE.CylinderGeometry(0.014, 0.014, 0.44, 8).rotateZ(Math.PI / 2).translate(0, y, 0));
   const m = new THREE.Mesh(mergeGeometries(parts), new THREE.MeshLambertMaterial({ color: 0x6a5038, depthTest: false })); m.renderOrder = 999; m.frustumCulled = false;
   carryLadder.add(m); carryLadder.position.set(-0.42, -0.62, -0.2); carryLadder.rotation.set(-1.18, 0.0, 0.42); camera.add(carryLadder); carryLadder.visible = false; }
-const setLadder = (st) => { G.ladder = st; player.carry = st === 'carry'; carryLadder.visible = st === 'carry'; ext.ladder.group.visible = st === 'placed'; ext.stash.userData.ladder.visible = st === 'none'; const i = level.interact.indexOf(ext.stash.userData.take); if (st === 'none') { if (i < 0) level.interact.push(ext.stash.userData.take); } else if (i >= 0) level.interact.splice(i, 1); objectives(); };
+const setLadder = (st) => { G.ladder = st; player.carry = st === 'carry'; carryLadder.visible = st === 'carry'; ext.ladder.group.userData.want = ext.ladder.group.visible = st === 'placed'; ext.stash.userData.ladder.visible = st === 'none'; const i = level.interact.indexOf(ext.stash.userData.take); if (st === 'none') { if (i < 0) level.interact.push(ext.stash.userData.take); } else if (i >= 0) level.interact.splice(i, 1); objectives(); };
 function noEntryHint() {
   if (G.ladderHint || G.phase !== 'street' || tut.on) return; G.ladderHint = true; objectives();
   radio('入口はなし、か……。通りの奥に、使えそうな梯子でもないか探してみろ。', 4200);
@@ -1032,6 +1033,6 @@ if (DEBUG) { window.__snd = {   // scripts wait for __snd.ready (set once everyt
     tp(x, z, yaw = 0, y) { player.place(x, z, yaw, y ?? (player.pos.y)); },
     caught, finish, startRoof, startClimb, enterHide, hides: level.hides, inside() { G.state = 'descend'; G.descT = 2.1; },
     reset(cp) { resetWorld(!!cp); }, readClue, chooseGift, openLedger, closeLedger, CLUES, startEpilogue, epilogueFrame,
-    THREE, stage, tut, sim(sec, dt = 0.05) { for (let t = 0; t < sec; t += dt) { if (G.state === 'play') { vm.update(dt, { speed: player.speed, crouch: player.crouch, y: player.pos.y }); player.locked = vm.locked; if (G.openLock) { lockTick(dt); radioBusy -= dt; if (radioBusy <= 0 && radioQueue.length) { const [txt, ms] = radioQueue.shift(); hud.say('先輩', txt, ms); radioBusy = ms / 1000 + 0.3; } } player.update(dt, true); if (G.hide) hideView(dt); if (G.phase === 'street' && tut.on && !G.openLock) tut.update(dt); } else if (G.state === 'tutfail') { player.update(dt, false); tut.failFrame(dt); } } },
+    THREE, stage, tut, ext, setLadder, sim(sec, dt = 0.05) { for (let t = 0; t < sec; t += dt) { if (G.state === 'play') { vm.update(dt, { speed: player.speed, crouch: player.crouch, y: player.pos.y }); player.locked = vm.locked; if (G.openLock) { lockTick(dt); radioBusy -= dt; if (radioBusy <= 0 && radioQueue.length) { const [txt, ms] = radioQueue.shift(); hud.say('先輩', txt, ms); radioBusy = ms / 1000 + 0.3; } } player.update(dt, true); if (G.hide) hideView(dt); if (G.phase === 'street' && tut.on && !G.openLock) tut.update(dt); } else if (G.state === 'tutfail') { player.update(dt, false); tut.failFrame(dt); } } },
     done() { G.tree = G.stocking = G.letterRead = true; refs.presentTree.visible = refs.stockingPresent.visible = true; objectives(); },
   }; prewarmed.then(() => { window.__snd.ready = true; }); }
