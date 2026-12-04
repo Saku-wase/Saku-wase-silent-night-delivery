@@ -80,8 +80,8 @@ const Shader = {
       vec3 refl=texture2DProj(tDiffuse,uv).rgb;
       vec3 V=normalize(cameraPosition-vW); float fr=pow(1.-clamp(V.y,0.,1.),3.);
       float k=clamp(.6+.6*fr,0.,1.);
-      vec3 base=vec3(.004,.006,.012);
-      vec3 sky=fogColor*(.08+.3*fr);   // misty sky mirrored in still water
+      vec3 base=vec3(.012,.010,.009);
+      vec3 sky=mix(fogColor,vec3(.42,.32,.2),.45)*(.06+.22*fr);   // misty sky mirrored in still water
       float deep=m*m;   // only the middle of a puddle is a mirror; the rim is just wet, darker stone
       vec3 col=mix(base,refl*vec3(1.3,1.4,1.6)+sky,k*.55*deep)+ring*deep*vec3(.035,.04,.055);
       // C1: dark silt ring just inside the edge, soft low-frequency silt stain just outside it
@@ -89,11 +89,11 @@ const Shader = {
       col*=1.-.25*a;
       vec2 q=vW.xz*3.; vec2 qi=floor(q), qf=fract(q); qf=qf*qf*(3.-2.*qf);
       float sn=mix(mix(h21(qi),h21(qi+vec2(1.,0.)),qf.x),mix(h21(qi+vec2(0.,1.)),h21(qi+vec2(1.,1.)),qf.x),qf.y);
-      float s=(1.-smoothstep(.02,.22,m))*smoothstep(.0,.03,m+.03)*(.4+.6*sn);
+      float s=(1.-smoothstep(.02,.22,m))*smoothstep(.0,.12,m)*(.4+.6*sn);
       col*=1.-.18*s;
       float fg=1.-exp(-pow(vDepth*fogDensity,2.));
       col=mix(col,fogColor,fg);
-      float al=m*m*(3.-2.*m)*.8;
+      float al=m*m*(3.-2.*m)*.8*(1.-.3*fr*(1.-m));
       al=max(al,.25*s);
       gl_FragColor=vec4(col,al);
       #include <colorspace_fragment>

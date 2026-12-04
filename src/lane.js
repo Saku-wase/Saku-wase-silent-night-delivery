@@ -1,6 +1,7 @@
 // The far side of the lane: Whitechapel, 1888-ish. A narrow canyon of jettied timber shops (York Shambles),
 // tall soot-black stone tenements (Edinburgh closes) and a brick warehouse, all facing +z towards No. 28.
 // Static detail is baked into world space and merged per material (see bake/flush below).
+import { winAtlas, winUV, winCell } from './winatlas.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
@@ -178,6 +179,7 @@ export function buildLane(scene, colliders) {
   const stockBrick = SN.clingSnow(pbr('slumped_mortar_brick', { tile: 1, tint: 0xa89070, vertexColors: true }).clone(), 0.8);
   const oakPl = pbr('weathered_planks', { tile: 0.7, tint: 0x7a6a58 });
   const glassM = B({ vertexColors: true });
+  const glassLit = B({ vertexColors: true, map: winAtlas }); let winL = 0;
   const glowM = B({ map: glowTex(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
   const clothM = L({ color: 0x6a6458, side: THREE.DoubleSide }), cardM = L({ color: 0x5a4a30 });
   const gold = L({ color: 0xb08a30 });
@@ -318,9 +320,9 @@ export function buildLane(scene, colliders) {
 
   // ---------- stone tenement ----------
   const sash = (cx, cy, w, h, lit, z) => {
-    const gg = new THREE.PlaneGeometry(w, h); const a = new Float32Array(4 * 3); const top = lit ? [0.45, 0.28, 0.1] : [0.03, 0.035, 0.05], bot = lit ? [0.85, 0.55, 0.22] : [0.07, 0.08, 0.1];
+    const gg = new THREE.PlaneGeometry(w, h); const a = new Float32Array(4 * 3); const top = lit ? [0.8, 0.8, 0.8] : [0.03, 0.035, 0.05], bot = lit ? [1, 1, 1] : [0.07, 0.08, 0.1];
     for (let v = 0; v < 4; v++) { const c = v < 2 ? top : bot; a.set(c, v * 3); } gg.setAttribute('color', new THREE.BufferAttribute(a, 3));
-    put(glassM, gg, cx, cy, z);
+    if (lit) { winUV(gg, winCell(winL++, [4])); put(glassLit, gg, cx, cy, z); } else put(glassM, gg, cx, cy, z);
     const t = 0.045, zz = z + 0.04;
     bx(paint, w, t, 0.04, cx, cy + h / 2 - t / 2, zz); bx(paint, w, t, 0.04, cx, cy - h / 2 + t / 2, zz); bx(paint, t, h, 0.04, cx - w / 2 + t / 2, cy, zz); bx(paint, t, h, 0.04, cx + w / 2 - t / 2, cy, zz);
     bx(paint, 0.03, h, 0.03, cx, cy, zz + 0.01); const rows = h > 1.2 ? 3 : 2; for (let r = 1; r < rows; r++) bx(paint, w, 0.03, 0.03, cx, cy - h / 2 + h * r / rows, zz + 0.01);

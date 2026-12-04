@@ -20,6 +20,27 @@ function load(file) {
 }
 export const texReady = () => Promise.all(pending);
 
+// one shared normal map per class, derived from the class's own grey detail map once its image arrives (no extra download)
+const ncache = new Map();
+function normalTex(cls) {
+  if (ncache.has(cls)) return ncache.get(cls);
+  const t = new THREE.Texture(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
+  pending.push(new Promise((res) => loader.load(BASE + cls + '.jpg', (im) => {
+    try {
+      const w = im.image.width, h = im.image.height, cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d'); g.drawImage(im.image, 0, 0);
+      const src = g.getImageData(0, 0, w, h).data, ht = new Float32Array(w * h), out = g.createImageData(w, h), K = 2.2;
+      for (let i = 0; i < w * h; i++) ht[i] = (src[i * 4] * 0.3 + src[i * 4 + 1] * 0.59 + src[i * 4 + 2] * 0.11) / 255;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const dx = (ht[y * w + (x + 1) % w] - ht[y * w + (x + w - 1) % w]) * K, dy = (ht[((y + 1) % h) * w + x] - ht[((y + h - 1) % h) * w + x]) * K, l = Math.hypot(dx, dy, 1), o = (y * w + x) * 4;
+        out.data[o] = (-dx / l * 0.5 + 0.5) * 255; out.data[o + 1] = (dy / l * 0.5 + 0.5) * 255; out.data[o + 2] = (1 / l * 0.5 + 0.5) * 255; out.data[o + 3] = 255;
+      }
+      g.putImageData(out, 0, 0); t.image = cv; t.needsUpdate = true;
+    } catch (e) { /* flat look */ }
+    res();
+  }, undefined, () => res())));
+  ncache.set(cls, t); return t;
+}
+
 const toLin = (s) => (s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4));
 const meanLin = (cls) => toLin(CLASSES[cls].mean);
 const tex = (cls) => load(cls + '.jpg');
@@ -73,6 +94,7 @@ function atlasHook(m) {
 function applyClass(m, cls) {
   const C = CLASSES[cls], ml = meanLin(cls);
   m.map = tex(cls);
+  if (!m.isMeshBasicMaterial) { m.normalMap = normalTex(cls); m.normalScale = new THREE.Vector2(0.7, 0.7); }
   if (C.kind === 'detail') m.color.setRGB(Math.min(1, m.color.r / ml), Math.min(1, m.color.g / ml), Math.min(1, m.color.b / ml));
   else { const y = 0.2126 * m.color.r + 0.7152 * m.color.g + 0.0722 * m.color.b, k = Math.min(1.4, y / ml); m.color.setRGB(k, k, k); }
   m.userData.txClass = cls; m.needsUpdate = true;

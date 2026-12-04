@@ -1,4 +1,5 @@
 // SILENT NIGHT DELIVERY — house 1 prototype.
+import { flakeLamps } from './snow.js';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -52,6 +53,7 @@ const _laneRoots = scene.children.slice(_nBeforeExt);
 const stage = buildStage(scene, level.colliders, level.interact);
 ext.lamps.slice(0, 5).forEach((l, i) => post.uniforms.lampPos.value[i].copy(l.position));
 post.uniforms.lampPos.value[5].copy((scene.getObjectByName('archLamp') || { position: new THREE.Vector3(-18.5, 3.2, -2.3) }).position);
+flakeLamps.value = post.uniforms.lampPos.value;   // flakes sparkle inside the lamp glow
 const moon = new THREE.DirectionalLight(0x7088b0, 0.9); moon.position.set(22, 30, -20); moon.target.position.set(3, 0, 3); scene.add(moon, moon.target);
 const skyFill = new THREE.HemisphereLight(0x405880, 0x1a1208, 0.6); scene.add(skyFill);
 { // the sky cylinder is open at the top: a dark lid (same tone as the top of the sky texture) so its rim never shows from the long route
@@ -135,12 +137,12 @@ const handPresent = new THREE.Group(); hand.add(handPresent); handPresent.positi
   g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(224, 0, 3, 512); g.fillRect(0, 224, 512, 3);
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
   const box = new THREE.Mesh(new RoundedBoxGeometry(0.2, 0.16, 0.2, 3, 0.012), new THREE.MeshLambertMaterial({ map: tex }));
-  handPresent.add(box);
+  box.scale.setScalar(0.85); handPresent.add(box);
   const parts = [];
   for (const sx of [-1, 1]) { const t = new THREE.TorusGeometry(0.035, 0.01, 6, 12); t.scale(1, 0.7, 0.6); t.rotateZ(sx * 0.5); t.translate(sx * 0.035, 0.09, 0); parts.push(t); }
   for (const sx of [-1, 1]) { const p = new THREE.PlaneGeometry(0.02, 0.07); p.rotateX(-0.6); p.rotateZ(sx * 0.35); p.translate(sx * 0.03, 0.085, 0.03); parts.push(p); }
   const bow = new THREE.Mesh(mergeGeometries(parts.map(p => p.index ? p.toNonIndexed() : p)), new THREE.MeshLambertMaterial({ color: 0x7a6028, side: THREE.DoubleSide }));
-  handPresent.add(bow);
+  bow.scale.setScalar(0.85); bow.position.y = -0.012; handPresent.add(bow);
 }
 {
   // glove: lathe hand, fur cuff, tapered sleeve
