@@ -60,10 +60,10 @@ void main(){
     float hs=abs(k*dy)<.01?exp(-k*cp.y):exp(-k*cp.y)*(1.-exp(-k*dy))/(k*dy);
     vec3 pm=cp+rd*L*.5;vec2 np=pm.xz*.28+vec2(time*.05,time*.02);
     float nz=.5+.5*sin(np.x*1.7+sin(np.y*1.3+time*.1)*1.6)*sin(np.y*2.1-np.x*.6+time*.07);
-    float od=.3*L*hs*(.55+.9*nz);
+    float od=.3*L*hs*(.55+.9*nz)*(1.+.7*exp(-1.6*max(pm.y,0.)));
     float fm=(1.-exp(-od))*mist;
-    float warm=0.;for(int i=0;i<6;i++){vec3 dl=pm-lampPos[i];warm+=exp(-dot(dl,dl)/(5.5+0.)) ;}
-    vec3 mc=mix(vec3(.15,.18,.26),vec3(.62,.44,.24),clamp(warm,0.,1.)*.45)*(.85+.3*nz);
+    float warm=0.;for(int i=0;i<6;i++){vec3 dl=pm-lampPos[i];warm+=exp(-dot(dl,dl)/(5.5+0.))+.5*exp(-dot(dl,dl)/60.)*step(0.,lampPos[i].y);}
+    vec3 smog=mix(vec3(.16,.17,.22),vec3(.27,.22,.15),smoothstep(6.,26.,L));vec3 mc=mix(smog,vec3(.62,.44,.24),clamp(warm,0.,1.)*.5)*(.85+.3*nz)*(1.-.22*smoothstep(16.,36.,L));
     if(dd<.9999)c*=mix(1.,.5,smoothstep(10.,25.,L)*smoothstep(.45,.8,rd.y));   // far masses seen from below sink into the sky instead of showing as pale sheets
     {float fw=smoothstep(10.,30.,L)*(dd<.9999?1.:0.)*(1.-smoothstep(.45,.8,rd.y));if(fw>0.){vec2 o1=vec2(3.,0.)/res*kk,o2=vec2(0.,3.)/res*kk;
       vec3 nb=(pow(max(texture2D(tDiffuse,vUv+o1).rgb*exposure,0.),vec3(1./2.2))+pow(max(texture2D(tDiffuse,vUv-o1).rgb*exposure,0.),vec3(1./2.2))+pow(max(texture2D(tDiffuse,vUv+o2).rgb*exposure,0.),vec3(1./2.2))+pow(max(texture2D(tDiffuse,vUv-o2).rgb*exposure,0.),vec3(1./2.2)))*.25;
