@@ -49,7 +49,15 @@ export function createDread({ scene, post, reduced = () => false }) {
   const d = {
     group: root,
     off() {   // the game is starting: nothing of this stays visible, the letterbox (a plain detail of the door) stays shut
-      active = false; child.visible = false; figure.visible = false; flapPivot.rotation.x = 0; restoreLamp();
+      active = false; child.visible = false; child.scale.setScalar(1); child.rotation.y = 0; figure.visible = false; flapPivot.rotation.x = 0; restoreLamp();
+    },
+    // the gameplay opening cinematic (src/opening.js): the same child at the window while the camera swings past, larger so it reads from the street; off() hides it again
+    cine(on, k, t, cam) {
+      child.visible = on; if (!on) return;
+      child.position.set(-12.62, 3.95 - (1 - k) * 0.25, -0.62 + (1 - k) * 0.08); child.scale.setScalar(1.9);   // one lit sash of the row 13 m west of No. 28 (the front of No. 28 itself sits in a 2 m alley and cannot be seen from the air), seen as the camera glides out of the arch
+      child.getObjectByName('glow').material.opacity = 0.75 * k;
+      const blink = !reduced() && k > 0.9 && (t * 1.7) % 1 < 0.2;
+      child.children.forEach(c => { if (c.name === 'glint') c.visible = blink; });
     },
     update(dt, fly) {
       active = true;

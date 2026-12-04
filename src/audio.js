@@ -520,3 +520,14 @@ export function titleAmbience(on) {
   const next = (fn, lo, hi) => { TV.timer = setTimeout(() => { if (gen !== TV.gen) return; if (TV.pan) TV.pan.pan.value = (Math.random() - 0.5) * 1.6; if (!document.hidden) fn(); next(Math.random() < 0.6 ? wrongBell : child, 14000, 30000); }, lo + Math.random() * (hi - lo)); };
   next(wrongBell, 7000, 12000);
 }
+
+// ---------- opening cinematic: a soft, slowed sleigh bell (two or three jingles, each slower and a little flatter) and a wind that swells while the camera is high ----------
+export function openingBell(vol = 1) {
+  if (!ctx) return; let tt = now() + 0.02;
+  for (let i = 0; i < 3; i++) {
+    const f = 2200 * Math.pow(0.975, i * 2), gap = 0.2 + i * 0.14;
+    for (let k = 0; k < 4; k++) { const o = tone(tt + k * gap * 0.25, f * (1 + k * 0.31), 1.1, 'sine', 0.028 * vol / (1 + k * 0.7), sfxBus, 0.006, (Math.random() - 0.5) * 30); o.frequency.exponentialRampToValueAtTime(f * 0.94 * (1 + k * 0.31), tt + k * gap * 0.25 + 1.1); }
+    noise(tt, 0.1, 'highpass', 6000, 1, 0.012 * vol, sfxBus); tt += gap + 0.35 + i * 0.3;
+  }
+}
+export function windLevel(v, tc = 0.6) { if (wind.g) wind.g.gain.setTargetAtTime(Math.max(0.0001, v), ctx.currentTime, tc); }

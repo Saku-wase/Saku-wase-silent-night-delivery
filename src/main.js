@@ -23,6 +23,7 @@ import { createTutorial, tutorialWanted, tutorialDone } from './tutorial.js';
 import { buildStage, TUT_START } from './stage.js';
 import { createFlythrough } from './flythrough.js';
 import { createDread } from './dread.js';
+import { createOpening } from './opening.js';
 import { createMenus, sensOf, stepOfSens } from './menus.js';
 
 const DEBUG = /[?&]debug/.test(location.search);
@@ -59,6 +60,9 @@ const skyFill = new THREE.HemisphereLight(0x405880, 0x1a1208, 0.6); scene.add(sk
 { // the sky cylinder is open at the top: a dark lid (same tone as the top of the sky texture) so its rim never shows from the long route
   const lid = new THREE.Mesh(new THREE.CircleGeometry(80, 24), new THREE.MeshBasicMaterial({ color: 0x1a2230, fog: false, side: THREE.DoubleSide })); lid.rotation.x = Math.PI / 2; lid.position.y = 65; lid.name = 'skyLid'; scene.add(lid); ext.skyLid = lid;
 }
+{ // opening cinematic only: a snowy ground far below the town, so the high shots never show a void (same material key as the lid, so no new shader program)
+  const g = new THREE.Mesh(new THREE.CircleGeometry(79, 40), new THREE.MeshBasicMaterial({ color: 0x2a364d, fog: false, side: THREE.DoubleSide, depthWrite: false })); g.rotation.x = -Math.PI / 2; g.position.y = -0.3; g.name = 'cineGround'; g.renderOrder = -12; g.visible = false; scene.add(g); ext.cineGround = g;
+}
 const puddles = createPuddles(scene, [moon, skyFill, ...ext.lamps]);
 
 // ---- zone culling (stage.js): only the part of the long route near the player is drawn. Lights are never touched (the program key must not change).
@@ -80,23 +84,32 @@ ext.ladder.group.userData.want = false;   // hidden until placed (see setLadder)
 const _lampBase = [0, 1, 2, 3, 4, 5].map(i => post.uniforms.lampPos.value[i].clone());
 const _lampSlots = _lampBase.map(v => v.clone());
 let _zoneT = 0;
+const CINE_R = 58, _cd = new THREE.Vector3();   // opening cinematic: extra draw radius (metres) around the ground point the camera looks at
+const CINE_CHUNKS = (ch, px, pz) => ch.vis(px, pz) || ch.vis(_cg.x, _cg.z);
+const _cg = { x: 0, z: 0 };
 function updateZones(force) {
   const px = camera.position.x, pz = camera.position.z, outside = G.phase !== 'inside';
-  const lanePVS = px >= -21.4 || (px > -36 && pz > -20 && pz < 14);
+  const cine = G.state === 'opening', far = outside && (px < -22 || (cine && camera.position.y > 6));   // the opening cinematic flies high over the whole town: treated like the long route (sky never writes depth) with a wider draw radius
+  const lanePVS = cine || px >= -21.4 || (px > -36 && pz > -20 && pz < 14);
+  const R2 = 46 * 46;
+  let gx = 0, gz = 0;   // opening cinematic: also draw what the camera is looking at (the ground point under the view direction), not only what is near it
+  if (cine) { camera.getWorldDirection(_cd); const k = _cd.y < -0.05 ? Math.min(150, -camera.position.y / _cd.y) : 60; gx = px + _cd.x * k; gz = pz + _cd.z * k; }
   for (const it of _laneItems) {
     let v = lanePVS;
-    if (v && it.box) { const dx = Math.max(it.box.min.x - px, 0, px - it.box.max.x), dz = Math.max(it.box.min.z - pz, 0, pz - it.box.max.z); v = dx * dx + dz * dz < 46 * 46; }
+    if (v && it.box) { const dx = Math.max(it.box.min.x - px, 0, px - it.box.max.x), dz = Math.max(it.box.min.z - pz, 0, pz - it.box.max.z); v = dx * dx + dz * dz < R2; if (!v && cine) { const ex = Math.max(it.box.min.x - gx, 0, gx - it.box.max.x), ez = Math.max(it.box.min.z - gz, 0, gz - it.box.max.z); v = ex * ex + ez * ez < CINE_R * CINE_R; } }
     it.o.visible = v && it.o.userData.want !== false;   // gameplay-hidden roots (the No. 28 ladder) carry userData.want = false and must never be re-shown by culling
   }
-  for (const ch of stage.chunks) ch.group.visible = ch.vis(px, pz);
+  _cg.x = gx; _cg.z = gz;
+  for (const ch of stage.chunks) ch.group.visible = cine ? CINE_CHUNKS(ch, px, pz) : ch.vis(px, pz);
   puddles.mesh.visible = outside && px > -25 && pz > -20 && pz < 14;
   if (outside) { ext.sky.position.x = px; ext.sky.position.z = pz; } else { ext.sky.position.x = 3; ext.sky.position.z = -5; }
+  ext.cineGround.visible = cine && camera.position.y > 5; ext.cineGround.position.x = px; ext.cineGround.position.z = pz;
   ext.skyLid.position.x = ext.sky.position.x; ext.skyLid.position.z = ext.sky.position.z;
-  stage.skyline.group.position.set(ext.sky.position.x, 0, ext.sky.position.z); stage.skyline.setMode(outside && px < -22, outside);   // silhouettes / moon / haze follow the sky and share its depth rule
+  stage.skyline.group.position.set(ext.sky.position.x, 0, ext.sky.position.z); stage.skyline.setMode(far, outside);   // silhouettes / moon / haze follow the sky and share its depth rule
   // on the long route the sky must not write depth: the post pass would put lamp mist on it and the lit shafts read as grey slabs hanging in the sky
-  { const far = outside && px < -22; ext.sky.material.depthWrite = !far; ext.skyLid.material.depthWrite = !far; ext.sky.renderOrder = ext.skyLid.renderOrder = far ? -10 : 0; }
+  { ext.sky.material.depthWrite = !far; ext.skyLid.material.depthWrite = !far; ext.sky.renderOrder = ext.skyLid.renderOrder = far ? -10 : 0; }
   // post-process lamp glow: the 6 slots follow the nearest lamps while out on the long route (stable slots: only the ones that fell out of range are reassigned)
-  const lp = post.uniforms.lampPos.value, route = outside && px < -22;
+  const lp = post.uniforms.lampPos.value, route = far;
   if (route) {
     const pool = [..._lampBase.slice(5), ...stage.lamps], want = pool.map(p => ({ p, d: (p.x - px) ** 2 + (p.z - pz) ** 2 })).sort((a, b) => a.d - b.d).slice(0, 6).map(w => w.p);
     const free = want.filter(w => !_lampSlots.some(s => s.equals(w)));
@@ -221,6 +234,7 @@ const G = {
 };
 const fly = createFlythrough(camera);
 const dread = createDread({ scene, post, reduced: () => matchMedia('(prefers-reduced-motion: reduce)').matches });
+const opening = createOpening({ camera, scene, post, dread, hud, reduced: () => matchMedia('(prefers-reduced-motion: reduce)').matches });
 const radioQueue = []; let radioBusy = 0;
 function radio(text, ms = 3600) { radioQueue.push([text, ms]); }
 function radioNow(...lines) { radioQueue.unshift(...lines.map(([t, ms]) => [t, ms])); }   // jumps the queue: a hint about the screen the player is looking at right now
@@ -280,7 +294,10 @@ document.addEventListener('mousemove', (e) => {
   if (G.state !== 'play') return;
   if (locked) player.look(e.movementX || 0, e.movementY || 0);
 });
-document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement !== canvas && G.state === 'play') pause(true); });
+document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement !== canvas && G.state === 'play') pause(true); else if (document.pointerLockElement !== canvas && G.state === 'opening') opening.skip(); });
+// the opening cinematic: Esc / Enter / Space / click skip it (Esc replaces pause while it plays)
+addEventListener('keydown', (e) => { if (G.state === 'opening' && !e.repeat && (e.code === 'Escape' || e.code === 'Enter' || e.code === 'Space' || e.code === 'NumpadEnter')) { e.preventDefault(); e.stopPropagation(); opening.skip(); } }, true);   // stopPropagation: the debug-build Esc -> pause handler must not see the same key press
+addEventListener('pointerdown', (e) => { if (G.state === 'opening') { e.preventDefault(); opening.skip(); } }, true);
 canvas.addEventListener('click', () => { if (G.state === 'roof' || G.state === 'climb') lock(); });
 canvas.addEventListener('click', () => { if (G.state === 'play') lock(); });
 
@@ -334,14 +351,33 @@ function lockTick(dt) {
 }
 const tutOn = () => G.phase === 'street' && tut.on;
 let gameReady = false;
-const NOLOCK = /[?&]nolock/.test(location.search);
+const NOLOCK = /[?&]nolock/.test(location.search), NOOPENING = /[?&]noopening/.test(location.search);
 function startGame(opts = {}) {
-  A.initAudio(); A.musicBox(0, 1);
+  A.initAudio();
   post.uniforms.fade.value = 1; menus.close(); hud.show('hud'); camera.fov = 62; camera.updateProjectionMatrix(); camera.up.set(0, 1, 0); G.commence = null; G.fadeIn = true; A.titleAmbience(false); dread.off();
   const doTut = tutorialWanted(); G.streetLine = false;
   G.ladderHint = false; setLadder('none');
   G.phase = 'street'; const S0 = doTut ? TUT_START : START; player.place(S0.x, S0.z, S0.yaw); player.crouch = false; player.eye = 1.55; objectives();
-  A.wind(true); A.carolStart();
+  A.wind(true);
+  player.frozen = true; player.keys = {}; G.eHeld = false;
+  if (!opts.noOpening && !NOOPENING) {   // the opening cinematic (src/opening.js) plays first; the normal start (beginPlay) runs when it ends or is skipped
+    G.state = 'opening'; hud.show('hud', false); vm.root.visible = false; lock();
+    opening.begin(S0, doTut, (skipped) => finishOpening(skipped, opts, doTut));
+    return;
+  }
+  beginPlay(opts, doTut);
+}
+// the cinematic is over (or skipped): the camera is exactly where the player's first-person view starts, then the normal start-of-run happens
+function finishOpening(skipped, opts, doTut) {
+  vm.root.position.y = 0; hand.position.y = -0.30;
+  player.update(0, false);   // snaps the camera to the player's eye / yaw / pitch
+  camera.fov = 62; camera.updateProjectionMatrix(); camera.up.set(0, 1, 0);
+  hud.show('hud'); post.uniforms.fade.value = skipped ? 1 : 0; G.fadeIn = skipped;
+  if (!DEBUG && document.pointerLockElement !== canvas) hud.lockNote('クリックで操作に戻る');
+  beginPlay(opts, doTut);
+}
+function beginPlay(opts, doTut) {
+  A.musicBox(0, 1); A.windLevel(0.06, 0.5); A.carolStart();
   [0, 2.6, 5.2].forEach(d => setTimeout(() => A.bell(0.9), 300 + d * 1000));
   G.state = 'play'; G.playT = 0; lock();
   // opening lock: no walking / crouching / interacting (mouse look still works) until the opening radio lines are over
@@ -1001,11 +1037,14 @@ function frame(now) {
 
   if (G.hide || G.state !== 'play') vm.setDrive(null, 0);
   vm.update(dt, { speed: G.state === 'play' ? player.speed : 0, crouch: player.crouch, y: player.pos.y });
-  vm.root.visible = vm.ready && !vm.climbing() && G.state !== 'title' && G.state !== 'epilogue' && !avatar.visible;
-  hand.visible = !vm.ready && !['title', 'roof', 'climb', 'descend', 'epilogue'].includes(G.state) && !avatar.visible;
+  vm.root.visible = vm.ready && !vm.climbing() && G.state !== 'title' && G.state !== 'opening' && G.state !== 'epilogue' && !avatar.visible;
+  hand.visible = !vm.ready && !['title', 'opening', 'roof', 'climb', 'descend', 'epilogue'].includes(G.state) && !avatar.visible;
+  if (G.state === 'opening') {   // the first-person hand rises into view during the landing
+    const k = opening.hand; vm.root.visible = vm.ready && k > 0.01; vm.root.position.y = -(1 - k) * 0.5; hand.visible = !vm.ready && k > 0.01; hand.position.y = -0.30 - (1 - k) * 0.5;
+  }
   moon.intensity = G.state === 'epilogue' ? 1.9 : G.phase === 'inside' ? 0 : (G.phase === 'roof' ? 3.2 : 2.4);
   skyFill.intensity = G.state === 'epilogue' ? 1.0 : G.phase === 'inside' ? 0 : 1.2;
-  post.uniforms.exposure.value += ((G.state === 'epilogue' ? 1.45 : G.phase === 'inside' ? 1.28 : 1.5) - post.uniforms.exposure.value) * Math.min(1, dt * 3);
+  post.uniforms.exposure.value += ((G.state === 'epilogue' ? 1.45 : G.phase === 'inside' ? 1.28 : 1.5) + (G.state === 'opening' ? opening.exposure : 0) - post.uniforms.exposure.value) * Math.min(1, dt * 3);
   if (G.state === 'title') {
     // cinematic flythrough of the real scene behind the title card (src/flythrough.js)
     fly.reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1013,6 +1052,7 @@ function frame(now) {
     post.uniforms.fade.value = Math.max(fly.update(dt), G.commence ? Math.min(1, G.commence.t / 0.8) : 0);
     dread.update(dt, fly);
   }
+  if (G.state === 'opening') opening.update(dt);
   if (G.phase !== 'inside' && ext.snow.visible) ext.snow.update(dt, camera.position.x, camera.position.y, camera.position.z, t, camera);
   if (G.state === 'play' && (G.phase === 'inside' || G.fadeIn)) { post.uniforms.fade.value = Math.max(0, post.uniforms.fade.value - dt * (G.fadeIn ? 1.2 : 1.5)); if (post.uniforms.fade.value <= 0) G.fadeIn = false; }
   A.voiceUpdate(dt, child, player, camera, G.phase === 'inside' && (G.state === 'play' || G.state === 'caught_anim'));
@@ -1074,7 +1114,7 @@ const prewarmed = Promise.all([propsLoaded, vmLoaded]).then(() => { texPass(); r
 
 if (DEBUG) { window.__snd = {   // scripts wait for __snd.ready (set once everything is prewarmed) so they start on a settled page
     voiceDebug: A.voiceDebug, voiceTrigger: A.voiceTrigger, voiceRender: A.voiceRender, G, interior, farList: () => _far, player, child, vm, level, camera, renderer: post.renderer, scene,
-    post, fly, ready: false, start(o = {}) { startGame(o); }, prewarmMs: () => prewarm.ms,
+    post, fly, opening, ready: false, start(o = {}) { startGame(o); }, prewarmMs: () => prewarm.ms,
     tp(x, z, yaw = 0, y) { player.place(x, z, yaw, y ?? (player.pos.y)); },
     caught, finish, startRoof, startClimb, enterHide, hides: level.hides, inside() { G.state = 'descend'; G.descT = 2.1; },
     reset(cp) { resetWorld(!!cp); }, readClue, chooseGift, openLedger, closeLedger, CLUES, startEpilogue, epilogueFrame,
