@@ -362,7 +362,7 @@ function dray(c) {
     const add = (g, col) => { g.applyMatrix4(mat); c.put('vc', g, col); };
     add(new THREE.LatheGeometry(prof, 10), hex);
     for (const s of [-1, 1]) { const cap = new THREE.CircleGeometry(0.335, 10); cap.rotateX(s * -A); cap.translate(0, s * (h / 2 - 0.02), 0); add(cap, 0x6a5238); }
-    [-0.4, -0.27, 0.27, 0.4].forEach(t => { const r = 0.34 + 0.07 * Math.sin((t / h + 0.5) * Math.PI) + 0.012, g = new THREE.TorusGeometry(r, 0.018, 3, 10); g.rotateX(A); g.translate(0, t, 0); add(g, 0x15130f); });
+    [-0.4, -0.27, 0.27, 0.4].forEach(t => { const r = 0.34 + 0.07 * Math.sin((t / h + 0.5) * Math.PI) + 0.012, g = new THREE.TorusGeometry(r, 0.018, 3, 10); g.rotateX(A); g.translate(0, t, 0); add(g, 0x5a564e); });
   };
   const pile = (xa, xb, n, rows) => {
     const sp = (xb - xa - 0.8) / (n - 1);
@@ -381,6 +381,13 @@ function dray(c) {
   const STRAW = [0x8a8040, 0x7a7038, 0x9a8a48];
   for (const [x, z, s] of [[-32.4, Z - 1.0, 1], [-27.0, Z - 1.2, 0.8], [-22.8, Z - 1.1, 1], [-30.0, Z + 1.1, 0.9], [-24.0, Z + 1.0, 1]]) { const g = new THREE.SphereGeometry(0.55 * s, 7, 4); g.scale(1.1, 0.22, 0.75); g.translate(x, 0.05, z); c.put('vc', g, STRAW[0]); }
   for (let k = 0; k < 40; k++) { const g = new THREE.BoxGeometry(0.35 + 0.3 * hash(k, 11), 0.012, 0.025); g.rotateY(hash(k, 12) * 6.28); g.translate(-34 + 12.6 * hash(k, 13), 0.03 + 0.04 * hash(k, 15), Z - 2.8 + 4.2 * hash(k, 14)); c.put('vc', g, STRAW[k % 3]); }
+  {   // a fallen gas lantern still burning: warm glass on its side, a cage, a pool on the road and a small halo (no light is added)
+    const lx = -27.3, lz = Z - 1.15;
+    const gl = new THREE.BoxGeometry(0.3, 0.2, 0.2); gl.rotateZ(0.5); gl.rotateY(0.7); gl.translate(lx, 0.14, lz); c.put('lampG', gl, 0xffcf86);
+    const cg = new THREE.BoxGeometry(0.34, 0.05, 0.24); cg.rotateZ(0.5); cg.rotateY(0.7); cg.translate(lx - 0.1, 0.09, lz + 0.06); c.put('vc', cg, 0x101012);
+    const pool = new THREE.PlaneGeometry(4.2, 4.2); pool.rotateX(-A); pool.translate(lx, 0.04, lz); c.put('add', pool);
+    c.halo2(lx, 0.3, lz); c.halo2(lx + 0.02, 0.2, lz);
+  }
   c.colliders.push({ x0: DRAY.x0 - 0.3, x1: DRAY.x1 + 0.1, z0: Z - 0.55, z1: Z + 0.55, y0: 0, y1: 3 });   // the whole road, wall to wall
   for (const [x, z, r] of [[-31.4, Z - 1.45, 0.45], [-28.6, Z - 2.2, 0.45], [-25.9, Z - 1.3, 0.45], [-23.3, Z - 1.5, 0.45]]) c.colliders.push({ x0: x - r, x1: x + r, z0: z - r, z1: z + r, y0: 0, y1: 0.9 });
 }
