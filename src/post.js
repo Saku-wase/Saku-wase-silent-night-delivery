@@ -9,7 +9,7 @@ const FS = `
 precision highp float;
 uniform sampler2D tDiffuse;uniform sampler2D tDepth;uniform float cn;uniform float cf;uniform vec2 res;uniform float time;
 uniform mat4 invProj;uniform mat4 camWorld;uniform float mist;uniform vec3 lampPos[6];uniform float flash;uniform float fade;uniform float exposure;uniform float raw;uniform float color;uniform float photo;uniform float danger;
-uniform float aoOn;uniform float aoN;uniform float bloomS;uniform float bloomW;uniform float volOn;uniform sampler2D tBloomA;uniform sampler2D tBloomB;uniform float coneK;
+uniform float aoOn;uniform float aoN;uniform float bloomS;uniform float bloomW;uniform float volOn;uniform sampler2D tBloomA;uniform sampler2D tBloomB;uniform float coneK;uniform float finish;
 varying vec2 vUv;
 const float BY[16]=float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
 float bayer(vec2 p){int x=int(mod(p.x,4.));int y=int(mod(p.y,4.));return (BY[x+y*4]+.5)/16.;}
@@ -98,6 +98,23 @@ void main(){
   float lift=clamp(exposure-1.,0.,1.);c=max(c-.035+lift*.045,0.);c=1.-exp(-c*(2.2+lift*.6));c=c*c*(3.-2.*c)*.25+c*.75;c=pow(c,vec3(1.25-lift*.3));
   vec2 q=vUv-.5;c*=1.-dot(q,q)*(1.4+photo*1.2);
   c=mix(c,vec3(dot(c,vec3(.3,.59,.11)))*vec3(1.15,.98,.74),photo*.85);
+  {
+    float inside=1.-clamp(mist,0.,1.);
+    // 9: scene grade -- cool blue outside, warm amber inside, drained as the detection gauge rises (all subtle)
+    c*=mix(vec3(.965,.99,1.045),vec3(1.045,.985,.9),inside);
+    float lq=dot(c,vec3(.3,.59,.11));
+    c=mix(c,vec3(lq)*mix(vec3(.95,.98,1.04),vec3(1.06,.97,.85),inside),danger*.4);
+    // 8: film finish (medium+): halation round hot lights, soft period grade, gentle extra vignette, finer animated grain
+    if(finish>.5){
+      if(bloomW>0.){c+=texture2D(tBloomB,vUv).rgb*vec3(1.,.38,.16)*.22;}
+      c=mix(c,c*c*(3.-2.*c),.12);
+      c=max(c+vec3(.006,.008,.012)*(1.-lq),0.);
+      vec2 qq=(vUv-.5)*vec2(1.,.8);c*=1.-.22*smoothstep(.25,.75,length(qq)*1.35);
+      float gs=floor(time*30.);vec2 g1=px+gs*vec2(37.,17.);
+      float gn=(hash(g1)+hash(g1*1.7+11.)+hash(g1*.6+5.))/3.-.5;
+      c+=gn*(.05-lq*.03)*(1.-photo);
+    }
+  }
   c+=vec3(1.,.97,.9)*flash;
   c+=vec3(.026,.03,.04)*(1.-smoothstep(0.,.16,l))*(1.-photo);
   vec2 gp=floor(px)+floor(time*24.)*vec2(17.,31.);
@@ -120,9 +137,9 @@ void main(){vec3 a=texture2D(tex,vUv).rgb*.227;
 
 // per-level settings (see blueprint_h1 WP1)
 const LV = {
-  low:    { scale: 1, dpr: 0.75,   samples: 2, ao: 0, aoN: 8,  bloomS: 0, bloomW: 0,   vol: 0, coneK: 15, smaa: 0, shadow: 0, puddle: [240, 135] },
-  medium: { scale: 1,    dpr: 1,   samples: 4, ao: 1, aoN: 8,  bloomS: 1, bloomW: 1.4, vol: 0, coneK: 22, smaa: 1, shadow: 1, puddle: [480, 270] },
-  high:   { scale: 1,    dpr: 1.25, samples: 4, ao: 1, aoN: 10, bloomS: 1, bloomW: 1.6, vol: 1, coneK: 20, smaa: 1, shadow: 2, puddle: [960, 540] },
+  low:    { scale: 1, dpr: 0.75,   samples: 2, ao: 0, aoN: 8,  bloomS: 0, bloomW: 0,   vol: 0, coneK: 15, smaa: 0, shadow: 0, finish: 0, puddle: [240, 135] },
+  medium: { scale: 1,    dpr: 1,   samples: 4, ao: 1, aoN: 8,  bloomS: 1, bloomW: 1.4, vol: 0, coneK: 22, smaa: 1, shadow: 1, finish: 1, puddle: [480, 270] },
+  high:   { scale: 1,    dpr: 1.25, samples: 4, ao: 1, aoN: 10, bloomS: 1, bloomW: 1.6, vol: 1, coneK: 20, smaa: 1, shadow: 2, finish: 1, puddle: [960, 540] },
 };
 
 export function createPost(canvas) {
@@ -136,7 +153,7 @@ export function createPost(canvas) {
   const uniforms = {
     tDiffuse: { value: null }, tDepth: { value: null }, cn: { value: 0.05 }, cf: { value: 200 }, res: { value: new THREE.Vector2(RES_W, RES_H) }, time: { value: 0 },
     exposure: { value: 1 }, raw: { value: /[?&](raw|nograde)/.test(location.search) ? 1 : 0 }, flash: { value: 0 }, fade: { value: 0 }, color: { value: 0 }, photo: { value: 0 }, danger: { value: 0 }, invProj: { value: new THREE.Matrix4() }, camWorld: { value: new THREE.Matrix4() }, mist: { value: 1 }, lampPos: { value: [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector3(0, -99, 0)) },
-    aoOn: { value: 1 }, aoN: { value: 8 }, bloomS: { value: 1 }, bloomW: { value: 0 }, volOn: { value: 0 }, coneK: { value: 15 }, tBloomA: { value: null }, tBloomB: { value: null },
+    aoOn: { value: 1 }, aoN: { value: 8 }, bloomS: { value: 1 }, bloomW: { value: 0 }, volOn: { value: 0 }, coneK: { value: 15 }, finish: { value: 1 }, tBloomA: { value: null }, tBloomB: { value: null },
   };
   const mk = (fs, u) => { const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ vertexShader: BVS, fragmentShader: fs, uniforms: u, depthTest: false, depthWrite: false })); const sc = new THREE.Scene(); sc.add(q); sc.userData.m = q.material; return sc; };
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, uniforms }));
@@ -170,7 +187,7 @@ export function createPost(canvas) {
     ({ rt, rt2, bA, bB, bC, bD } = S); smaa = S.smaa || null;
     uniforms.tDiffuse.value = rt.texture; uniforms.tDepth.value = rt.depthTexture; uniforms.res.value.set(W, H);
     uniforms.tBloomA.value = bA.texture; uniforms.tBloomB.value = bD.texture;
-    uniforms.aoOn.value = cfg.ao; uniforms.aoN.value = cfg.aoN; uniforms.bloomS.value = cfg.bloomS; uniforms.bloomW.value = cfg.bloomW; uniforms.volOn.value = cfg.vol; uniforms.coneK.value = cfg.coneK;
+    uniforms.aoOn.value = cfg.ao; uniforms.aoN.value = cfg.aoN; uniforms.bloomS.value = cfg.bloomS; uniforms.bloomW.value = cfg.bloomW; uniforms.volOn.value = cfg.vol; uniforms.coneK.value = cfg.coneK; uniforms.finish.value = cfg.finish;
     renderer.shadowMap.enabled = cfg.shadow > 0;
     renderer.shadowMap.type = cfg.shadow === 2 ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
     renderer.shadowMap.needsUpdate = true;

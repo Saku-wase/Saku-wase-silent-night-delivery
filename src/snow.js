@@ -140,7 +140,7 @@ function flakeLit(m) {
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uLamps = flakeLamps; sh.uniforms.uFT = flakeT;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 uLamps[6];uniform float uFT;varying float vLg;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\n{vec3 fw=(modelMatrix*vec4(transformed,1.)).xyz;float lg=0.;for(int i=0;i<6;i++){vec3 d=fw-uLamps[i];lg+=step(0.,uLamps[i].y)*exp(-dot(d,d)/7.);}lg=min(lg,1.5);float tw=.65+.35*sin(uFT*9.+fw.x*7.+fw.y*13.+fw.z*5.);vLg=lg*tw;gl_PointSize*=1.+vLg*1.6;}');
+      .replace('#include <project_vertex>', '#include <project_vertex>\n{vec3 fw=(modelMatrix*vec4(transformed,1.)).xyz;float lg=0.;for(int i=0;i<6;i++){vec3 d=fw-uLamps[i];lg+=step(0.,uLamps[i].y)*exp(-dot(d,d)/7.);}lg=min(lg,1.5);float tw=.65+.35*sin(uFT*9.+fw.x*7.+fw.y*13.+fw.z*5.);vLg=lg*tw;gl_PointSize=min(gl_PointSize*(1.+vLg*1.6),min(gl_PointSize+3.,8.));}');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vLg;')
       .replace('#include <map_particle_fragment>', '#include <map_particle_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.86,.52),clamp(vLg,0.,1.)*.75);diffuseColor.a=min(1.,diffuseColor.a*(1.+vLg*.8));');
   };
