@@ -4,7 +4,7 @@
 // ?tutorial / ?notutorial. All meshes exist from the start (so the shader prewarm covers them) and are only shown while the tutorial runs.
 import * as THREE from 'three';
 import { makeMaterials, buildDrunk, buildDrunkLamp, buildConstable, animateWalk, buildBeam, buildBarrow, buildBarrel, nameplateTex, BEAM } from './streetnpc.js';
-import { TUT_START, MARKET_COVERS, DRUNK_POST, DRUNK_WANDER, BARROW as BARROW_P, BARREL as BARREL_P, MOUTH, WATCH, ARCH_X, ALLEY_X } from './stage.js';
+import { TUT_START, MARKET_COVERS, DRUNK_POST, DRUNK_WANDER, BARROW as BARROW_P, BARREL as BARREL_P, MOUTH, WATCH, ARCH_X, ALLEY_X, DRAY } from './stage.js';
 
 const FLAG = 'snd_tutorial_done';
 export function tutorialWanted() {
@@ -30,6 +30,7 @@ const WINDOW = 4.6;            // seconds the watchman keeps his back turned
 const WATCH_R = 15;            // reach of his lantern (the first constable's is BEAM.R)
 const dAng = (a, b) => { let d = a - b; d = Math.atan2(Math.sin(d), Math.cos(d)); return d; };
 
+let drayHinted = false;   // the dray radio hint: once per page load
 export function createTutorial(c) {
   const { scene, colliders, interact, G, player, hud, post, A } = c;
   const M = makeMaterials();
@@ -275,6 +276,7 @@ export function createTutorial(c) {
     if (!T.on) return;
     T.t += dt;
     const s = T.step, px = player.pos.x, pz = player.pos.z;
+    if (!drayHinted && s <= 2 && pz < DRAY.z && Math.hypot(px - DRAY.x, pz - DRAY.z) < DRAY.hint) { drayHinted = true; c.radioNow(['通りはビール馬車がひっくり返って塞がってる。広場を抜けて、路地から回れ。', 4600]); }
     if (s === 1) {
       if (T.sub === 'wait' && T.t >= (T.cue1 || 9)) cueStep1();
       else if (T.sub === 'drunk') {
