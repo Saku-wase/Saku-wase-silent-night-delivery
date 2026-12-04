@@ -39,15 +39,16 @@ function starCanvas() {
 // where the camera goes for a given landing point E {x,z,yaw}: seven eased keyframes (two high above the town, then down past the front of No. 28, then to the eye)
 function buildPath(E, tut) {
   const ey = 1.55, fx = -Math.sin(E.yaw), fz = -Math.cos(E.yaw);   // forward vector of the player's yaw
+  // after the sky phase the camera glides along the main road (x ~ -29) at 30 m and below: lit facades, chimneys and snowy roofs, smog beyond ~50 m
   const P = tut ? [
-    [48, 104, 52], [52, 46, 24], [14, 30, 4], [-26, 14, -3], [-30, 9, -28], [-31, 5.5, -58], [E.x, ey, E.z],
+    [48, 104, 52], [-24, 22, 8], [-28, 18, -18], [-30, 14, -42], [-31, 9, -60], [-30.5, 5, -73], [E.x, ey, E.z],
   ] : [
-    [48, 104, 52], [52, 46, 24], [14, 30, 4], [-26, 14, -3], [-27.5, 6.5, -2.3], [-23.5, 3, -2.3], [E.x, ey, E.z],
+    [48, 104, 52], [-30, 22, -50], [-29, 18, -36], [-28, 13, -20], [-27, 8, -6], [-23.5, 3, -2.3], [E.x, ey, E.z],
   ];
   const T = tut ? [
-    [8, 150, -70], [-28, 6, -50], [-18, 2, -10], [-13, 4, -1], [-30, 3, -50], [-31, 2, -70], [E.x + fx * 20, ey, E.z + fz * 20],
+    [8, 150, -70], [-29, 8, -20], [-30, 7, -44], [-30, 5, -62], [-30, 3, -74], [-31, 2.5, -80], [E.x + fx * 20, ey, E.z + fz * 20],
   ] : [
-    [8, 150, -70], [-28, 6, -50], [-18, 2, -10], [-13, 4, -1], [-12.9, 4, -0.5], [-8, 2.4, -1.5], [E.x + fx * 20, ey, E.z + fz * 20],
+    [8, 150, -70], [-30, 9, -26], [-29, 7, -14], [-28, 5, -2], [-14, 3.5, -2], [-8, 2.4, -1.5], [E.x + fx * 20, ey, E.z + fz * 20],
   ];
   const mk = (a) => new THREE.CatmullRomCurve3(a.map(v => new THREE.Vector3(...v)), false, 'centripetal');
   return { pos: mk(P), look: mk(T) };
@@ -64,7 +65,7 @@ export function createOpening({ camera, scene, post, dread, hud, reduced = () =>
   const q = (s) => el.querySelector(s), stars = q('.op-stars'), clouds = el.querySelectorAll('.op-cloud'), veil = q('.op-veil'), txt = q('.op-c'), hint = q('.op-hint');
 
   const o = {
-    active: false, t: 0, hand: 0, exposure: 0, manual: null, paused: false, E: null, path: null, reduced: false, fog0: 0, done: null, maxT: DUR, snd: { bell1: false, bell2: false },
+    active: false, t: 0, hand: 0, exposure: 0, lift: 0, manual: null, paused: false, E: null, path: null, reduced: false, fog0: 0, done: null, maxT: DUR, snd: { bell1: false, bell2: false },
     // E = the landing point {x,z,yaw}; onDone(skipped) is called once, after which the caller owns the camera again
     begin(E, tut, onDone) {
       o.active = true; o.t = 0; o.hand = 0; o.E = E; o.done = onDone; o.reduced = reduced(); o.snd.bell1 = o.snd.bell2 = false;
@@ -88,7 +89,7 @@ export function createOpening({ camera, scene, post, dread, hud, reduced = () =>
       const w = smooth((t - 9.2) / 0.5) * (1 - smooth((t - 11.0) / 0.7));
       dread.cine(w > 0.01, w, t, camera);
       o.hand = smooth((t - 10.6) / 1.1);
-      o.exposure = 0.9 * smooth((t - 3) / 1.5) * (1 - smooth((t - 6.5) / 3.5));   // the town is lifted out of the dark while it is seen from high up
+      o.exposure = 0.6 * smooth((t - 3) / 1.5) * (1 - smooth((t - 8) / 2.5)); o.lift = 0.35 * smooth((t - 3) / 1.5) * (1 - smooth((t - 8) / 2));   // the town is lifted out of the dark while it is seen from high up
     },
     update(dt) {
       if (!o.active) return;

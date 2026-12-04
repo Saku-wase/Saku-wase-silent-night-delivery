@@ -22,3 +22,6 @@ Plays every run start (Commence, tutorial, loading-screen start, restart -> Comm
 
 ## Revision 2
 Mid-descent now stays oblique (keyframes 2-3: y 46 then 30, looking toward the horizon, never straight down), thicker smog (fog density falls off slower with altitude), dark ground disc radius 125 (never a void/edge). Handover: exposure is set exactly (no lerp lag) during the cinematic; ground/far-mode only while y>5/6, so the landing frame equals normal play. Peak calls 313 at 6.2 s (medium), tris <=358k; programs 511.
+
+## Revision 3
+High part lowered: after the sky phase the camera drops through the cloud veil to 22 m over the main road (x ~ -29) and glides along it to the arch (peak 22 m, no top-down view); skyline blocks + haze hidden while y>7; moon/hemisphere lifted slightly; exposure exact. Roof snow caps NOT added: roofs are vertex-colour chunk materials (white vc), so no safe recolour; roofs stay dark but are seen at grazing angles. Peak calls 297 (medium), 511 programs.

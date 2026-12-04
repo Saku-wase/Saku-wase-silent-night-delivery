@@ -103,7 +103,7 @@ function updateZones(force) {
   for (const ch of stage.chunks) ch.group.visible = cine ? CINE_CHUNKS(ch, px, pz) : ch.vis(px, pz);
   puddles.mesh.visible = outside && px > -25 && pz > -20 && pz < 14;
   if (outside) { ext.sky.position.x = px; ext.sky.position.z = pz; } else { ext.sky.position.x = 3; ext.sky.position.z = -5; }
-  ext.cineGround.visible = cine && camera.position.y > 5; ext.cineGround.position.x = px; ext.cineGround.position.z = pz;
+  ext.cineGround.visible = cine && camera.position.y > 5; { const hi = !(cine && camera.position.y > 7); for (const n of ['skylineBlocks', 'skyHaze']) { const sb = stage.skyline.group.getObjectByName(n); if (sb) sb.visible = hi; } }   // the flat backdrop stays out of the cinematic's high part (smog hides the far town instead) ext.cineGround.position.x = px; ext.cineGround.position.z = pz;
   ext.skyLid.position.x = ext.sky.position.x; ext.skyLid.position.z = ext.sky.position.z;
   stage.skyline.group.position.set(ext.sky.position.x, 0, ext.sky.position.z); stage.skyline.setMode(far, outside);   // silhouettes / moon / haze follow the sky and share its depth rule
   // on the long route the sky must not write depth: the post pass would put lamp mist on it and the lit shafts read as grey slabs hanging in the sky
@@ -1042,8 +1042,9 @@ function frame(now) {
   if (G.state === 'opening') {   // the first-person hand rises into view during the landing
     const k = opening.hand; vm.root.visible = vm.ready && k > 0.01; vm.root.position.y = -(1 - k) * 0.5; hand.visible = !vm.ready && k > 0.01; hand.position.y = -0.30 - (1 - k) * 0.5;
   }
-  moon.intensity = G.state === 'epilogue' ? 1.9 : G.phase === 'inside' ? 0 : (G.phase === 'roof' ? 3.2 : 2.4);
-  skyFill.intensity = G.state === 'epilogue' ? 1.0 : G.phase === 'inside' ? 0 : 1.2;
+  const _lift = G.state === 'opening' ? opening.lift : 0;   // roofs / facades seen from above are lifted out of the black (light intensities only: no program change)
+  moon.intensity = _lift * 2.2 + (G.state === 'epilogue' ? 1.9 : G.phase === 'inside' ? 0 : (G.phase === 'roof' ? 3.2 : 2.4));
+  skyFill.intensity = _lift * 2.4 + (G.state === 'epilogue' ? 1.0 : G.phase === 'inside' ? 0 : 1.2);
   if (G.state === 'opening') post.uniforms.exposure.value = 1.5 + opening.exposure;   // exact (no lag): the handover frame has the normal grade
   else post.uniforms.exposure.value += ((G.state === 'epilogue' ? 1.45 : G.phase === 'inside' ? 1.28 : 1.5) + (G.state === 'opening' ? opening.exposure : 0) - post.uniforms.exposure.value) * Math.min(1, dt * 3);
   if (G.state === 'title') {
