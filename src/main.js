@@ -117,7 +117,7 @@ function updateZones(force) {
   ext.skyLid.position.x = ext.sky.position.x; ext.skyLid.position.z = ext.sky.position.z;
   ext.sky.visible = ext.skyLid.visible = !cityOn;   // the town's own dome replaces the 80 m sky cylinder
   stage.skyline.group.position.set(ext.sky.position.x, cityOn ? camera.position.y - 1.65 : 0, ext.sky.position.z); stage.skyline.setMode(far || cityOn, outside);   // (moon stays at the same elevation as seen from the street)
-  city.group.visible = cityOn; city.U.uRho.value = 0.012 * Math.pow(40, 1 - ck);   // fades in with the fog: nothing pops at y = 5
+  city.group.visible = cityOn; city.setRoofHide(G.state === 'roof'); city.U.uRho.value = 0.012 * Math.pow(40, 1 - ck);   // fades in with the fog: nothing pops at y = 5
   post.uniforms.farKeep.value = ck;
   { const nr = cityOn ? 0.3 : 0.05, fr = cityOn ? 1700 : 200; if (camera.near !== nr || camera.far !== fr) { camera.near = nr; camera.far = fr; camera.updateProjectionMatrix(); } }
   if (scene.fog === fogOut) { fogOut.density = ck > 0 ? cityFogDensity(camera.position.y, ck) : FOG0.d; fogOut.color.copy(FOG0.c); if (ck > 0) fogOut.color.lerp(CITY_FOG.color, ck); }   // silhouettes / moon / haze follow the sky and share its depth rule
