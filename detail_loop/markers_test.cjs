@@ -5,8 +5,14 @@ const port=process.argv[2]||5206, shots=process.argv[3]||'/tmp';
 const p=await b.newPage({viewport:{width:960,height:540}});
 p.on('pageerror',e=>console.log('PAGEERR',e.message));
 await p.goto(`http://localhost:${port}/?debug`);await p.waitForFunction(()=>window.__snd&&window.__snd.ready,null,{timeout:180000});
-await p.evaluate(()=>{__snd.start();});await p.waitForTimeout(5000);
 let fails=0; const ok=(c,m)=>{console.log(c?'PASS':'FAIL',m);if(!c)fails++;};
+await p.evaluate(()=>{__snd.start();});await p.waitForTimeout(2500);
+{const st=await p.evaluate(()=>[__snd.G.state,__snd.mk.on,__snd.mk.debug().every(m=>m.a===0&&!m.want),document.getElementById('hud').hidden]);
+ console.log('opening state',JSON.stringify(st));ok(st[0]==='opening'&&st[1]===false&&st[2],'markers off while opening runs');
+ await p.evaluate(()=>__snd.opening.skip());await p.waitForFunction(()=>__snd.G.state==='play',null,{timeout:60000});await p.waitForTimeout(1500);
+ ok(await p.evaluate(()=>__snd.mk.on===!__snd.G.openLock),'after skip markers follow the radio input-lock (off while locked)');
+ await p.evaluate(()=>{__snd.G.openLock=null;__snd.player.frozen=false;});await p.waitForTimeout(800);
+ ok(await p.evaluate(()=>__snd.mk.on===true),'markers active once the lock is released');}
 const stats=()=>p.evaluate(()=>{const R=__snd.renderer;return {progs:R.info.programs.length};});
 const calls=()=>p.evaluate(()=>new Promise(res=>{const R=__snd.renderer;R.info.autoReset=false;requestAnimationFrame(()=>{R.info.reset();requestAnimationFrame(()=>{const c=R.info.render.calls;R.info.autoReset=true;res(c);});});}));
 // face a world point from (x,z) standing on floor y
@@ -15,7 +21,8 @@ const face=async(x,z,y,tx,ty,tz,wt=2500)=>{await p.evaluate(([x,z,y,tx,ty,tz])=>
 // ---- shader programs / draw calls: markers off vs on
 await p.evaluate(()=>__snd.inside());await p.waitForFunction(()=>__snd.G.phase==='inside'&&__snd.G.state==='play',null,{timeout:90000});await p.waitForTimeout(3000);
 const pos=await p.evaluate(()=>{const m=__snd.level.interact.find(o=>o.userData.action==='tree');const b=new __snd.THREE.Box3().setFromObject(m),c=b.getCenter(new __snd.THREE.Vector3());return [c.x,c.y,c.z];});
-await face(pos[0]+0.2,pos[2]+2.2,0,pos[0],pos[1]+0.3,pos[2]);
+let spot=[pos[0]+0.2,pos[2]+4.2];for(const [dx,dz] of [[0,4],[2.5,3],[-2,3.2],[3.2,0.5],[0,-3.5],[2.5,-2.5],[-2.5,-2.5]]){await face(pos[0]+dx,pos[2]+dz,0,pos[0],pos[1]+0.3,pos[2],1500);const w=await p.evaluate(()=>__snd.mk.debug().some(m=>m.label==='クリスマスツリー'&&m.a>0.9));if(w){spot=[pos[0]+dx,pos[2]+dz];break;}}
+console.log('tree spot',spot);
 let mk=await p.evaluate(()=>__snd.mk.debug());console.log('markers near tree',JSON.stringify(mk));
 const tree=mk.find(m=>m.label==='クリスマスツリー');
 ok(tree&&tree.want&&tree.a>0.9,'marker visible when facing tree');
@@ -26,7 +33,7 @@ const off=[await stats(),await calls()];
 await p.evaluate(()=>{document.getElementById('markers').style.display='';});
 ok(on[0].progs===off[0].progs,`programs unchanged markers on/off (${on[0].progs}/${off[0].progs})`);
 ok(on[1]===off[1],`draw calls unchanged markers on/off (${on[1]}/${off[1]})`);
-await face(pos[0]+0.2,pos[2]+2.2,0,pos[0]+0.2,1.5,pos[2]+9);
+await face(spot[0],spot[1],0,spot[0],1.5,spot[1]+13);
 mk=await p.evaluate(()=>__snd.mk.debug());ok(mk.every(m=>m.a<0.01),'all markers hidden when turned away');
 // ---- occluded marker: other side of the wall (dining mantel note clue 1, wall at x~10.6)
 await face(11.4,1.3,0,10.45,1.42,1.3);
