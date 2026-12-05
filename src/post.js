@@ -26,7 +26,7 @@ void main(){
   if(raw>.5){gl_FragColor=vec4(pow(max(TD0(vUv)*exposure,0.),vec3(1./2.2)),1.);return;}
   vec3 bl=vec3(0.);
   float kk=res.y/288.;
-  if(bloomS>.5){float br=mix(hash(px),bayer(px),farKeep)*6.28;   // R5 G1: over the town an ordered rotation (a 4x4 pattern the eye averages out) instead of white noise
+  if(bloomS>.5){float br=mix(hash(px),.5,farKeep)*6.28;   // R5 G1: over the town an ordered rotation (a 4x4 pattern the eye averages out) instead of white noise
   for(int j=0;j<3;j++){float rr=(j==0?2.:(j==1?5.:9.))*kk;float wt=(j==0?.5:(j==1?.33:.17));
     for(int i=0;i<8;i++){float a=br+float(i)*.7854;vec2 o=vec2(cos(a),sin(a))*rr/res;
       vec3 s=pow(max(TD0(vUv+o),0.),vec3(1./2.2));bl+=emit(s,.5)*wt;}}}
@@ -45,7 +45,7 @@ void main(){
         float dz=z-linZ(texture2D(tDepth,vUv+o).r);
         occ+=step(.03,dz)*step(dz,.6)*(1.-dz/.6);
       }
-      float ao=1.-.6*occ/aoN*(1.-farKeep*smoothstep(40.,90.,z));   // R5 G1: no AO on the far town (it stippled the walls)
+      float ao=1.-.6*occ/aoN*(1.-farKeep*smoothstep(18.,35.,z));   // R6 G2: AO only in the near 18-35 m of the town (a 4x4 pattern at 40-90 m was a 2 px checker)
       c*=mix(1.,ao,smoothstep(0.,.5,1.-l));
       l=dot(c,vec3(.3,.59,.11));
     }
@@ -90,6 +90,17 @@ void main(){
     l=dot(c,vec3(.3,.59,.11));
   }
   if(farKeep>0.){float y0=dot(c,vec3(.3,.59,.11));float ys=max((y0-.11)*1.45+.11,y0*.72);c*=mix(1.,clamp(ys/max(y0,.003),.72,1.6),farKeep);l=dot(c,vec3(.3,.59,.11));}   // R4 P1: night contrast over the roofs (walls darken, snow and glow lift)
+  if(farKeep>0.){   // R6 G2: near black walls get a toe (L* ~9) and a 1-2 px cool rim wherever a near edge meets the sky (depth jump of 15 m or more upward)
+    float d1=texture2D(tDepth,vUv).r;
+    if(d1<.9999){float z1=linZ(d1);
+      if(z1>1.&&z1<60.){
+        float zu2=max(linZ(texture2D(tDepth,vUv+vec2(0.,2.)/res).r),linZ(texture2D(tDepth,vUv+vec2(0.,1.)/res).r));
+        float rim=step(15.,zu2-z1);
+        c=max(c,vec3(.125,.137,.165)*farKeep*(1.-smoothstep(8.,30.,z1)));
+        c+=vec3(.06,.075,.11)*farKeep*rim*(1.-smoothstep(25.,60.,z1));
+      }}
+    l=dot(c,vec3(.3,.59,.11));
+  }
   vec3 tint=mix(vec3(.74,.84,1.),vec3(1.12,.95,.72),smoothstep(.06,.42,l));
   vec3 sep=vec3(l)*tint;
   float red=clamp((c.r-max(c.g,c.b))*1.8,0.,1.);
@@ -124,7 +135,7 @@ void main(){
   c+=vec3(.026,.03,.04)*(1.-smoothstep(0.,.16,l))*(1.-photo);
   vec2 gp=floor(px)+floor(time*24.)*vec2(17.,31.);
   c+=(hash(gp)-.5)*(.035-l*.015+photo*.05)*(1.-farKeep);
-  c+=(bayer(px)-.5)/64.*(1.-.75*farKeep);
+  c+=(bayer(px)-.5)/64.*(1.-farKeep);   // R6 G2: no ordered dither on the half-float town path
   c*=1.-fade;
   gl_FragColor=vec4(c,1.);
 }`;
