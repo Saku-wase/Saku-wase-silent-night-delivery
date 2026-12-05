@@ -59,3 +59,34 @@ Bearings from St Mary Matfelon, Whitechapel (about 51.5157 N, 0.0606 W):
 8. **Believable period detail** (optional, use if the other criteria are scored). 3: modern or generic. 6: correct materials, mostly slate and brick. 9: correct 1880s features (board schools, viaduct, gasworks, Tower Bridge frames) with no anachronisms.
 
 Anchor notes for judges: score each criterion from the screenshot only. A high score on density or landmarks must be visible, not implied. Do not give 9 for a feature that is present but fails at the 12 m roof view.
+
+## Round 2 goal update
+
+Figures marked (K) are general knowledge, not checked by search. Sources: [RGS smog](https://www.rgs.org/schools/resources-for-schools/weather-and-climate-resources-key-stage-three/londons-killer-smog/), [Springer, Victorian fogs](https://link.springer.com/chapter/10.1007/978-3-030-74443-4_16), [Britannica St Paul's](https://www.britannica.com/topic/Saint-Pauls-Cathedral-London), [Wikipedia Christ Church](https://en.wikipedia.org/wiki/Christ_Church,_Spitalfields), [Archiseek Tower Bridge](https://www.archiseek.com/building-the-tower-bridge-london/), [ENR gasholders](https://www.enr.com/articles/41346-victorian-gasholder-frame-revived-as-building-enclosure), [HE Eastern Counties viaduct](https://historicengland.org.uk/listing/the-list/list-entry/1392242), [PMC snow reflectance](https://pmc.ncbi.nlm.nih.gov/articles/PMC10229657).
+
+### Smoke on a still freezing night
+- Plumes are thin and dark brown-grey. A surface inversion (warm air above, cold air at roof level) caps them, so they spread sideways into one continuous low smog layer at about chimney-top height, not one cap per column (K).
+- Undersides catch warm gas and shop light near the street only. Above roof height, smoke reads darker than the sky, not lit.
+- Vary column height and lean. Remove the flat lit discs.
+
+### Landmarks (1888)
+- **St Paul's:** cross top about 111 m (Britannica about 112 m). Outer dome about 85 m to its top, about 34 m wide; the official site gives the drum about 43 m. Stack order: portico, drum with colonnade, dome, lantern, cross. No electric floodlight in 1888.
+- **Christ Church Spitalfields:** spire about 62 m (202 ft; the Wikipedia list may include fittings). Stone octagonal stages. At 1.1 km it should be the tallest vertical in the near-west view, taller than St Paul's dome at 2.6 km.
+- **Tower Bridge:** piers sunk by caisson 1886 to about 1890, steel towers in timber scaffolding and derrick cranes. No deck, no bascules. Final tower height about 65 m (K). Show two frames with timber scaffolding and the piers at river level.
+- **Gasholders:** column-guided frames. Restored 1880s examples measure 33 to 46 m across (ENR). Use 40 to 50 m diameter, with a lattice or cast-iron guide frame in two tiers and a dark bell at the top.
+- **Viaduct:** no Whitechapel height found. The Eastern Counties viaduct at Cambridge Heath (1838 to 40) has brick elliptical arches (HE, no height). Use 8 to 10 m arches (K). Arch openings should be darker than the brick, with a parapet on top and a lit train of 3 to 5 carriages.
+
+### East End roofs at night (K)
+- Outriggers: one-room-wide back additions, one storey lower, with lean-to or pitched roofs against the party wall. These make the notched near-roof plan.
+- Yards: walls 2 to 3 m high, shared privies and pumps at the back, washing lines.
+- Roofs touch, with gaps only at alleys and courts. Lead valleys and gutters show.
+- Brick under gas light is dark red-brown, near black above sills. Soot streaks run down from pots and under window heads.
+
+### Snow bounce
+- Fresh snow reflects 86 to 95 percent. But a Harbin study found snow mattered at night only under moonlight. Under cloud with no moon, the effect is weak. Snowfall skyglow gives about 1 lx on open ground.
+- Practical: lift vertical walls to about 5 to 15 percent of the lit street tone, not pure black. Upward bounce lifts roof planes and sills most, and shadow sides must stay darker than snow.
+
+### Rubric anchors
+- Criterion 3: a 9 needs dark thin columns and one continuous low layer. Lit discs cap it at 3.
+- Criterion 4: St Paul's must be smaller than the Christ Church spire in the same frame. Tower Bridge and gasholders must read in the 12 m views, not only at 22 m.
+- Criterion 7: ledge snow must break up. Continuous bright bars cap it at 5.

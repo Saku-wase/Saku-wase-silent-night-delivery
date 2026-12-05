@@ -27,32 +27,44 @@ const powderTex = canvasTex(128, 128, (g, w, h) => {
 export const snowMat = new THREE.MeshLambertMaterial({ map: powderTex, alphaTest: 0.5, color: 0xeef3fb, emissive: 0x8d9cb4, side: THREE.DoubleSide });
 
 // ---------- geometry builders (collected, merged once) ----------
-const bucket = [];
+const bucket = [], parts = [];
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(1, 1, 1);
 
 // profile pts are [dz, y] (z forward, y up); the shape is extruded along x with ragged per-column heights
 function ridge(len, pts, o = {}) {
-  const step = o.step || 0.2, n = Math.max(2, Math.ceil(len / step)), P = pts.length, pos = [], uv = [], idx = [];
-  const off = rnd() * 10, taper = o.taper !== false;
-  for (let i = 0; i <= n; i++) {
-    const x = -len / 2 + len * i / n, u = i / n;
-    let a = 0.75 + 0.5 * vnoise(i * 0.7 + off, 3.1), f = 0.85 + 0.3 * vnoise(i * 0.9 + off, 7.7);
-    if (o.gaps) { const m = Math.min(1, Math.max(0, (vnoise(x * (o.gapF || 0.9) + off, 1.7) - (o.gaps)) * 3.2)); a *= m; f *= 0.5 + 0.5 * m; }
-    if (taper) { const t = Math.min(1, Math.min(u, 1 - u) * len / 0.25); a *= 0.35 + 0.65 * t; }
-    for (let j = 0; j < P; j++) { pos.push(x, pts[j][1] * a, pts[j][0] * (j === 0 ? 1 : f)); uv.push(x * 1.6 + off, pts[j][0] * 1.6 + j * 0.2); }
-  }
-  for (let i = 0; i < n; i++) for (let j = 0; j < P - 1; j++) { const a = i * P + j, b = a + P; idx.push(a, b, a + 1, b, b + 1, a + 1); }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
-  g.computeVertexNormals(); return g;
+  const off = rnd() * 10, taper = o.taper !== false, P = pts.length;   // (one rnd() per ridge, as ever: the layout and the rest of the seeded sequence do not change)
+  const build = (step, ik) => {   // ik: noise stride, so the coarse twin keeps the full ridge's outline
+    const n = Math.max(2, Math.ceil(len / step)), pos = [], uv = [], idx = [];
+    for (let i = 0; i <= n; i++) {
+      const x = -len / 2 + len * i / n, u = i / n, k = i * ik;
+      let a = 0.75 + 0.5 * vnoise(k * 0.7 + off, 3.1), f = 0.85 + 0.3 * vnoise(k * 0.9 + off, 7.7);
+      if (o.gaps) { const m = Math.min(1, Math.max(0, (vnoise(x * (o.gapF || 0.9) + off, 1.7) - (o.gaps)) * 3.2)); a *= m; f *= 0.5 + 0.5 * m; }
+      if (taper) { const t = Math.min(1, Math.min(u, 1 - u) * len / 0.25); a *= 0.35 + 0.65 * t; }
+      for (let j = 0; j < P; j++) { pos.push(x, pts[j][1] * a, pts[j][0] * (j === 0 ? 1 : f)); uv.push(x * 1.6 + off, pts[j][0] * 1.6 + j * 0.2); }
+    }
+    for (let i = 0; i < n; i++) for (let j = 0; j < P - 1; j++) { const a = i * P + j, b = a + P; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+    g.computeVertexNormals(); return g;
+  };
+  const step = o.step || 0.2, g = build(step, 1);
+  g.userData.coarse = len / step > 6 ? build(Math.max(step * 4, len / 3), 4) : null;   // the distance twin (B6): 4x coarser columns
+  return g;
 }
-function place(g, x, y, z, o = {}) {
-  _e.set(o.rx || 0, o.ry || 0, o.rz || 0); _q.setFromEuler(_e); _m.compose(new THREE.Vector3(x, y, z), _q, _s);
-  if (o.base) _m.premultiply(o.base);
+const finishPart = (g, _m) => {
   g.applyMatrix4(_m);
   const ng = g.index ? g.toNonIndexed() : g; ng.computeVertexNormals();
   for (const k of Object.keys(ng.attributes)) if (!['position', 'normal', 'uv'].includes(k)) ng.deleteAttribute(k);
-  bucket.push(ng);
+  return ng;
+};
+function place(g, x, y, z, o = {}) {
+  _e.set(o.rx || 0, o.ry || 0, o.rz || 0); _q.setFromEuler(_e); _m.compose(new THREE.Vector3(x, y, z), _q, _s);
+  if (o.base) _m.premultiply(o.base);
+  const co = g.userData && g.userData.coarse;
+  const ng = finishPart(g, _m);
+  const part = { full: ng, coarse: co ? finishPart(co, _m) : null };
+  if (part.coarse) { ng.computeBoundingBox(); const c = new THREE.Vector3(); ng.boundingBox.getCenter(c); part.c = c; }
+  bucket.push(ng); parts.push(part);
 }
 // thin dusting on a ledge: len along x, depth front-to-back (centred at x,y,z; 'front' = +z, rotate with ry), h = thickness
 export function slab(len, d, x, y, z, o = {}) {
@@ -65,10 +77,25 @@ export function drift(len, d, h, x, y, z, o = {}) {
 }
 // arbitrary geometry (e.g. a cone cap on a lamp)
 export function add(g, x, y, z, o = {}) { place(g, x, y, z, o); }
+// B6: a distance twin of a snowDust mesh (same material, so no new program). Ridges within `keep(worldX, worldZ)` stay at full resolution. Built once at load, shown by main.js only while the far town is on screen from the roof or high up.
+export function makeLod(mesh, keep) {
+  const parts = mesh.userData.snowParts; if (!parts) return null;
+  mesh.updateWorldMatrix(true, false);
+  const v = new THREE.Vector3(), list = []; let nFull = 0, nLod = 0;
+  for (const p of parts) {
+    let g = p.full;
+    if (p.coarse) { v.copy(p.c).applyMatrix4(mesh.matrixWorld); if (!keep(v.x, v.z)) g = p.coarse; }
+    list.push(g); nFull += p.full.attributes.position.count / 3; nLod += g.attributes.position.count / 3;
+  }
+  const twin = new THREE.Mesh(list.length > 1 ? mergeAll(list) : list[0], snowMat); twin.name = 'snowDustLod'; twin.receiveShadow = false; twin.visible = false;
+  twin.position.copy(mesh.position); twin.quaternion.copy(mesh.quaternion); twin.scale.copy(mesh.scale); twin.matrixAutoUpdate = mesh.matrixAutoUpdate; twin.matrixWorldAutoUpdate = mesh.matrixWorldAutoUpdate; twin.matrix.copy(mesh.matrix); twin.matrixWorld.copy(mesh.matrixWorld); twin.layers.mask = mesh.layers.mask; twin.frustumCulled = mesh.frustumCulled;
+  mesh.parent.add(twin); mesh.userData.lod = twin; mesh.userData.snowTris = [nFull, nLod]; delete mesh.userData.snowParts;
+  return twin;
+}
 export function flush(scene) {
   if (!bucket.length) return null;
   const g = bucket.length > 1 ? mergeAll(bucket) : bucket[0];
-  const m = new THREE.Mesh(g, snowMat); m.name = 'snowDust'; m.receiveShadow = false; scene.add(m); bucket.length = 0; return m;
+  const m = new THREE.Mesh(g, snowMat); m.name = 'snowDust'; m.receiveShadow = false; m.userData.snowParts = parts.splice(0); scene.add(m); bucket.length = 0; return m;
 }
 function mergeAll(list) {
   let nv = 0; for (const g of list) nv += g.attributes.position.count;

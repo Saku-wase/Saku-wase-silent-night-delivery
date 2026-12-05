@@ -33,7 +33,7 @@ const float PI = 3.14159265;
 float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
 vec3 skyFogCol(vec3 dir){ float h = length(dir.xz); float w = clamp(-dir.x / max(h, 1e-3) * .5 + .5, 0., 1.); return uFog0 + uWarm * (.22 + .78 * w * w); }
-float hazeT(vec3 wp){ float m = (wp.y + cameraPosition.y) * .5 - 22.; return uInv * length(wp - cameraPosition) * exp(-m * m / 90.); }   // the cold-night inversion: a brown-grey smoke layer centred about 22 m
+float hazeT(vec3 wp){ float m = (wp.y + cameraPosition.y) * .5 - 18.; return uInv * length(wp - cameraPosition) * exp(-m * m / 60.); }   // the cold-night inversion: one low brown-grey smog layer centred about 18 m
 float fogF(vec3 wp, float k){
   vec3 v = wp - cameraPosition; float d = length(v), dy = wp.y - cameraPosition.y, kk = 1. / uH;
   float f = abs(kk * dy) < 1e-3 ? exp(-kk * cameraPosition.y) : (exp(-kk * cameraPosition.y) - exp(-kk * wp.y)) / (kk * dy);
@@ -42,7 +42,7 @@ float fogF(vec3 wp, float k){
 }
 // exposure compensation + 2 LSB triangular dither (the scene target is 8 bit linear: a dark gradient would band without it)
 vec3 outC(vec3 c){ vec2 p = gl_FragCoord.xy; float n = h21(p + fract(uTime) * 17.) + h21(p * 1.37 + 5.1) - 1.; return c * uComp + n * (.45 / 255.); }
-vec3 fogC(vec3 wp){ return mix(skyFogCol(normalize(wp - cameraPosition)), vec3(.019, .015, .013), min(.6, hazeT(wp) * 1.6)); }
+vec3 fogC(vec3 wp){ return mix(skyFogCol(normalize(wp - cameraPosition)), vec3(.016, .013, .011), min(.6, hazeT(wp) * 1.6)); }
 vec3 irr(vec3 N){ return uMoonE * max(dot(N, uMoonDir), 0.) + mix(uHemiG, uHemiS, .5 + .5 * N.y); }
 `;
 
@@ -60,6 +60,7 @@ void main(){
   if (ty > 3.5) { e = par; b = 0.; c = 0.; zb = .46; pk = par; }                    // flat roof behind a parapet
   else if (ty > 2.5) { b = RF * 1.7; c = RF * 2.; zb = .40; pk = c; }               // mansard
   else if (ty > 1.5) { e = par; b = RF * .95; c = RF * .3; zb = .30; pk = b; }      // M / butterfly roof behind a parapet
+  { float rm = (aShape.w > .01 && ty < 2.5) ? aShape.w : 1.; b *= rm; c *= rm; pk *= rm; }   // a per-house pitch: broken ridges along every row
   if (kind < 4.5 && mph.y > -.5) {                                                   // a roof or gable-end vertex: (column, row)
     float row = mph.y, col = mph.x;
     float zr = row < .5 ? -.52 : row < 1.5 ? -zb : row < 2.5 ? 0. : row < 3.5 ? zb : .52;
@@ -81,55 +82,78 @@ void main(){
 }`;
 const HOUSE_FS = /* glsl */`
 varying vec3 vN, vW, vCol; varying vec4 vInst; varying vec3 vWall; varying float vKind; varying vec3 vM; varying vec3 vSh; varying float vFr;
+uniform float uBounce;
 ${COMMON}
 float cvr(float a, float b, float x, float w){ w = max(w, 1e-4); return clamp((min(x + w * .5, b) - max(x - w * .5, a)) / w, 0., 1.); }
 void main(){
   vec3 N = normalize(vN); float hs = vInst.x, kind = vKind;
   vec3 alb, em = vec3(0.);
-  if (kind > 4.5) {                                   // chimney pots: 3-6 silhouettes cut out of a crossed pair of cards
+  if (kind > 4.5) {                                   // chimney pots: 2-4 solid pot shapes cut out of a crossed pair of cards (a solid pot row when a slot is under 3 px)
     float seed = vM.z * 10. + hs * 97., u = vM.y, v = vM.x;
-    float n = 3. + floor(h21(vec2(seed, 1.)) * 3.99), fi = u * n, i = floor(fi), lu = fract(fi) - .5;
-    float kp = h21(vec2(seed + 3., i)), rh = .5 + .5 * h21(vec2(seed, i + 9.));
-    float hw = .3 * (.84 + .16 * smoothstep(0., .3, v)) * (1. + .32 * smoothstep(rh - .2, rh, v));
-    if (kp > .78) { hw = .21; rh = min(1., rh * 1.2 + .15); }                       // a slim tall-boy
+    float n = 2. + floor(h21(vec2(seed, 1.)) * 2.99), fi = u * n, i = floor(fi), lu = fract(fi) - .5;
+    float kp = h21(vec2(seed + 3., i)), rh = .55 + .4 * h21(vec2(seed, i + 9.));
+    float hw = .2 * (1. + .35 * smoothstep(rh - .2, rh, v));                          // a flared rim
+    if (kp > .8) { hw = .15 * (1. + .3 * smoothstep(rh - .2, rh, v)); rh = min(1., rh * 1.15 + .1); }   // a slim tall-boy
+    if (fwidth(fi) > .33) { hw = .5; rh *= .8; }                                      // too small to read: one solid row
     if (v > rh || abs(lu) > hw) discard;
     alb = vCol * .5 + vec3(.06, .03, .02);
-    alb = mix(alb, vec3(.34, .39, .5), smoothstep(rh - .13, rh - .08, v));          // snow cap
-    if (kp > .55 && kp <= .78 && abs(lu) < .09 && v > rh * .45 && v < rh * .75) alb = vec3(.02);   // a cowl's dark mouth
+    alb *= 1. - .5 * smoothstep(hw - .06, hw, abs(lu));                              // a dark edge: the outline
+    if (kp > .86 && v > rh - .1) alb = vec3(.34, .39, .5);                           // snow cap (12%)
+    else if (kp > .7 && kp <= .8 && abs(lu) < .07 && v > rh * .5 && v < rh * .8) alb = vec3(.02);   // a cowl's dark mouth
     vec3 colp = alb * irr(vec3(0., .4, .9)); float fgp = fogF(vW, uFogK);
     gl_FragColor = vec4(outC(mix(colp, fogC(vW), fgp)), 1.); return;
   }
   vec3 Nf = normalize(cross(dFdx(vW), dFdy(vW))); if (dot(Nf, cameraPosition - vW) < 0.) Nf = -Nf;
   if (kind > 1.5 && kind < 2.5) N = Nf;
+  float snowK = 0.;                                     // ledge snow: lit like snow (up-facing), broken up
   if (kind < 1.5) {                                   // brick wall (front / back, or the gable of the terrace)
     alb = vCol * (.72 + .55 * vn(vWall.xy * vec2(1.6, 1.2) + hs * 40.));
+    alb *= 1. + .12 * (vn(vWall.xy * vec2(3.5, 13.)) - .5) * (1. - smoothstep(.3, .8, fwidth(vWall.y) * 13.)) * (1. - smoothstep(20., 60., length(vW - cameraPosition)));   // brick coursing
     alb *= 1. - .35 * smoothstep(5., 12., vWall.y) * vn(vWall.xy * .7);   // soot creeping up under the eaves
+    alb *= 1. - .45 * h21(vec2(hs * 91., 3.)) * smoothstep(0., 12., vWall.y);   // per-house soot, heavier higher up
     vec2 g = vec2(vWall.x / (kind < .5 ? 2.7 : 3.4) + hs * 17., vWall.y / 3.05);
     vec2 fw = fwidth(g) + 1e-4, cell = floor(g), f = g - cell;
-    float cov = cvr(.31, .71, f.x, fw.x) * cvr(.30, .78, f.y, fw.y);
+    float brk = step(h21(cell * 2.3 + floor(hs * 97.) * vec2(3.7, 9.1)), .12);          // 12% of the windows are bricked up
+    float cov = cvr(.31, .71, f.x, fw.x) * cvr(.30, .78, f.y, fw.y) * (1. - brk);
     float hc = h21(cell + floor(hs * 97.) * vec2(13.1, 7.3));
     float lit = step(hc, vInst.y * (kind < .5 ? 1. : .3));
     float avg = smoothstep(.5, 1.3, max(fw.x, fw.y));
     float e = mix(lit * cov, vInst.y * .19, avg);
     float fl = .82 + .18 * sin(uTime * (1.3 + hc * 2.) + hc * 40.);
     em = mix(vec3(1.05, .6, .24), vec3(1., .78, .45), h21(cell * 1.7 + 3.)) * e * fl * 1.25;
-    alb = mix(alb, vec3(.010, .014, .026), cov * (1. - avg * .6) * .9);
-    float sill = (1. - avg) * smoothstep(.255, .27, f.y) * (1. - smoothstep(.30, .315, f.y)) * step(.15, f.x) * step(f.x, .87);   // snow on the window sills
-    alb = mix(alb, vec3(.36, .41, .52), sill * .85);
-    if (vSh.z > 0. && vWall.y > vWall.z * (1. + vSh.z) - .4) alb = vec3(.34, .39, .5);   // snow on the parapet coping
-    if (vFr > .5 && abs(vInst.w) > .5 && abs(vInst.w) < 1.5 && vWall.y < 3.7) {   // shopfront: lit window bays under a dark fascia
+    if (kind < .5 && vWall.y < 3.3 && h21(vec2(hs * 77., 5.)) < .2) alb = vec3(.15, .135, .105) * (.8 + .4 * vn(vWall.xy * vec2(1.2, 2.)));   // 20% have a stucco ground floor
+    float soot = (1. - avg) * (1. - cov) * step(.26, f.x) * step(f.x, .76) * (1. - smoothstep(0., .3, f.y)) * (.35 + .65 * vn(vec2(cell.x * 7. + hs * 30., f.y * 5.)));
+    alb *= 1. - .45 * soot * (1. - brk);                                              // soot streaks under the window heads
+    float cov2 = cvr(.36, .66, f.x, fw.x) * cvr(.35, .73, f.y, fw.y);
+    alb = mix(alb, vec3(.028, .034, .05), cov * (1. - avg * .6) * .9);                // unlit panes: a cold sky reflection
+    em += vec3(.010, .014, .024) * cov * (1. - avg) * (1. - e);
+    alb = mix(alb, vCol * 1.8, max(cov - cov2, 0.) * (1. - avg));                     // the sash frame
+    alb = mix(alb, vec3(.117, .102, .08), (1. - avg) * (1. - brk) * step(.78, f.y) * (1. - step(.85, f.y)) * step(.27, f.x) * step(f.x, .75));   // a stone lintel
+    float sill = (1. - avg) * smoothstep(.255, .27, f.y) * (1. - smoothstep(.30, .315, f.y)) * step(.29, f.x) * step(f.x, .73) * step(.4, h21(cell * 1.9 + hs * 21.)) * step(.45, vn(vWall.xy * 3.) + .1) * (1. - brk);
+    snowK = max(snowK, sill * .8);
+    if (vSh.z > 0. && vWall.y > vWall.z * (1. + vSh.z) - .4) snowK = max(snowK, step(.45, vn(vWall.xy * 2.5 + hs * 9.)) * .9);   // snow on the parapet coping, in patches
+    if (vFr > .5 && abs(vInst.w) > .5 && abs(vInst.w) < 1.5 && vWall.y < 3.7) {   // shopfront: pilasters between lit glazed bays under a lighter painted fascia
       vec2 sg = vec2(vWall.x / 2.7 + hs * 17., vWall.y);
       float sf = fract(sg.x), sc = floor(sg.x), fwx = fwidth(sg.x) + 1e-4;
-      float bay = cvr(.1, .9, sf, fwx) * smoothstep(.3, .5, vWall.y) * (1. - smoothstep(2.7, 3., vWall.y));
+      float bay = cvr(.065, .935, sf, fwx) * smoothstep(.3, .5, vWall.y) * (1. - smoothstep(2.7, 3., vWall.y));
       float fas = smoothstep(3., 3.1, vWall.y);
       float hh = h21(vec2(sc, hs * 53.));
       vec3 gl = hh > .86 ? vec3(.45, .6, 1.) : hh > .72 ? vec3(1., .3, .2) : vec3(1.1, .7, .3);
-      float on = step(.12, h21(vec2(sc + 3., hs * 11.))) * (1. - smoothstep(.5, 1.3, fwx * 2.7));
-      alb = mix(alb, vec3(.012, .01, .008), max(bay, fas));
-      em = gl * bay * on * .9 * (.9 + .1 * sin(uTime * 2. + hh * 30.));
-    } else if (vFr > .5 && abs(vInst.w) > 1.5 && vWall.y < 6.) {   // warehouse: loading-door stripes
-      float dr = step(fract(vWall.x / 6. + hs * 5.), .42) * step(vWall.y, 4.6);
-      alb = mix(alb, vec3(.018, .013, .01), dr * .9);
+      float fk = 1. - smoothstep(.5, 1.3, fwx * 2.7);
+      float ty2 = (vWall.y - .3) / .8, bX = 1. - smoothstep(.02, .05 + fwx, abs(sf - .5)), bY = 1. - smoothstep(.02, .06 + fwidth(ty2), abs(fract(ty2 + .5) - .5));
+      float bars = max(bX, bY) * fk;
+      float on = step(.3, h21(vec2(sc + 3., hs * 11.))) * fk;
+      alb = mix(alb, vec3(.012, .01, .008), bay);
+      alb = mix(alb, vCol * 1.6, fas);
+      alb = mix(alb, vCol * 1.2, bars * bay * .8);
+      em = gl * bay * on * (1. - bars * .8) * .63 * (.9 + .1 * sin(uTime * 2. + hh * 30.));
+    } else if (vFr > .5 && abs(vInst.w) > 1.5 && vWall.y < 9.5) {   // warehouse: stacked loading doors 1.8 x 2.4 m in every 6 m bay, with a lighter timber frame
+      float fx = fract(vWall.x / 6. + hs * 5.) * 6., fy = fract(vWall.y / 3.05) * 3.05, dx = cvr(1.9, 3.7, fx, fwidth(fx)), dy = cvr(.1, 2.5, fy, fwidth(fy));
+      float fx2 = cvr(1.75, 3.85, fx, fwidth(fx)) * cvr(.0, 2.65, fy, fwidth(fy));
+      alb = mix(alb, vec3(.11, .075, .045), fx2 * .8);
+      alb = mix(alb, vec3(.018, .013, .01), dx * dy * .95);
+      float bayId = floor(vWall.x / 6. + hs * 5.);
+      if (vWall.y < 3. && h21(vec2(bayId, hs * 7.)) < .15) em = vec3(1.1, .65, .28) * dx * dy * .6;
     }
     if (kind > .5) alb *= .8;
   } else if (kind < 2.5) {                            // slate roof with settled snow
@@ -154,6 +178,8 @@ void main(){
     alb = vec3(.32, .37, .48);
   }
   vec3 col = alb * irr(N);
+  col += (min(alb, vec3(.09)) * .5 + .02) * irr(vec3(0., 1., 0.)) * uBounce * (1. - max(N.y, 0.)) * (.6 + .4 * (1. - smoothstep(0., 9., vW.y - ${GY.toFixed(2)})));   // snow bounce: the vertical walls pick up light from the white ground
+  col = mix(col, vec3(.26, .30, .38) * irr(vec3(0., 1., 0.)), snowK);   // ledge snow
   col += alb * vec3(1., .55, .22) * .2 * exp(-(vW.y - ${GY.toFixed(2)}) / 3.5);   // gas-lamp glow on the lower storeys
   float fg = fogF(vW, uFogK);
   col = mix(col, fogC(vW), fg) + em * mix(1., .3, fg);
@@ -161,19 +187,26 @@ void main(){
 }`;
 
 const LAND_VS = /* glsl */`
-attribute vec3 color; attribute vec2 aLm; varying vec3 vN, vW, vC; varying vec2 vLm;
+attribute vec3 color; attribute vec3 aLm; varying vec3 vN, vW, vC; varying vec3 vLm;
 void main(){ vec4 wp = modelMatrix * vec4(position, 1.); vW = wp.xyz; vN = normalize(mat3(modelMatrix) * normal); vC = color; vLm = aLm; gl_Position = projectionMatrix * viewMatrix * wp; }`;
 const LAND_FS = /* glsl */`
-varying vec3 vN, vW, vC; varying vec2 vLm;
+varying vec3 vN, vW, vC; varying vec3 vLm;
 ${COMMON}
+const vec2 CC0 = vec2(${C0.x.toFixed(1)}, ${C0.z.toFixed(1)});
 void main(){   // vLm = (fog scale: < 1 keeps a landmark's contrast at a distance, emissive: > 0 a lit window / brazier, < 0 a floodlight glow rising from below)
   vec3 N = normalize(vN); vec3 alb = vC * (.8 + .4 * vn(vW.xz * .3 + vW.y * .2));
-  float sn = smoothstep(.55, .85, N.y) * step(2., vW.y);
+  float sn = smoothstep(.55, .85, N.y) * step(2., vW.y) * (vLm.z > 2.5 && vLm.z < 3.5 ? 0. : 1.);   // mode 3: sooty ballast / deck, no snow
   alb = mix(alb, vec3(.45, .5, .62), sn * .8);
   vec3 col = alb * irr(N);
   col += alb * vec3(1., .55, .25) * .22 * exp(-max(vW.y, 0.) / 38.);                            // lit from below by the town
   float fg = fogF(vW, uFogK * vLm.x);
-  vec3 em = vLm.y > 0. ? vC * vLm.y : vC * (-vLm.y) * vec3(1., .86, .66) * (.35 + .65 * smoothstep(0., 30., vW.y)) * (.4 + .6 * max(N.y, 0.));
+  vec3 em = vLm.y > 0. ? vC * vLm.y : vC * (-vLm.y) * vec3(1., .86, .66) * (.25 + .75 * (1. - smoothstep(4., 26., vW.y))) * (.4 + .6 * max(N.y, 0.));
+  if (vLm.z > 3.5 && vLm.z < 4.5) {                                                                  // mode 4: the skyline strip: window specks on a 2.7 x 3.05 m grid, 4% lit
+    float an = atan(vW.z - CC0.y, vW.x - CC0.x) * length(vW.xz - CC0);
+    vec2 g = vec2(an / 2.7, (vW.y + .3) / 3.05), cl = floor(g), f = fract(g), fw = fwidth(g);
+    float lit = step(h21(cl * 1.3 + 7.), .04) * step(.3, f.x) * step(f.x, .7) * step(.3, f.y) * step(f.y, .78) * step(N.y, .3);
+    em += vec3(1.05, .6, .24) * mix(lit, .008, smoothstep(.4, 1., max(fw.x, fw.y))) * 1.4;
+  }
   col = mix(col, fogC(vW), fg) + em * mix(1., .5, fg);
   gl_FragColor = vec4(outC(col), 1.);
 }`;
@@ -211,6 +244,11 @@ void main(){
   float t = pow(clamp(e * 1.7, 0., 1.), .6);
   vec3 col = mix(hor, vec3(.0035, .0055, .0135), t);
   col += uWarm * .9 * exp(-max(e, 0.) * 22.);                      // the lit town glows into the smog
+  if (cameraPosition.y < 24.) {                                    // seen from the roofs: the smog layer lies on the skyline, dark brown, densest at the horizon and gone by about 6 degrees
+    float L = clamp((24. - cameraPosition.y) / max(e, .02), 0., 1500.);
+    float tau = uInv * 1.4 * L * (.75 + .5 * vn(vec2(atan(d.x, d.z) * 9., uTime * .02)));
+    col = mix(col, vec3(.017, .014, .012) + uWarm * .6, 1. - exp(-tau));
+  }
   vec2 sp = vec2(atan(d.x, d.z) * 190., e * 190.);
   vec2 sc = floor(sp); float hh = h21(sc);
   float star = step(.9965, hh) * smoothstep(.1, .4, e) * (.35 + .65 * h21(sc + 7.)) * (.7 + .3 * sin(uTime * 2. + hh * 99.));
@@ -241,21 +279,24 @@ void main(){
 }`;
 
 const SMOKE_VS = /* glsl */`
-uniform float uTime;
+uniform float uTime; uniform vec3 uTrainP;
 attribute vec3 aC; attribute vec4 aP; varying vec2 vUv; varying float vA; varying vec3 vW; varying float vSeed;
 void main(){
   float ph = fract(aP.y + uTime * aP.z);
-  bool dom = aP.x < 0.;                                           // a kitchen / parlour chimney: a thin column that rises straight, then lies flat under the inversion
-  float sz = abs(aP.x) * (.45 + 2.3 * ph); vec2 sz2 = vec2(sz);
+  bool dom = aP.x < 0., trn = aP.x >= 0. && aP.x < .1;           // dom: a kitchen / parlour chimney, a thin dark column that leans and fades into the smog layer; trn: the engine's plume; else a factory chimney
+  float sz = abs(aP.x) * (.45 + 2.3 * ph) * .75;
   vec3 c = aC + vec3(1.0, .55, .25) * ph * aP.w * 11.;           // drifts east (a westerly), rising
   float al = sin(ph * 3.14159) * .75;
   if (dom) {
-    float sp = smoothstep(.55, .9, ph);
-    c = aC + vec3(1., 0., .4) * ph * aP.w * 11. + vec3(0., ph * (9. + 5. * fract(aP.w * 31.)), 0.) + vec3(sp * 9. * (fract(aP.w * 17.) - .3), 0., sp * 6. * (fract(aP.w * 7.) - .5));
-    sz = abs(aP.x) * (.5 + 1.1 * ph); sz2 = sz * vec2(1. + 2.4 * sp, 1. - .6 * sp); al *= .5;
+    float rise = 7. + 6. * fract(aP.w * 31.), lean = (.05 + .1 * fract(aP.w * 47.)) * rise, sd = fract(aP.w * 83.) * 6.2832;
+    c = aC + vec3(0., ph * rise, 0.) + vec3(.8, 0., .6) * lean * ph + vec3(sin(ph * 5. + sd), 0., cos(ph * 4. + sd)) * .6 * ph;
+    sz = abs(aP.x) * (1. + .8 * ph);
+    al = sin(ph * 3.14159) * .55 * (1. - smoothstep(.6, 1., ph));
+  } else if (trn) {
+    c = uTrainP + vec3(1., 0., .6) * ph * 5. + vec3(0., ph * 9., 0.); sz = aP.x * 100. * (.6 + 1.6 * ph); al = sin(ph * 3.14159) * .6;
   }
   vec3 r = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), u = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
-  vec3 wp = c + r * position.x * sz2.x + u * position.y * sz2.y;
+  vec3 wp = c + r * position.x * sz + u * position.y * sz;
   vUv = position.xy; vA = al; vW = wp; vSeed = aP.y * 17.;
   gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.);
 }`;
@@ -266,9 +307,11 @@ void main(){
   float r = length(vUv);
   float n = vn(vUv * 3. + vSeed) * .6 + vn(vUv * 7. - vSeed) * .4;
   float a = smoothstep(1., .25, r) * (.45 + .75 * n) * vA;
-  vec3 col = vec3(.05, .05, .062) + vec3(.07, .035, .014) * (1. - smoothstep(0., 60., vW.y));   // lit from below by the furnaces and the town
+  float hy = vW.y - ${GY.toFixed(2)};
+  vec3 col = vec3(.022, .019, .017) + vec3(.05, .026, .01) * (1. - smoothstep(4., 12., hy));   // dark smoke, lit from below only near the street
+  col = mix(col, fogC(vW) * .55, .35 * smoothstep(8., 16., hy));                               // above the roofs it is darker than the sky, never lit
   float fg = fogF(vW, 1.);
-  gl_FragColor = vec4(mix(col, fogC(vW), fg) * uComp, a * (1. - .35 * fg));
+  gl_FragColor = vec4(mix(col, fogC(vW) * .6, fg) * uComp, a * (1. - .35 * fg) * .8);
 }`;
 
 // ---------------------------------------------------------------- geometry helpers
@@ -317,15 +360,15 @@ function houseGeometry(stacks, pots, hipped = true) {   // unit house: x -.5..+.
 }
 
 class Merge {   // collects transformed non-indexed geometries with a flat colour into one BufferGeometry; `fog` (< 1: keeps contrast at a distance) and `em` (> 0 lit, < 0 floodlit) ride along
-  constructor() { this.p = []; this.n = []; this.c = []; this.l = []; this.tris = 0; }
+  constructor() { this.p = []; this.n = []; this.c = []; this.l = []; this.tris = 0; }   // l: (fog, em, mode) per vertex
   add(geo, m, hex, o = {}) {
     const g = geo.index ? geo.toNonIndexed() : geo.clone(); g.applyMatrix4(m);
-    const col = new THREE.Color(hex), p = g.attributes.position.array, n = g.attributes.normal.array, fog = o.fog ?? 1, em = o.em ?? 0;
+    const col = new THREE.Color(hex), p = g.attributes.position.array, n = g.attributes.normal.array, fog = o.fog ?? 1, em = o.em ?? 0, mode = o.mode ?? 0;
     for (let i = 0; i < p.length; i++) { this.p.push(p[i]); this.n.push(n[i]); }
-    for (let i = 0; i < p.length / 3; i++) { this.c.push(col.r, col.g, col.b); this.l.push(fog, em); }
+    for (let i = 0; i < p.length / 3; i++) { this.c.push(col.r, col.g, col.b); this.l.push(fog, em, mode); }
     this.tris += p.length / 9; g.dispose();
   }
-  build() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.setAttribute('aLm', new THREE.Float32BufferAttribute(this.l, 2)); return g; }
+  build() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.setAttribute('aLm', new THREE.Float32BufferAttribute(this.l, 3)); return g; }
 }
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(), _p = new THREE.Vector3();
 const mat = (x, y, z, sx, sy, sz, yaw = 0, rx = 0) => { _e.set(rx, yaw, 0, 'YXZ'); _q.setFromEuler(_e); return _m.compose(_p.set(x, y, z), _q, _s.set(sx, sy, sz)).clone(); };
@@ -374,16 +417,18 @@ export function createCityscape({ scene, moon, skyFill, boxes, resY }) {   // bo
   const ROOF_EYE = { x: 1.9, z: 5.5 };
   const bearing = (x, z) => Math.atan2(x - ROOF_EYE.x, -(z - ROOF_EYE.z));   // clockwise from north (north = -z, east = +x)
   const wedgeOf = (x, z) => Math.floor((((bearing(x, z) * 180 / Math.PI + 22.5) % 360) + 360) % 360 / 45) % 8;   // 0 = N, 1 = NE, 2 = E ... 7 = NW
-  const ST_PAUL = { x: -926, z: 136 };
-  reserve(ST_PAUL.x, ST_PAUL.z, 280, 150);
-  const CHURCH = { x: -409, z: -120 };   // Christ Church Spitalfields: 430 m WNW of the ridge
+  const rnd3 = mulberry(1890);   // round 2: all new randomness (the layout and rnd2 streams are untouched)
+  const ST_PAUL = { x: -1465, z: 317 };   // true size, 1500 m out at bearing 258 deg: beyond the town, so nothing is reserved
+  const CHURCH = { x: -419, z: -84 };   // Christ Church Spitalfields: 430 m from the ridge at bearing 282 deg (true 287: nudged into the open WNW gap between the near stacks)
   reserve(CHURCH.x, CHURCH.z, 64, 38);
   const BR = { x: -470, towers: [riverZ(-470) - 41, riverZ(-470) + 41] };
   // gasholders: three big guide-frame holders at the Stepney works (ESE), two at the docks (SSE), one at Bow (ENE)
-  const GASH = [[470, 120, 36], [545, 165, 30], [524, 78, 26], [120, 468, 24], [188, 498, 19], [790, -340, 30]];
+  const GASH = [[470, 120, 22], [545, 165, 20], [524, 78, 17], [120, 468, 24], [188, 498, 19], [790, -340, 30]];
   GASH.forEach(([x, z, r]) => reserve(x, z, r * 2 + 14, r * 2 + 14));
   // three board schools in the S / SE arc, each facing the ridge
-  const SCHOOLS = [[152, 262], [24, 242], [-100, 284]].map(([x, z]) => { let best = null; for (let k = 0; k < 12 && !best; k++) { const xx = x + (k % 4 - 1.5) * 14, zz = z + Math.floor(k / 4) * 10; if (!inEx(xx, zz) && rectFree(xx, zz, 50, 24, 0)) best = { x: xx, z: zz }; } if (best) reserve(best.x, best.z, 50, 24); return best; }).filter(Boolean);
+  const SCHOOLS = [[152, 262], [40, 180], [-100, 284]].map(([x, z]) => { let best = null; for (let k = 0; k < 12 && !best; k++) { const xx = x + (k % 4 - 1.5) * 14, zz = z + Math.floor(k / 4) * 10; if (!inEx(xx, zz) && rectFree(xx, zz, 50, 24, 0)) best = { x: xx, z: zz }; } if (best) reserve(best.x, best.z, 50, 24); return best; }).filter(Boolean);
+  // model dwellings (Katharine Buildings type, 1885-87): the first free spot near each mark
+  const DWELL = [[60, 120], [-80, 150], [150, 90]].map(([bx, bz]) => { for (let k = 0; k < 81; k++) { const x = bx + ((k % 9) - 4) * 10, z = bz + (Math.floor(k / 9) - 4) * 10, yaw = k & 1 ? Math.PI / 2 : 0; if (!inEx(x, z) && rectFree(x, z, 46, 18, yaw)) { reserve(x, z, 46, 18, yaw); return { x, z, yaw }; } } return null; }).filter(Boolean);
   const FACT = [[255, -335, 3], [520, -300, 2], [810, -300, 3], [335, -640, 2], [700, -560, 3], [905, -50, 2], [560, 190, 2], [150, -205, 2], [-180, -390, 2], [420, 420, 2]];
   FACT.forEach(([x, z]) => reserve(x, z, 80, 50));
 
@@ -432,15 +477,18 @@ export function createCityscape({ scene, moon, skyFill, boxes, resY }) {   // bo
   // mark every street as road (houses keep off it, plus a pavement)
   for (const st of streets) for (const p of st.pts) discMark(p[0], p[1], st.w / 2 + 1.5);
 
-  // ---- the railway viaduct (London & Blackwall type): brick arches on a straight diagonal 125 m south of the ridge; houses keep to either side, streets pass under it
-  const VIA = { ax: -420, az: 160, bx: 520, bz: 95, bays: [] };
-  { const dx = VIA.bx - VIA.ax, dz = VIA.bz - VIA.az, len = Math.hypot(dx, dz), ux = dx / len, uz = dz / len; VIA.len = len; VIA.ux = ux; VIA.uz = uz; VIA.yaw = Math.atan2(-uz, ux);
+  // ---- the railway viaduct (London & Blackwall type): brick arches on two straight legs with a 12 degree kink at the main road, 125 m south of the ridge; houses keep to either side, streets pass under it
+  const VIA = { pts: [[-420, 160], [-29, 128], [520, 70]], legs: [], bays: [], len: 0 };
+  for (let li = 0; li < 2; li++) {
+    const [ax, az] = VIA.pts[li], [bx, bz] = VIA.pts[li + 1], dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz), ux = dx / len, uz = dz / len, yaw = Math.atan2(-uz, ux), leg = { ax, az, ux, uz, len, yaw, s0: VIA.len, idx: new Set() };
     for (let i = 0; i * 9 < len - 9; i++) {
-      const px = VIA.ax + ux * 9 * i, pz = VIA.az + uz * 9 * i, cx = px + ux * 4.5, cz = pz + uz * 4.5;
+      const px = ax + ux * 9 * i, pz = az + uz * 9 * i, cx = px + ux * 4.5, cz = pz + uz * 4.5;
       if (inEx(cx, cz) || inEx(px, pz)) continue;
-      VIA.bays.push({ x: cx, z: cz, px, pz, pier: occ[cellOf(px, pz)] === 0, s: 9 * i });
+      VIA.bays.push({ x: cx, z: cz, px, pz, pier: occ[cellOf(px, pz)] === 0, yaw, ux, uz }); leg.idx.add(i);
     }
-    rectMark((VIA.ax + VIA.bx) / 2, (VIA.az + VIA.bz) / 2, len, 11, VIA.yaw, 1); }
+    rectMark((ax + bx) / 2, (az + bz) / 2, len, 11, yaw, 1); VIA.legs.push(leg); VIA.len += len;
+  }
+  const viaAt = (s) => { const L0 = VIA.legs[0], leg = s < L0.len ? L0 : VIA.legs[1], sl = leg === L0 ? s : s - L0.len; return { leg, sl, x: leg.ax + leg.ux * sl, z: leg.az + leg.uz * sl }; };
 
   // ---- houses along the streets (rows parallel to each street, front row first; the occupancy grid rejects overlaps)
   const near = [], mid = [], far = [], yards = [], cot = [];
@@ -473,11 +521,14 @@ export function createCityscape({ scene, moon, skyFill, boxes, resY }) {   // bo
           const rec = { x: cx, z: cz, yaw, L: cl, h, D, r: pc.r * tint * .72, g: pc.g * tint * .72, b: pc.b * tint * .72, hs: rnd(), lit, snow: .62 + rnd() * .38 };
           // roof type / hip / parapet, shopfront and cross-gable all come from rnd2 so the layout above is untouched
           { const q = rnd2(), wap = st.mi === 6, flat = wap || (r === 0 && st.major && fl > 3.4 && rnd2() < .18);
-            const mix = zone === 0 ? [.40, .60, .85, .95] : zone === 1 ? [.35, .50, .75, .95] : [.60, .60, 1, 1];
+            const mix = zone === 0 ? [.50, .70, .80, .93] : zone === 1 ? [.35, .50, .75, .95] : [.60, .60, 1, 1];
             let ty = flat ? 4 : q < mix[0] ? 0 : q < mix[1] ? 1 : q < mix[2] ? 2 : q < mix[3] ? 3 : 4; if (ty === 3 && fl < 2.8) ty = 2;
             rec.ty = ty; rec.hip = ty === 1 ? Math.min(.15 + rnd2() * .2, 6 / cl) : 0; rec.par = ty === 2 ? 1.1 / h : ty === 4 ? .8 / h : 0;
             rec.shop = !wap && r === 0 && st.major && rnd2() < .55 ? -side : 0; if (wap && r <= 1) rec.shop = 2 * -side;   // aInst.w: front-face sign, x2 for a warehouse
-            if (zone === 0 && ty !== 3 && !rec.shop && rnd2() < .16) { rec.yaw = yaw + Math.PI / 2; rec.L = D; rec.D = cl; rec.hip = 0; }   // cross-gable: the ridge runs back from the street
+            const wk = wedgeOf(cx, cz);
+            if (zone === 0 && ty !== 3 && !rec.shop && rnd2() < (wk >= 3 && wk <= 5 ? .30 : .16)) { rec.yaw = yaw + Math.PI / 2; rec.L = D; rec.D = cl; rec.hip = 0; rec.xg = 1; }
+            rec.rm = rec.xg ? 1.4 + rnd3() * .4 : .75 + rnd3() * .85;   // round 2: a per-house pitch and a height jitter (own stream)
+            { const dr = Math.hypot(cx - ROOF_EYE.x, cz - ROOF_EYE.z); rec.h += (rnd3() - .5); if (zone === 0 && wk >= 3 && wk <= 5 && dr > 60 && dr < 180 && rnd3() < .17) rec.h += 3.05; }   // cross-gable: the ridge runs back from the street
             yards.push([cx + nx * (D / 2 + 2.6), cz + nz * (D / 2 + 2.6), cl, 5.2, yaw]); }
           (zone === 0 ? near : zone === 1 ? mid : far).push(rec);
         }
@@ -488,10 +539,10 @@ export function createCityscape({ scene, moon, skyFill, boxes, resY }) {   // bo
   streets.forEach(placeRows);
   // infill: back-to-back court cottages in the voids the rows leave (nothing generated here ever touches the built map: occ already holds its footprint)
   { let n = 0;
-    for (let j = 0; j < GN && n < 380; j += 3) for (let i = 0; i < GN && n < 380; i += 3) {
+    for (let j = 0; j < GN && n < 650; j += 3) for (let i = 0; i < GN && n < 650; i += 3) {
       if (occ[j * GN + i]) continue;
       const x = GO.x + (i + .5) * CELL, z = GO.z + (j + .5) * CELL, dc = Math.hypot(x - C0.x, z - C0.z);
-      if (dc > MID_R - 80 || rnd2() < .45) continue;
+      if (dc > MID_R + 60 || rnd2() < .45) continue;
       const o = patches[owner(x, z)], yaw = o.rot + (rnd2() < .5 ? 0 : Math.PI / 2), L = 5 + rnd2() * 1.6, D = 3.8 + rnd2() * 1.2;
       if (!rectFree(x, z, L + .8, D + .8, yaw)) continue;
       rectMark(x, z, L + .8, D + .8, yaw); n++;
@@ -499,6 +550,9 @@ export function createCityscape({ scene, moon, skyFill, boxes, resY }) {   // bo
       cot.push({ x, z, yaw, L, h, D, r: pc.r * tint * .7, g: pc.g * tint * .7, b: pc.b * tint * .7, hs: rnd2(), lit: .08 + rnd2() * .16, snow: .7 + rnd2() * .3, ty, hip: ty === 1 ? .18 : 0, par: ty === 2 ? 1.1 / h : 0, shop: 0 });
     }
     stats.cottages = n; }
+  // model dwellings: three 5-storey flat-roofed blocks with snow coping (their ground was reserved before the streets)
+  for (const d of DWELL) { const pc = palC[1]; near.push({ x: d.x, z: d.z, yaw: d.yaw, L: 40, h: 17, D: 12, r: pc.r * .72, g: pc.g * .72, b: pc.b * .72, hs: rnd3(), lit: .35, snow: .85, ty: 4, hip: 0, par: .8 / 17, shop: 0, rm: 1 }); }
+  stats.dwellings = DWELL.length;
 
   // ---- gas lamps: along every street, alternating sides (+ the river wharves)
   const lampPos = [], lampSize = [], lampCol = [], lampV = [], lampSpan = [];
@@ -523,101 +577,116 @@ export function createCityscape({ scene, moon, skyFill, boxes, resY }) {   // bo
       addLamp(a[0] - dz / l * off, 2.1, a[1] + dx / l * off, 1.05, 2.1, 1.15, .5, dx / l * sp, dz / l * sp, Math.min(120, total * .8));
     }
   }
+  { let k = 0;   // twenty more lanterns rolling along the minor streets within 300 m
+    for (const st of streets) {
+      if (st.major || st.pts.length < 10 || k >= 20) continue;
+      const cum = lenOf(st.pts), total = cum[cum.length - 1], s0 = rnd3() * total, a = sampleAt(st.pts, cum, s0), b = sampleAt(st.pts, cum, Math.min(total, s0 + 4));
+      if (Math.hypot(a[0] - ROOF_EYE.x, a[1] - ROOF_EYE.z) > 300 || rnd3() < .7) continue;
+      const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1, sp = (1.2 + rnd3() * 1.4) * (rnd3() < .5 ? -1 : 1);
+      addLamp(a[0], 2.1, a[1], .9, 2.1, 1.15, .5, dx / l * sp, dz / l * sp, Math.min(90, total * .8)); k++;
+    }
+  }
   for (let x = -230; x <= 230; x += 21) addLamp(x, 6, -168 + 26 * Math.sin(x / 270) + 12 * Math.sin(x / 91) + (rnd2() - .5) * 20, 36 + rnd2() * 10, .1, .05, .016);   // the market glow over Whitechapel Road
   for (let k = 0; k < 8; k++) addLamp(-340 + (rnd2() - .5) * 120, 7, -150 + (rnd2() - .5) * 60, 30 + rnd2() * 12, .12, .06, .02);   // ... and Spitalfields market
 
   // ---- landmark geometry (merged: one draw call)
-  const LM = new Merge();
+  // landmarks go into 4 frustum-culled merges by bearing quadrant from the ridge (N / E / S / W): a view only pays for the quadrant it faces (same material: no program)
+  const LMs = { N: new Merge(), E: new Merge(), S: new Merge(), W: new Merge() };
+  const LM = { add(geo, m, hex, o) { const x = m.elements[12], z = m.elements[14], b = ((bearing(x, z) * 180 / Math.PI + 360 + 45) % 360); LMs['NESW'[Math.floor(b / 90) % 4]].add(geo, m, hex, o); }, get tris() { return LMs.N.tris + LMs.E.tris + LMs.S.tris + LMs.W.tris; } };
   const lin = (h) => new THREE.Color(h);
-  // St Paul's (nave along x; dome over the crossing; west towers at the west end): scaled 1.35x, pale Portland stone and a pale lead dome, floodlit from below
-  { const { x, z } = ST_PAUL, S = 1.35, stone = 0x9a968e, dark = 0x6f7176, lead = 0x7c8492, col = 0xa8a49c;
-    const pm = (dx, y, dz, sx, sy, sz, yaw = 0) => mat(x + dx * S, y * S, z + dz * S, sx * S, sy * S, sz * S, yaw);
-    const lathe = new THREE.LatheGeometry([[0, 0], [16.5, 0], [16.5, 12], [15.2, 12.2], [15.2, 13.4], [13.2, 14], [10, 16.5], [7, 20], [4.2, 24], [3.4, 28], [3.6, 30], [3.3, 33], [3.4, 33.6], [0, 34]].map(([r, y]) => new THREE.Vector2(r, y)), 28);
-    LM.add(lathe, pm(0, 28, 0, 1, 1, 1), lead, { fog: .3, em: -.2 });                                // drum + dome + lantern (28 m up: base of drum on the roof line)
-    LM.add(BOX, pm(0, 0, 0, 150, 28, 30), stone, { fog: .45, em: -.12 });                            // nave + choir
-    LM.add(BOX, pm(0, 0, 0, 32, 28, 62), stone, { fog: .45, em: -.12 });                             // transept
-    LM.add(BOX, pm(-55, 28, 0, 150, 3, 28), 0x6a6a6c, { fog: .45 });                                 // roof band
-    for (const dz of [-1, 1]) {                                                                      // west towers
-      LM.add(BOX, pm(-82, 0, dz * 9, 11, 48, 11), stone, { fog: .4, em: -.14 }); LM.add(BOX, pm(-82, 48, dz * 9, 8, 8, 8), dark, { fog: .4 }); LM.add(CYL(10), pm(-82, 56, dz * 9, 3.4, 8, 3.4), lead, { fog: .35 });
+  // St Paul's at true size (no floodlight in 1888): nave + choir, transept, west portico in two tiers, west towers with open lanterns, a 43 m peristyle drum, attic, a 34 m lead dome, lantern and cross to 111 m
+  { const { x, z } = ST_PAUL, stone = 0x9a968e, dark = 0x6f7176, lead = 0x8a93a2, O = { fog: .25, em: -.04 }, Od = { fog: .25 };
+    const pm = (dx, y, dz, sx, sy, sz, yaw = 0) => mat(x + dx, y, z + dz, sx, sy, sz, yaw);
+    const pr = (len, wid, ht) => { const sh = new THREE.Shape(); sh.moveTo(-wid / 2, 0); sh.lineTo(wid / 2, 0); sh.lineTo(0, ht); const g = new THREE.ExtrudeGeometry(sh, { depth: len, bevelEnabled: false }); g.translate(0, 0, -len / 2); return g; };   // gable prism along z
+    LM.add(BOX, pm(0, 0, 0, 158, 30, 34), stone, O); LM.add(BOX, pm(0, 0, 0, 38, 30, 76), stone, O);   // nave + choir, transept
+    LM.add(BOX, pm(-50, 30, 0, 100, 1.6, 30), 0x5c5d62, Od);                                          // lead roof
+    LM.add(BOX, pm(0, 30, 0, 36, 1.6, 74), 0x5c5d62, Od);
+    for (const t of [0, 1]) for (let k = 0; k < 8; k++) LM.add(CYL(6), pm(-83, t * 10, (k - 3.5) * 4, .9, 10, .9), stone, O);   // the west front: two tiers of eight columns
+    LM.add(BOX, pm(-83, 0, 0, 3, 20, 32), 0x77746d, Od); LM.add(BOX, pm(-83, 20, 0, 4, 3, 34), stone, O); LM.add(pr(4, 34, 8).rotateY(-Math.PI / 2), pm(-83, 23, 0, 1, 1, 1), stone, O);   // portico wall, entablature, pediment
+    for (const dz of [-19, 19]) {                                                                      // the west towers: stone to 50 m, two open lantern stages, cupola
+      LM.add(BOX, pm(-76, 0, dz, 9, 50, 9), stone, O); LM.add(BOX, pm(-76, 50, dz, 6.4, 8, 6.4), dark, Od); LM.add(BOX, pm(-76, 58, dz, 5, 5, 5), dark, Od);
+      LM.add(CYL(8), pm(-76, 63, dz, 2.4, 4, 2.4), lead, Od);
     }
-    LM.add(new THREE.ConeGeometry(.9, 8, 6).translate(0, 4, 0), pm(0, 62, 0, 1, 1, 1), dark, { fog: .3 });   // ball and cross above the lantern
-    LM.add(BOX, pm(0, 62 + 7, 0, .6, 7, .6), dark, { fog: .3 }); LM.add(BOX, pm(0, 62 + 10.5, 0, 4, .6, .6), dark, { fog: .3 });
-    for (let i = 0; i < 24; i++) { const a2 = i / 24 * TAU; LM.add(BOX, pm(Math.cos(a2) * 17.4, 28, Math.sin(a2) * 17.4, 1.2, 12, 1.2), col, { fog: .3, em: -.18 }); }   // the lit colonnade ring on the drum
-    for (let i = 0; i < 6; i++) { const a2 = i / 6 * TAU + .3; addLamp(x + Math.cos(a2) * 19 * S, 29 * S, z + Math.sin(a2) * 19 * S, 2.6, 2.6, 2.1, 1.3); }   // the floodlights round the drum
+    LM.add(CYL(24), pm(0, 30, 0, 21.5, 20, 21.5), 0x85827b, Od);                                       // the drum
+    for (let k = 0; k < 24; k++) { const a2 = k / 24 * TAU; LM.add(BOX, pm(Math.cos(a2) * 22.4, 30, Math.sin(a2) * 22.4, 1.5, 19, 1.5), stone, { fog: .25, em: -.03 }); }   // the peristyle: 24 columns
+    LM.add(CYL(24), pm(0, 49, 0, 22.4, 1.4, 22.4), stone, O); LM.add(CYL(24), pm(0, 50, 0, 19.5, 5, 19.5), 0x85827b, Od);   // entablature, attic
+    LM.add(new THREE.LatheGeometry(Array.from({ length: 9 }, (_, i2) => { const a2 = i2 / 8 * 1.26; return new THREE.Vector2(17 * Math.cos(a2), 30 * Math.sin(a2)); }), 28), pm(0, 55, 0, 1, 1, 1), lead, { fog: .25 });   // the dome, 55 to 85 m
+    LM.add(CYL(10), pm(0, 85, 0, 3.6, 14, 3.6), stone, O); LM.add(new THREE.ConeGeometry(3.2, 7, 10).translate(0, 3.5, 0), pm(0, 99, 0, 1, 1, 1), lead, Od);   // lantern, cupola
+    LM.add(new THREE.SphereGeometry(1.3, 6, 4), pm(0, 107, 0, 1, 1, 1), 0x2a2a2e, Od); LM.add(BOX, pm(0, 107, 0, .5, 4.5, .5), 0x2a2a2e, Od); LM.add(BOX, pm(0, 109.2, 0, 3, .5, .5), 0x2a2a2e, Od);   // ball and cross
   }
-  // Christ Church, Spitalfields (Hawksmoor, 1729): the palest, tallest stone mass in the west -- portico, nave, a 72 m tower and broach spire
-  { const { x, z } = CHURCH, st = 0xa49f95, dk = 0x8b867c, o = { fog: .45 }, ol = { fog: .45, em: -.1 };
+  // Christ Church, Spitalfields (Hawksmoor): the palest, tallest stone mass in the west -- portico, nave, a 26 m tower, belfry and an octagonal broach spire to 64 m
+  { const { x, z } = CHURCH, st = 0xa49f95, dk = 0x8b867c, o = { fog: .4 }, ol = { fog: .4, em: -.06 };
     const pr = (len, wid, ht) => { const sh = new THREE.Shape(); sh.moveTo(-wid / 2, 0); sh.lineTo(wid / 2, 0); sh.lineTo(0, ht); const g = new THREE.ExtrudeGeometry(sh, { depth: len, bevelEnabled: false }); g.translate(0, 0, -len / 2); g.rotateY(-Math.PI / 2); return g; };   // a gable prism along x
     LM.add(BOX, mat(x + 6, 0, z, 46, 20, 18), st, o); LM.add(pr(46, 18.6, 7), mat(x + 6, 20, z, 1, 1, 1), 0x6a6a6e, o);   // nave and its slate roof
-    for (let i = 0; i < 4; i++) LM.add(CYL(8), mat(x - 24, 0, z + (i - 1.5) * 4.4, .7, 12, .7), st, ol);   // the portico columns
+    for (let i = 0; i < 4; i++) LM.add(CYL(6), mat(x - 24, 0, z + (i - 1.5) * 4.4, .7, 12, .7), st, ol);   // the portico columns
     LM.add(BOX, mat(x - 24, 12, z, 3, 2.2, 18), st, o); LM.add(pr(3, 18, 4.2), mat(x - 24, 14.2, z, 1, 1, 1), st, o);   // entablature and pediment (end-on)
-    LM.add(BOX, mat(x - 15, 0, z, 12, 30, 12), st, ol);                                              // tower: stage 1
-    LM.add(BOX, mat(x - 15, 30, z, 9, 12, 9), dk, ol);                                               // belfry
-    for (const [cx, cz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { LM.add(BOX, mat(x - 15 + cx * 4.2, 30, z + cz * 4.2, 1.3, 13.5, 1.3), st, o); LM.add(new THREE.ConeGeometry(.9, 3.4, 4).translate(0, 1.7, 0), mat(x - 15 + cx * 4.2, 43.5, z + cz * 4.2, 1, 1, 1), st, o); }   // corner buttresses and pinnacles
-    LM.add(new THREE.ConeGeometry(4.6, 30, 8).translate(0, 15, 0), mat(x - 15, 42, z, 1, 1, 1), st, { fog: .45, em: -.12 });   // the broach spire to 72 m
-    LM.add(BOX, mat(x - 15, 72, z, .4, 4, .4), dk, o);
+    LM.add(BOX, mat(x - 15, 0, z, 12, 26, 12), st, ol);                                              // tower: stage 1 (to 26 m)
+    LM.add(BOX, mat(x - 15, 26, z, 9, 10, 9), dk, ol);                                               // belfry (to 36 m)
+    for (const [cx, cz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { LM.add(BOX, mat(x - 15 + cx * 4.2, 26, z + cz * 4.2, 1.3, 11.5, 1.3), st, o); LM.add(new THREE.ConeGeometry(.9, 3.4, 4).translate(0, 1.7, 0), mat(x - 15 + cx * 4.2, 37.5, z + cz * 4.2, 1, 1, 1), st, o); }
+    LM.add(new THREE.ConeGeometry(4.2, 26, 8).translate(0, 13, 0), mat(x - 15, 36, z, 1, 1, 1), st, { fog: .4, em: -.04 });   // the octagonal broach spire, 36 to 62 m
+    LM.add(BOX, mat(x - 15, 62, z, .4, 2.4, .4), dk, o);                                              // the vane
     addLamp(x - 26, 3.4, z - 8, 2.2, 2.4, 1.3, .55); addLamp(x - 26, 3.4, z + 8, 2.2, 2.4, 1.3, .55);
   }
-  // board schools (1870 Act): a tall three-storey block with steep street gables and a bell cote
-  { const brick = 0x6a4a3c, slate = 0x35373d, trim = 0x8a8070;
+  // board schools (1870 Act, a London School Board "three-decker"): 42 x 16 m block to 20 m eaves in pale yellow stock brick, three Queen Anne gables, a steep snowy slate roof, a bell turret and tall stair windows. They face the ridge (north).
+  { const brick = 0x8a7a62, slate = 0x35373d, trim = 0xa09882;
     const prism = (len, wid, ht) => { const sh = new THREE.Shape(); sh.moveTo(-wid / 2, 0); sh.lineTo(wid / 2, 0); sh.lineTo(0, ht); const g = new THREE.ExtrudeGeometry(sh, { depth: len, bevelEnabled: false }); g.translate(0, 0, -len / 2); return g; };   // along z
     for (const sc of SCHOOLS) {
-      LM.add(BOX, mat(sc.x, 0, sc.z, 40, 15, 14), brick, { fog: .7 }); LM.add(prism(40, 15, 5.5).rotateY(-Math.PI / 2), mat(sc.x, 15, sc.z, 1, 1, 1), slate, { fog: .7 });
-      for (const gx of [-12, 0, 12]) { LM.add(BOX, mat(sc.x + gx, 0, sc.z + 7.5, 8, 15.5, 3), brick, { fog: .7 }); LM.add(prism(3.2, 8.2, 7), mat(sc.x + gx, 15.5, sc.z + 7.5, 1, 1, 1), slate, { fog: .7 }); LM.add(BOX, mat(sc.x + gx, 14.8, sc.z + 9.1, 8.4, .5, .5), trim, { fog: .7 }); }
-      LM.add(BOX, mat(sc.x, 18, sc.z, 2.4, 6, 2.4), brick, { fog: .7 }); LM.add(new THREE.ConeGeometry(1.9, 4.5, 4).translate(0, 2.25, 0).rotateY(Math.PI / 4), mat(sc.x, 24, sc.z, 1, 1, 1), slate, { fog: .7 });
-      for (let k = -2; k <= 2; k++) LM.add(BOX, mat(sc.x + k * 7, 4 + (k & 1) * 4.6, sc.z + 7.1, 2.2, 1.6, .3), 0xffb660, { fog: .8, em: .55 + (k & 1) * .1 });   // a few lit class-room windows (the caretaker's fire)
+      LM.add(BOX, mat(sc.x, 0, sc.z, 42, 20, 16), brick, { fog: .6 }); LM.add(prism(42, 16.4, 7).rotateY(-Math.PI / 2), mat(sc.x, 20, sc.z, 1, 1, 1), slate, { fog: .6 });
+      for (const gx of [-13, 0, 13]) { LM.add(BOX, mat(sc.x + gx, 0, sc.z - 8.6, 9, 24, 3), brick, { fog: .6 }); LM.add(prism(3.2, 9.4, 4.4), mat(sc.x + gx, 24, sc.z - 8.6, 1, 1, 1), slate, { fog: .6 }); LM.add(BOX, mat(sc.x + gx, 10, sc.z - 10.2, 9.4, .6, .5), trim, { fog: .6 }); LM.add(BOX, mat(sc.x + gx, 20, sc.z - 10.2, 9.4, .6, .5), trim, { fog: .6 }); }
+      LM.add(BOX, mat(sc.x, 25, sc.z, 2.6, 8, 2.6), brick, { fog: .6 }); LM.add(new THREE.ConeGeometry(2.2, 4, 4).translate(0, 2, 0).rotateY(Math.PI / 4), mat(sc.x, 33, sc.z, 1, 1, 1), slate, { fog: .6 });   // the bell turret, to 37 m
+      for (const sx of [-19, 19]) LM.add(BOX, mat(sc.x + sx, 20, sc.z + 3, 1.7, 12, 1.7), 0x4a3b32, { fog: .6 });   // two tall stacks, to 32 m
+      for (let k = -3; k <= 3; k++) for (const fy of [3.5, 8.5, 13.5]) if (rnd3() < .3) LM.add(BOX, mat(sc.x + k * 5.4, fy, sc.z - 8.1, 1.6, 3.2, .3), 0xffb660, { fog: .8, em: .6 });   // a few lit class-room windows (the caretaker's fire)
     }
   }
-  // Tower Bridge under construction (1886-94): two stone towers in scaffolding, no deck, no walkways
-  { const stone = 0x8a8274, wood = 0x8a7a5c, iron = 0x4a4d52, F = { fog: .5 };
+  // Tower Bridge under construction (1886-94): river piers, masonry stubs, open steel tower frames in timber scaffolding with derricks and braziers. No deck, no bascules.
+  { const stone = 0x8a8274, wood = 0x6e5f48, iron = 0x4a4d52, F = { fog: .45 }, qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), ax = new THREE.Vector3(0, 1, 0), az = new THREE.Vector3(0, 0, 1), bx1 = new THREE.BoxGeometry(1, 1, 1);
+    const diag = (cx, cy, cz, len, ang, yaw, th, hex) => { qa.setFromAxisAngle(ax, yaw); qb.setFromAxisAngle(az, ang); qa.multiply(qb); LM.add(bx1, _m.compose(_p.set(cx, cy, cz), qa, _s.set(len, th, th)).clone(), hex, F); };
     BR.towers.forEach((tz, ti) => {
-      const x = BR.x;
-      LM.add(BOX, mat(x, -4, tz, 26, 8, 30), 0x5a554c, F);                                           // pier in the river
-      LM.add(BOX, mat(x, 4, tz, 17, 44 + ti * 6, 17), stone, { fog: .5, em: -.1 });                  // masonry shaft (the north tower is a little behind the south)
-      const top = 48 + ti * 6;
-      LM.add(BOX, mat(x, top, tz, 17, 12 + 14 * (1 - ti), 17), iron, F);                             // steel frame waiting for its stone skin
-      for (const [cx, cz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) LM.add(BOX, mat(x + cx * 7.2, top + 0, tz + cz * 7.2, 1.3, 26 + 14 * (1 - ti), 1.3), iron, F);
-      // scaffolding: poles on each face + ledgers every 5 m
-      const sh = top + 12;
-      for (const face of [0, 1, 2, 3]) { const horiz = face < 2, sgn = face % 2 ? 1 : -1;
-        for (let k = -4; k <= 4; k++) LM.add(BOX, mat(horiz ? x + k * 2.2 : x + sgn * 11, 0, horiz ? tz + sgn * 11 : tz + k * 2.2, .7, sh, .7), wood, F);
-        for (let y = 6; y < sh; y += 6) LM.add(BOX, mat(horiz ? x : x + sgn * 11, y, horiz ? tz + sgn * 11 : tz, horiz ? 20 : .7, .7, horiz ? .7 : 20), wood, F);
+      const x = BR.x, top = 62 - ti * 3;
+      LM.add(BOX, mat(x, -4, tz, 26, 8, 32), 0x5a554c, F);                                           // pier in the river
+      LM.add(BOX, mat(x, 4, tz, 21, 14, 21), stone, { fog: .45, em: -.05 });                          // masonry stub, to 18 m
+      for (const [cx, cz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) LM.add(BOX, mat(x + cx * 7.2, 18, tz + cz * 7.2, 2.4, top - 18, 2.4), iron, F);   // the four steel corner columns
+      for (const gy of [28, 40, 52, top - 2]) { for (const sg of [-1, 1]) { LM.add(BOX, mat(x, gy - 1, tz + sg * 7.2, 16.8, 2, 1.6), iron, F); LM.add(BOX, mat(x + sg * 7.2, gy - 1, tz, 1.6, 2, 16.8), iron, F); } }   // girders, 2 m deep
+      for (const [y0, y1] of [[18, 28], [28, 40], [40, 52], [52, top - 2]]) for (const dg of [-1, 1]) {     // X braces on the two faces toward the ridge (north and east)
+        const dh = y1 - y0, ang = Math.atan2(dh, 14.4) * dg, ln = Math.hypot(dh, 14.4), cy = (y0 + y1) / 2;
+        diag(x, cy, tz - 7.2, ln, ang, 0, 1.2, iron); diag(x + 7.2, cy, tz, ln, ang, Math.PI / 2, 1.2, iron);
       }
-      LM.add(BOX, mat(x + 3, top + 12, tz, .8, 30, .8), wood, F); LM.add(BOX, mat(x + 3 + 7, top + 12 + 27, tz, 16, .7, .7), wood, F);   // a timber derrick on top
-      LM.add(BOX, mat(x - 4, top + 12, tz + 3, .8, 24, .8), wood, F);
-      LM.add(BOX, mat(x + 3, top + 12 + 30, tz, 2.4, 2.4, 2.4), 0xff9a40, { fog: .7, em: 1.2 }); LM.add(BOX, mat(x - 4, top + 12 + 24, tz + 3, 2, 2, 2), 0xff9a40, { fog: .7, em: 1 });   // braziers on the derrick tops
-      addLamp(x + 8, top + 8, tz + 9, 2.4, 2.4, 1.2, .45); addLamp(x - 8, top + 4, tz - 9, 2.4, 2.4, 1.2, .45); addLamp(x, 14, tz + 11.5, 2.2, 2.2, 1.1, .45);
-      addLamp(x + 3, top + 12 + 31, tz, 5, 2.6, 1.3, .5); addLamp(x - 4, top + 12 + 25, tz + 3, 4.5, 2.6, 1.3, .5);
+      for (const face of [0, 1, 2, 3]) { const horiz = face < 2, sgn = face % 2 ? 1 : -1;      // timber scaffold to 40 m: five poles a face and a ledger every 8 m
+        for (let k = -2; k <= 2; k++) LM.add(BOX, mat(horiz ? x + k * 3.6 : x + sgn * 11, 0, horiz ? tz + sgn * 11 : tz + k * 3.6, .5, 40, .5), wood, F);
+        for (let y = 8; y <= 40; y += 8) LM.add(BOX, mat(horiz ? x : x + sgn * 11, y, horiz ? tz + sgn * 11 : tz, horiz ? 16 : .5, .5, horiz ? .5 : 16), wood, F);
+      }
+      for (const [dx, dz, mh, dir] of [[-4, 4, 28, 1], [5, -3, 26, -1]]) {                             // two derricks: mast, raking jib, a brazier at the head
+        LM.add(BOX, mat(x + dx, top - 2, tz + dz, 1.4, mh, 1.4), wood, F);
+        diag(x + dx + dir * 9, top - 2 + mh - 8 + 4.6, tz + dz, 22, .44 * dir, 0, .8, wood);
+        LM.add(BOX, mat(x + dx + dir * 19, top - 2 + mh + 1, tz + dz, 2.2, 2.2, 2.2), 0xff9a40, { fog: .7, em: 1.2 });
+        addLamp(x + dx + dir * 19, top - 2 + mh + 2, tz + dz, 5, 2.6, 1.3, .5);
+      }
+      addLamp(x + 8, 30, tz + 9, 2.4, 2.4, 1.2, .45); addLamp(x - 8, 16, tz - 9, 2.4, 2.4, 1.2, .45); addLamp(x, 14, tz + 11.5, 2.2, 2.2, 1.1, .45);
     });
   }
-  // ships moored along both banks (hull, masts, yards)
-  { const hull = new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0);
+  // ships moored along both banks (hull, masts, yards): 26 of them drawn (the layout stream still draws all 38)
+  { const hull = new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0), mastG = new THREE.CylinderGeometry(1, 1, 1, 3, 1, true).translate(0, .5, 0), none = { add() {} }; let n = 0;
     for (let i = 0; i < 38; i++) {
       const x = GO.x + 120 + rnd() * (MAP_SPAN - 240), sd = rnd() < .5 ? -1 : 1, z = riverZ(x) + sd * (riverHW(x) - 16 - rnd() * 14);
       if (Math.hypot(x - C0.x, z - C0.z) > R_TOWN - 40 || Math.abs(x - BR.x) < 50) continue;
-      const len = 26 + rnd() * 22, w = 6 + rnd() * 3, yaw = (rnd() - .5) * .08, hc = rnd() < .5 ? 0x24211f : 0x2b2622;
-      LM.add(hull, mat(x, 0, z, len, 4.2, w, yaw), hc); LM.add(hull, mat(x - len * .5 - 3, 0.2, z, 7, 3.4, w * .6, yaw), hc);
+      const len = 26 + rnd() * 22, w = 6 + rnd() * 3, yaw = (rnd() - .5) * .08, hc = rnd() < .5 ? 0x24211f : 0x2b2622, L = n++ < 26 ? LM : none, mk = L === LM;
+      L.add(hull, mat(x, 0, z, len, 4.2, w, yaw), hc); L.add(hull, mat(x - len * .5 - 3, 0.2, z, 7, 3.4, w * .6, yaw), hc);
       const masts = 2 + (rnd() < .6 ? 1 : 0);
-      for (let k = 0; k < masts; k++) { const mx = x + (k - (masts - 1) / 2) * len * .3, mh = 20 + rnd() * 14; LM.add(CYL(5), mat(mx, 3, z, .3, mh, .3, yaw), 0x2a2622); LM.add(BOX, mat(mx, 3 + mh * .72, z, .3, .3, w * 1.7, yaw), 0x2a2622); LM.add(BOX, mat(mx, 3 + mh * .45, z, .3, .3, w * 2.1, yaw), 0x2a2622); }
-      if (rnd() < .55) addLamp(x + len * .42, 6, z, 1.1, 2., 1.2, .55);
-      for (let k = 0; k < 2; k++) addLamp(x - len * .2 + k * len * .4, 4.6, z, 1., 1.6, .95, .5);
+      for (let k = 0; k < masts; k++) { const mx = x + (k - (masts - 1) / 2) * len * .3, mh = 20 + rnd() * 14; L.add(mastG, mat(mx, 3, z, .3, mh, .3, yaw), 0x2a2622); L.add(BOX, mat(mx, 3 + mh * .72, z, .3, .3, w * 1.7, yaw), 0x2a2622); }
+      const lamp = rnd() < .55;
+      if (mk) { if (lamp) addLamp(x + len * .42, 6, z, 1.1, 2., 1.2, .55); for (let k = 0; k < 2; k++) addLamp(x - len * .2 + k * len * .4, 4.6, z, 1., 1.6, .95, .5); }
     }
   }
-  // gasholders: tall guide-frame cylinders (columns, ring girders, cross braces) around a lowered bell with a lit rim
-  const _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _ya = new THREE.Vector3(0, 1, 0), _za = new THREE.Vector3(0, 0, 1), BOXC = new THREE.BoxGeometry(1, 1, 1);
+  // gasholders: column-guided frames (open 3-sided columns, ring girders in two tiers) round a tall bell that is almost full on a winter evening, with a snow-capped crown and a lit rim
+  const prismG = new THREE.CylinderGeometry(1, 1, 1, 3, 1, true).translate(0, .5, 0);
   for (const [x, z, r] of GASH) {
-    const H = 38 + (r - 19) * .35, n = 24, iron = 0x484c52;
-    for (let i = 0; i < n; i++) { const a = i / n * TAU, a2 = (i + 1) / n * TAU, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
-      LM.add(BOX, mat(px, 0, pz, 1, H, 1, -a), iron, { fog: .55 });
-      const am = (a + a2) / 2, mxp = x + Math.cos(am) * r, mzp = z + Math.sin(am) * r, ch = 2 * r * Math.sin(Math.PI / n);
-      for (const f of [.34, .67, 1]) LM.add(BOX, mat(mxp, H * f - .4, mzp, ch, .8, .8, -am - Math.PI / 2), iron, { fog: .55 });
-      const ang = Math.atan2(H * .33, ch) * ((i & 1) ? 1 : -1), dl = Math.hypot(ch, H * .33);   // one cross brace per bay, alternating
-      _qa.setFromAxisAngle(_ya, -am - Math.PI / 2); _qb.setFromAxisAngle(_za, ang); _qa.multiply(_qb);
-      LM.add(BOXC, _m.compose(_p.set(mxp, H * .38, mzp), _qa, _s.set(dl, .5, .5)).clone(), iron, { fog: .55 });
-    }
-    const bh = H * (.5 + .2 * rnd());
-    LM.add(CYL(20), mat(x, 0, z, r - 1.4, bh, r - 1.4), 0x3a3e44, { fog: .55 });
-    LM.add(new THREE.TorusGeometry(r - 1.4, .45, 4, 24).rotateX(Math.PI / 2), mat(x, bh + .2, z, 1, 1, 1), 0xb08a5a, { fog: .6, em: .25 });   // the lit rim
+    const H = 42, n = 24, iron = 0x484c52;
+    for (let i = 0; i < n; i++) { const a = i / n * TAU; LM.add(prismG, mat(x + Math.cos(a) * r, 0, z + Math.sin(a) * r, .8, H, .8, -a), iron, { fog: .55 }); }
+    for (const gy of [15, 30, 42]) LM.add(new THREE.TorusGeometry(r, .6, 3, 24).rotateX(Math.PI / 2), mat(x, gy, z, 1, 1, 1), iron, { fog: .55 });
+    const bh = (r > 20 ? 30 : 24) * (.9 + .2 * rnd());
+    LM.add(CYL(20), mat(x, 0, z, r - 1.4, bh, r - 1.4), 0x34383e, { fog: .55 });
+    LM.add(new THREE.SphereGeometry(1, 20, 2, 0, TAU, 0, Math.PI / 2), mat(x, bh, z, r - 1.4, 2.6, r - 1.4), 0x3a3e46, { fog: .5 });   // the crown: its up-facing normals take the roof snow
+    LM.add(new THREE.TorusGeometry(r - 1.4, .45, 3, 24).rotateX(Math.PI / 2), mat(x, bh + .2, z, 1, 1, 1), 0xb08a5a, { fog: .6, em: .25 });   // the lit rim
     for (let k = 0; k < 4; k++) { const a3 = k * TAU / 4 + .5; addLamp(x + Math.cos(a3) * (r + 5), 5, z + Math.sin(a3) * (r + 5), 1.6, 2., 1.1, .5); }
   }
   // factory chimneys with sheds
@@ -643,27 +712,57 @@ export function createCityscape({ scene, moon, skyFill, boxes, resY }) {   // bo
     LM.add(BOX, mat(x, 0, z, 26 * S, 14 * S, 11 * S), st); LM.add(BOX, mat(x + 14 * S, 0, z, 6 * S, 30 * S, 6 * S), st);
     LM.add(new THREE.ConeGeometry(3.4 * S, 22 * S, 4).translate(0, 11 * S, 0).rotateY(Math.PI / 4), mat(x + 14 * S, 30 * S, z, 1, 1, 1), 0x2f3236);
   }
-  // the viaduct: brick piers every 9 m (the arch is the gap between them), a deck slab, a parapet strip and a stepped soffit over each arch
-  { const brick = 0x5a463c, V = { fog: .6 };
+  // the viaduct: a sooty brick arcade, one dark arch per 9 m bay (a flat polygon in front of the face), a deck and a parapet. Deck and parapet carry mode 3 (no snow: sooty ballast).
+  { const brick = 0x5a463c, V = { fog: .6 }, Vd = { fog: .6, mode: 3 };
+    const arch = new THREE.BufferGeometry(), ap = [], an = [];
+    for (let k = 0; k < 6; k++) { const a0 = k / 6 * Math.PI, a1 = (k + 1) / 6 * Math.PI; ap.push(0, 0, 0, Math.cos(a0) * 3.4, Math.sin(a0) * 8.2, 0, Math.cos(a1) * 3.4, Math.sin(a1) * 8.2, 0); an.push(0, 0, 1, 0, 0, 1, 0, 0, 1); }
+    arch.setAttribute('position', new THREE.Float32BufferAttribute(ap, 3)); arch.setAttribute('normal', new THREE.Float32BufferAttribute(an, 3));
+    const face = new THREE.PlaneGeometry(9, 11.6).translate(0, 5.8, 0);
     for (const b of VIA.bays) {
-      if (b.pier) LM.add(BOX, mat(b.px, 0, b.pz, 1.8, 10, 4.6, VIA.yaw), brick, V);
-      LM.add(BOX, mat(b.x, 10, b.z, 9.1, 1.6, 8, VIA.yaw), brick, V);
-      for (const sd of [-1, 1]) LM.add(BOX, mat(b.x - VIA.uz * 3.75 * sd, 11.6, b.z + VIA.ux * 3.75 * sd, 9.1, .8, .4, VIA.yaw), 0x3a3230, V);
-      LM.add(BOX, mat(b.x, 9, b.z, 8, 1.1, 5.4, VIA.yaw), brick, V);
+      const lit = rnd3() < .08;
+      for (const sd of [-1, 1]) {
+        const ox = -b.uz * 4 * sd, oz = b.ux * 4 * sd, o2 = sd > 0 ? 0 : Math.PI;
+        LM.add(face, mat(b.x + ox, 0, b.z + oz, 1, 1, 1, b.yaw + o2), brick, V);
+        LM.add(arch, mat(b.x + ox * 1.06, 0, b.z + oz * 1.06, 1, 1, 1, b.yaw + o2), lit && sd > 0 ? 0xc07a30 : 0x050505, lit && sd > 0 ? { fog: .7, em: .5 } : V);
+        LM.add(BOX, mat(b.x - b.uz * 3.75 * sd, 11.6, b.z + b.ux * 3.75 * sd, 9.1, .8, .4, b.yaw), 0x3a3230, Vd);
+      }
+      LM.add(BOX, mat(b.x, 10, b.z, 9.1, 1.6, 8, b.yaw), 0x3a2e28, Vd);
     }
   }
-  // the lit train: engine + 4 carriages on the deck, warm window strips (it runs the line in 70 s)
+  // the lit train: engine + 4 carriages on the deck, warm window strips (it runs the line in 70 s); the engine carries a smoke plume (the smoke mesh, uTrainP)
   const TRAIN = new Merge();
-  { const bl = 0x2a2624, cr = 0x4a2a26, V = { fog: .7 };
+  { const bl = 0x2a2624, cr = 0x4a2a26, V = { fog: .6 };
     TRAIN.add(BOX, mat(0, 12.6, 0, 7, 2.6, 2.6), bl, V); TRAIN.add(CYL(8), mat(-1.8, 15, 0, .7, 1.8, .7), bl, V); TRAIN.add(BOX, mat(2.6, 12.6, 0, 2.4, 3.8, 2.7), bl, V);
-    TRAIN.add(BOX, mat(3.5, 13.3, 0, .5, .8, .8), 0xfff0c0, { fog: 1, em: 1.2 });   // the headlamp
+    TRAIN.add(BOX, mat(3.5, 13.3, 0, .5, .8, .8), 0xfff0c0, { fog: 1, em: 1.4 });   // the headlamp
     for (let k = 0; k < 4; k++) { const cx = -9 - k * 10;
       TRAIN.add(BOX, mat(cx, 12.3, 0, 9.4, 3, 2.7), cr, V);
-      for (const sd of [-1, 1]) for (let w = 0; w < 6; w++) TRAIN.add(BOX, mat(cx - 3.7 + w * 1.5, 13.4, sd * 1.36, 1, 1.1, .12), 0xffc070, { fog: .9, em: .95 });
+      for (const sd of [-1, 1]) for (let w = 0; w < 6; w++) TRAIN.add(BOX, mat(cx - 3.7 + w * 1.5, 13.4, sd * 1.36, 1, 1.1, .12), 0xffc070, { fog: .6, em: 1.4 });
     }
+    TRAIN.add(BOX, mat(-46, 12.6, 0, .5, .7, .7), 0xff3a20, { fog: .8, em: 1.2 });   // the red tail lamp
   }
   // chimney masts of the London Docks (SSE): more rigging behind the warehouses
   for (let i = 0; i < 12; i++) { const bx = 40 + rnd2() * 260, bz = 420 + rnd2() * 80, mh = 22 + rnd2() * 12; if (inEx(bx, bz)) continue; LM.add(CYL(5), mat(bx, 0, bz, .35, mh, .35), 0x2a2622, { fog: .7 }); LM.add(BOX, mat(bx, mh * .7, bz, .3, .3, 9), 0x2a2622, { fog: .7 }); }
+  // the skyline strip: an inward-facing ring of low roofs at 980 m round the town (and an arc at 1600 m behind St Paul's), so the horizon is one jagged line with window specks, never open ground
+  const SKY = { N: new Merge(), E: new Merge(), S: new Merge(), W: new Merge() };
+  { const nrm = new THREE.Vector3(), cr = new THREE.Vector3(), a_ = new THREE.Vector3(), b_ = new THREE.Vector3(), cc = new THREE.Color(0x2a211d);
+    const quad = (M, p0, p1, p2, p3, n, mode, col) => {   // p0..p3 in order; flipped if the winding faces away from n
+      a_.set(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]); b_.set(p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]); cr.crossVectors(a_, b_);
+      const o = cr.dot(nrm.set(n[0], n[1], n[2])) > 0 ? [p0, p1, p2, p0, p2, p3] : [p0, p2, p1, p0, p3, p2];
+      for (const v of o) { M.p.push(v[0], v[1], v[2]); M.n.push(n[0], n[1], n[2]); M.c.push(col.r, col.g, col.b); M.l.push(.8, 0, mode); } M.tris += 2;
+    };
+    const ring = (R, a0, a1) => {
+      const da = 6 / R; let k = 0;
+      for (let a = a0; a < a1; a += da, k++) {
+        const am = a + da / 2, M = SKY['NESW'[Math.floor((((Math.atan2(Math.cos(am), -Math.sin(am)) * 180 / Math.PI) + 360 + 45) % 360) / 90) % 4]], ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(a + da), sb = Math.sin(a + da), top = GY + 8 + rnd3() * 8;
+        const P = (r, ang, y) => [C0.x + Math.cos(ang) * r, y, C0.z + Math.sin(ang) * r], n = [-Math.cos(am), 0, -Math.sin(am)];
+        quad(M, P(R, a, GY), P(R, a + da, GY), P(R, a + da, top), P(R, a, top), n, 4, cc);
+        quad(M, P(R, a, top), P(R, a + da, top), P(R + 3, a + da, top), P(R + 3, a, top), [0, 1, 0], 0, cc);
+        if (k % 4 === 0) { const w = 1.5 / R, a2 = a + da / 2 - w / 2; quad(M, P(R, a2, top), P(R, a2 + w, top), P(R, a2 + w, top + 1.5), P(R, a2, top + 1.5), n, 4, cc); quad(M, P(R, a2, top + 1.5), P(R, a2 + w, top + 1.5), P(R + 1.2, a2 + w, top + 1.5), P(R + 1.2, a2, top + 1.5), [0, 1, 0], 0, cc); }
+      }
+    };
+    ring(980, 0, TAU);
+    ring(1600, 2.5, 3.32);   // (St Paul's lies at C0-relative angle 2.91 rad)
+  }
   stats.markTris = LM.tris; stats.streets = streets.length; stats.streetKm = streets.reduce((a, s2) => a + s2.pts.length * 6, 0) / 1000;
 
   // ---- ground mask canvas
@@ -682,7 +781,7 @@ export function createCityscape({ scene, moon, skyFill, boxes, resY }) {   // bo
   const U = {
     uFog0: { value: new THREE.Vector3(.0062, .0088, .0215) }, uWarm: { value: new THREE.Vector3(.0068, .0036, .0012) },
     uMoonDir: { value: new THREE.Vector3(22, 30, -20).normalize() }, uMoonE: { value: new THREE.Vector3() }, uHemiS: { value: new THREE.Vector3() }, uHemiG: { value: new THREE.Vector3() },
-    uRho: { value: 0.012 }, uH: { value: 7 }, uRhoTop: { value: 0.0013 }, uFar0: { value: 600 }, uFar1: { value: 1500 }, uFogK: { value: 1 }, uTime: { value: 0 }, uPx: { value: 450 }, uComp: { value: 1 }, uInv: { value: 0.0016 },
+    uRho: { value: 0.012 }, uH: { value: 7 }, uRhoTop: { value: 0.0013 }, uFar0: { value: 600 }, uFar1: { value: 1500 }, uFogK: { value: 1 }, uTime: { value: 0 }, uPx: { value: 450 }, uComp: { value: 1 }, uInv: { value: 0.0024 }, uBounce: { value: 1.6 }, uTrainP: { value: new THREE.Vector3(0, -99, 0) },
   };
   // RawShaderMaterial (GLSL ES 3.00): no light / shadow / fog parameters in the program key, so each of these is exactly one program at every quality level
   const PRE_V = 'precision highp float;\nprecision highp int;\nuniform mat4 modelMatrix;\nuniform mat4 viewMatrix;\nuniform mat4 projectionMatrix;\nuniform vec3 cameraPosition;\nin vec3 position;\nin vec3 normal;\n';
@@ -710,20 +809,21 @@ export function createCityscape({ scene, moon, skyFill, boxes, resY }) {   // bo
   // houses
   // Each band is split into 8 azimuth wedges around the ridge (45 deg each, 0 = N): every wedge is its own frustum-culled InstancedMesh, so a view only pays for the part of the town it faces.
   // Geometry attributes are shared; only the instanced attributes differ per mesh.
-  const wedges = { Near: [], Cot: [], Mid: [], Far: [] };
+  const wedges = { Near: [], Cot: [], Mid: [], Far: [] }, marksMeshes = [];
   const mkInst = (list, geos, band) => {
-    const buckets = Array.from({ length: 16 }, () => []);
-    for (const h of list) buckets[wedgeOf(h.x, h.z) + (h.hip > 0 ? 8 : 0)].push(h);
-    buckets.forEach((lst, wi) => {
+    const rings = band === 'Near' || band === 'Cot' ? 2 : 1;   // B3: the near and cottage wedges split at 90 m from the ridge, so a wedge's bounding sphere is no longer half the town
+    const buckets = Array.from({ length: 16 * rings }, () => []);
+    for (const h of list) buckets[wedgeOf(h.x, h.z) + (h.hip > 0 ? 8 : 0) + 16 * (rings > 1 && Math.hypot(h.x - ROOF_EYE.x, h.z - ROOF_EYE.z) > 90 ? 1 : 0)].push(h);
+    buckets.forEach((lst, wk) => {
       if (!lst.length) return;
-      const w = wi & 7, geo = geos[wi >> 3];
+      const wi = wk & 15, ring = wk >> 4, w = wi & 7, geo = geos[wi >> 3];
       const g = new THREE.BufferGeometry(); for (const k of Object.keys(geo.attributes)) g.setAttribute(k, geo.attributes[k]);
       const im = new THREE.InstancedMesh(g, houseMat, lst.length), inst = new Float32Array(lst.length * 4), col = new Float32Array(lst.length * 3), shp = new Float32Array(lst.length * 4), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
-      lst.forEach((h, i) => { e.set(0, h.yaw, 0); q.setFromEuler(e); m4.compose(_p.set(h.x, GY, h.z), q, _s.set(h.L, h.h, h.D)); im.setMatrixAt(i, m4); inst.set([h.hs, h.lit, h.snow, h.shop || 0], i * 4); col.set([h.r, h.g, h.b], i * 3); shp.set([h.ty || 0, h.hip || 0, h.par || 0, 0], i * 4); });
+      lst.forEach((h, i) => { e.set(0, h.yaw, 0); q.setFromEuler(e); m4.compose(_p.set(h.x, GY, h.z), q, _s.set(h.L, h.h, h.D)); im.setMatrixAt(i, m4); inst.set([h.hs, h.lit, h.snow, h.shop || 0], i * 4); col.set([h.r, h.g, h.b], i * 3); shp.set([h.ty || 0, h.hip || 0, h.par || 0, h.rm || 0], i * 4); });
       g.setAttribute('aInst', new THREE.InstancedBufferAttribute(inst, 4)); g.setAttribute('aCol', new THREE.InstancedBufferAttribute(col, 3)); g.setAttribute('aShape', new THREE.InstancedBufferAttribute(shp, 4));
-      im.instanceMatrix.needsUpdate = true; finish(im, 'cs' + band + w);
+      im.instanceMatrix.needsUpdate = true; finish(im, 'cs' + band + w + (ring ? 'o' : ''));
       im.frustumCulled = true; im.computeBoundingSphere(); im.boundingSphere.radius += 14;   // (the roofs are morphed up in the vertex shader)
-      wedges[band].push({ mesh: im, w, tris: lst.length * g.attributes.position.count / 3 });
+      wedges[band].push({ mesh: im, w, ring, tris: lst.length * g.attributes.position.count / 3 });
     });
   };
   const sN = [[-.29, 0, .15, .13, .22], [.25, 0, .15, .13, .18]], sM = [[-.36, 0, .035, .1, .22], [0, 0, .035, .1, .2], [.36, 0, .035, .1, .24]];
@@ -734,7 +834,10 @@ export function createCityscape({ scene, moon, skyFill, boxes, resY }) {   // bo
   stats.tris = Object.values(wedges).flat().reduce((a, o) => a + o.tris, 0);
   stats.wedgeTris = Object.fromEntries(Object.entries(wedges).map(([k, v]) => [k, v.map((o) => Math.round(o.tris))]));
   // landmarks
-  finish(new THREE.Mesh(LM.build(), landMat), 'csMarks');
+  stats.markTrisBy = {};
+  stats.skyTris = 0;
+  for (const k of ['N', 'E', 'S', 'W']) { const sk = finish(new THREE.Mesh(SKY[k].build(), landMat), 'csSky' + k); sk.frustumCulled = true; sk.geometry.computeBoundingSphere(); stats.skyTris += SKY[k].tris; stats.tris += SKY[k].tris; }
+  for (const k of ['N', 'E', 'S', 'W']) { const mk = finish(new THREE.Mesh(LMs[k].build(), landMat), 'csMarks' + k); mk.frustumCulled = true; mk.geometry.computeBoundingSphere(); stats.markTrisBy[k] = Math.round(LMs[k].tris); marksMeshes.push(mk); }
   stats.tris += LM.tris;
   // lamps
   { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(lampPos, 3)); g.setAttribute('aS', new THREE.Float32BufferAttribute(lampSize, 1)); g.setAttribute('aC', new THREE.Float32BufferAttribute(lampCol, 3)); g.setAttribute('aV', new THREE.Float32BufferAttribute(lampV, 3)); g.setAttribute('aSpan', new THREE.Float32BufferAttribute(lampSpan, 1));
@@ -743,34 +846,35 @@ export function createCityscape({ scene, moon, skyFill, boxes, resY }) {   // bo
   { const P = [], C = [], A = [], corner = [[-1, -1], [1, -1], [1, 1], [-1, 1]], idx = [];
     let vi = 0;
     const puff = (x, y, z, par) => { for (const c of corner) { P.push(c[0], c[1], 0); C.push(x, y, z); A.push(...par); } idx.push(vi, vi + 1, vi + 2, vi, vi + 2, vi + 3); vi += 4; };
-    for (const [x, y, z] of smokeSrc) for (let k = 0; k < 7; k++) {
+    for (const [x, y, z] of smokeSrc) for (let k = 0; k < 7; k++) {   // (all draws kept so the layout stream is unchanged; 5 of the 7 puffs are emitted)
       const ph = (k + rnd() * .5) / 7, par = [4 + rnd() * 3, ph, .028 + rnd() * .01, .55 + rnd() * .7];
-      puff(x, y, z, par);
+      if (k < 5) puff(x, y, z, [par[0], ph * 7 / 5 * .98, par[2], par[3]]);
     }
-    const c1 = [], c2 = [], pos = (h, lx) => { const cy = Math.cos(h.yaw), sy = Math.sin(h.yaw); return [h.x + cy * lx * h.L, GY + h.h * (1 + RF * (h.ty === 3 ? 2 : 1) + .22) + .6, h.z - sy * lx * h.L]; };
-    for (const h of cot) { const d = Math.hypot(h.x - ROOF_EYE.x, h.z - ROOF_EYE.z); if (d < 150) c1.push([h, 0]); }
-    for (const h of near) { const d = Math.hypot(h.x - ROOF_EYE.x, h.z - ROOF_EYE.z); if (d < 150) c1.push([h, -.29]); else if (d < 330 && wedgeOf(h.x, h.z) >= 2 && wedgeOf(h.x, h.z) <= 5) c2.push([h, .25]); }
-    for (const h of mid) { const d = Math.hypot(h.x - ROOF_EYE.x, h.z - ROOF_EYE.z); if (d < 150) c1.push([h, 0]); else if (wedgeOf(h.x, h.z) >= 2 && wedgeOf(h.x, h.z) <= 5) c2.push([h, -.36]); }
-    const pick = (arr, n) => { const o = []; for (let i = 0; i < n && arr.length; i++) { const j = Math.floor(rnd2() * arr.length); o.push(arr[j]); arr[j] = arr[arr.length - 1]; arr.pop(); } return o; };
-    let nd = 0;
-    for (const [h, lx] of [...pick(c1, 130), ...pick(c2, 130)]) { const [x, y, z] = pos(h, lx), w = .04 + rnd2() * .08, sp = .04 + rnd2() * .03, sz = 1.7 + rnd2() * .9; for (let k = 0; k < 4; k++) puff(x, y, z, [-sz, (k + rnd2() * .3) / 4, sp, w]); nd++; }
+    const pos = (h, lx) => { const cy = Math.cos(h.yaw), sy = Math.sin(h.yaw); return [h.x + cy * lx * h.L, GY + h.h * (1 + RF * (h.ty === 3 ? 2 : 1) + .22) + .6, h.z - sy * lx * h.L]; };
+    const cand = [], gap = (h) => { const b = (bearing(h.x, h.z) * 180 / Math.PI + 360) % 360, d = Math.hypot(h.x - ROOF_EYE.x, h.z - ROOF_EYE.z); return b > 85 && b < 130 && d > 120; };   // the ESE gasholder window stays clear
+    for (const [list, lx] of [[cot, 0], [near, -.29], [near, .25], [mid, 0], [mid, -.36]]) for (const h of list) { const d = Math.hypot(h.x - ROOF_EYE.x, h.z - ROOF_EYE.z); if (d > 40 && d < 330 && !gap(h) && rnd3() < .5) cand.push([h, lx, wedgeOf(h.x, h.z)]); }
+    const south = cand.filter((c) => c[2] >= 3 && c[2] <= 5), rest = cand.filter((c) => c[2] < 3 || c[2] > 5);
+    const pick = (arr, n) => { const o = []; for (let i = 0; i < n && arr.length; i++) { const j = Math.floor(rnd3() * arr.length); o.push(arr[j]); arr[j] = arr[arr.length - 1]; arr.pop(); } return o; };
+    let nd = 0;   // 160 domestic columns x 5 puffs, 70% in the S / SE / SW wedges
+    for (const [h, lx] of [...pick(south, 112), ...pick(rest, 48)]) { const [x, y, z] = pos(h, lx), w = .1 + rnd3() * .9, sp = .04 + rnd3() * .035, sz = .9 + rnd3() * .7, ph0 = rnd3(); for (let k = 0; k < 5; k++) puff(x, y, z, [-sz, (k / 5 + ph0 * .3 + rnd3() * .06) % 1, sp, w]); nd++; }
+    // the engine's plume: 8 puffs on the smoke mesh, placed by uTrainP (aP.x in 0 .. .1 marks them)
+    for (let k = 0; k < 8; k++) puff(0, 0, 0, [.028 + .004 * (k & 3), k / 8, .12, 0]);
     stats.smokeStacks = nd;
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aC', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('aP', new THREE.Float32BufferAttribute(A, 4)); g.setIndex(idx);
     finish(new THREE.Mesh(g, smokeMat), 'csSmoke', 1); stats.tris += idx.length / 3; }
   // the lit train (one call)
-  const train = finish(new THREE.Mesh(TRAIN.build(), landMat), 'csTrain'); train.matrixAutoUpdate = true; train.rotation.y = VIA.yaw; stats.tris += TRAIN.tris;
-  const bayIdx = new Set(VIA.bays.map((b) => Math.round(b.s / 9)));
+  const train = finish(new THREE.Mesh(TRAIN.build(), landMat), 'csTrain'); train.matrixAutoUpdate = true; stats.tris += TRAIN.tris;
 
   // ---- per-frame
   const _c = new THREE.Color(), tmp = new THREE.Vector3();
   scene.add(group);
   const api = {
-    group, stats, U, on: false, k: 0, dome, materials: [houseMat, landMat, groundMat, domeMat, lampMat, smokeMat],
+    group, stats, U, on: false, k: 0, dome, freeze: null, materials: [houseMat, landMat, groundMat, domeMat, lampMat, smokeMat],
     // k: 0 at street level .. 1 above the roofs (camera y 3.5 .. 6); the meshes show from y 5 (the zone code decides), the fog / post follow k smoothly
-    wedges, setRoofHide(hide) { for (const o of [...wedges.Near, ...wedges.Cot]) { const v = !(hide && (o.w === 6 || o.w === 7 || o.w === 0 || o.w === 1)); if (o.mesh.visible !== v) o.mesh.visible = v; } },   // on the ridge the built map's facades hide the whole near town W..N..NE
+    wedges, setRoofHide(hide, ridge = false) { for (const [band, list] of Object.entries(wedges)) for (const o of list) { const v = band === 'Near' ? !(hide && (o.w === 6 || o.w === 7 || o.w === 0 || o.w === 1)) : band === 'Cot' ? !((hide && (o.w === 6 || o.w === 7 || o.w === 0 || o.w === 1)) || (ridge && (o.w === 0 || o.w === 1))) : !(ridge && (o.w === 0 || o.w === 1)); if (o.mesh.visible !== v) o.mesh.visible = v; } },   // B8: on the ridge the built map also hides Mid / Far / Cot in N and NE   // on the ridge the built map's facades hide the whole near town W..N..NE
     update(camera, t, lift = 0, exposure = 1.5) {
-      { const sTr = ((t / 70) % 1) * (VIA.len + 120) - 20, on = bayIdx.has(Math.floor(sTr / 9)); train.visible = on; train.position.set(VIA.ax + VIA.ux * sTr, 0, VIA.az + VIA.uz * sTr); }   // lift: the opening's temporary light boost (main.js) -- the town is lit by the plain night values instead
-      U.uTime.value = t; U.uComp.value = Math.max(.5, Math.min(1.5, 1.5 / exposure));
+      { const tt = api.freeze ?? t, sTr = ((tt / 70) % 1) * (VIA.len + 120) - 20, sc = Math.max(0, Math.min(VIA.len - .01, sTr)), v = viaAt(sc), on = sTr >= 0 && sTr < VIA.len && v.leg.idx.has(Math.floor(v.sl / 9)); train.visible = on; train.position.set(v.x, 0, v.z); train.rotation.y = v.leg.yaw; U.uTrainP.value.set(v.x - v.leg.ux * 3, on ? 15 : -99, v.z - v.leg.uz * 3); }   // lift: the opening's temporary light boost (main.js) -- the town is lit by the plain night values instead
+      U.uTime.value = api.freeze ?? t; U.uComp.value = Math.max(.5, Math.min(1.5, 1.5 / exposure));
       moon.color.getRGB(_c); U.uMoonE.value.set(_c.r, _c.g, _c.b).multiplyScalar(Math.max(0, moon.intensity - lift * 2.2) / Math.PI);
       skyFill.color.getRGB(_c); U.uHemiS.value.set(_c.r, _c.g, _c.b).multiplyScalar(Math.max(0, skyFill.intensity - lift * 2.4) / Math.PI); skyFill.groundColor.getRGB(_c); U.uHemiG.value.set(_c.r, _c.g, _c.b).multiplyScalar(Math.max(0, skyFill.intensity - lift * 2.4) / Math.PI);
       U.uPx.value = resY() / (2 * Math.tan(camera.fov * Math.PI / 360));

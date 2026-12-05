@@ -1,5 +1,5 @@
 // SILENT NIGHT DELIVERY — house 1 prototype.
-import { flakeLamps } from './snow.js';
+import { flakeLamps, makeLod } from './snow.js';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -73,6 +73,12 @@ const city = (() => {
   for (const o of scene.children) { if (skip.has(o) || o.isLight || o.isCamera) continue; o.traverse((m) => { if (!m.isMesh) return; bb.setFromObject(m); if (m.name === 'snowDust' || bb.isEmpty() || bb.max.x - bb.min.x > 250 || bb.max.z - bb.min.z > 250) return; boxes.push([bb.min.x, bb.min.z, bb.max.x, bb.max.z]); }); }
   return createCityscape({ scene, moon, skyFill, boxes, resY: () => post.uniforms.res.value.y });
 })();
+// B6: every ledge-dust mesh gets a 4x coarser twin (same material) for the views that show the town: ledges within 14 m of the roof path keep full detail
+const snowDusts = [];
+scene.traverse((o) => { if (o.isMesh && o.userData.snowParts) snowDusts.push(o); });
+for (const m of snowDusts) makeLod(m, (x, z) => Math.hypot(Math.max(-6 - x, 0, x - 10), Math.max(-2 - z, 0, z - 14)) < 14);
+city.stats.snowDustTris = snowDusts.reduce((a, m) => (m.userData.snowTris ? [a[0] + m.userData.snowTris[0], a[1] + m.userData.snowTris[1]] : a), [0, 0]);
+let _lodOn = false;
 
 // ---- zone culling (stage.js): only the part of the long route near the player is drawn. Lights are never touched (the program key must not change).
 const _laneItems = [];
@@ -117,7 +123,7 @@ function updateZones(force) {
   ext.skyLid.position.x = ext.sky.position.x; ext.skyLid.position.z = ext.sky.position.z;
   ext.sky.visible = ext.skyLid.visible = !cityOn;   // the town's own dome replaces the 80 m sky cylinder
   stage.skyline.group.position.set(ext.sky.position.x, cityOn ? camera.position.y - 1.65 : 0, ext.sky.position.z); stage.skyline.setMode(far || cityOn, outside);   // (moon stays at the same elevation as seen from the street)
-  city.group.visible = cityOn; city.setRoofHide(G.state === 'roof'); city.U.uRho.value = 0.012 * Math.pow(40, 1 - ck);   // fades in with the fog: nothing pops at y = 5
+  city.group.visible = cityOn; city.setRoofHide(G.state === 'roof', G.state === 'roof' && G.roofT >= 8.9); { const lod = cityOn && (G.state === 'roof' || camera.position.y > 12); if (lod !== _lodOn) { _lodOn = lod; for (const m of snowDusts) { m.visible = !lod; if (m.userData.lod) m.userData.lod.visible = lod; } } } city.U.uRho.value = 0.012 * Math.pow(40, 1 - ck);   // fades in with the fog: nothing pops at y = 5
   post.uniforms.farKeep.value = ck;
   { const nr = cityOn ? 0.3 : 0.05, fr = cityOn ? 1700 : 200; if (camera.near !== nr || camera.far !== fr) { camera.near = nr; camera.far = fr; camera.updateProjectionMatrix(); } }
   if (scene.fog === fogOut) { fogOut.density = ck > 0 ? cityFogDensity(camera.position.y, ck) : FOG0.d; fogOut.color.copy(FOG0.c); if (ck > 0) fogOut.color.lerp(CITY_FOG.color, ck); }   // silhouettes / moon / haze follow the sky and share its depth rule
