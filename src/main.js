@@ -263,7 +263,8 @@ function radioNow(...lines) { radioQueue.unshift(...lines.map(([t, ms]) => [t, m
 function once(key, fn) { if (!G.said[key]) { G.said[key] = true; fn(); } }
 // street tutorial (src/tutorial.js): crouch, hide, run, inspect. The street ledger line is kept apart from the 8 house clues (G.ledger / N_CLUES), so x/8 and the score sheet are unaffected.
 const tut = createTutorial({ scene, colliders: level.colliders, interact: level.interact, G, player, hud, post, A, camera, noEntryHint: () => noEntryHint(), radio, radioNow, objectives: () => objectives(), showLetter: (t, f) => showLetter(t, f), leaveHide: (s) => leaveHide(s), writeStreetLine });
-const mk = createMarkers({ camera, canvas: post.renderer.domElement, root: hud.$('hud'), interact: level.interact, occluders: level.occluders, G, tut });
+const LOS = level.occluders.concat(level.glass);   // walls + window panes: what blocks sight for interaction and markers
+const mk = createMarkers({ camera, canvas: post.renderer.domElement, root: hud.$('hud'), interact: level.interact, occluders: LOS, G, tut });
 function writeStreetLine() { if (G.streetLine) return; G.streetLine = true; hud.toast('帳簿に書き足した　<b>エミリー（7さい）</b>', 3200); A.place(); }
 
 function objectives() {
@@ -608,7 +609,7 @@ function interact(dt) {
   const outside = G.phase !== 'inside', hits = ray.intersectObjects(level.interact, false);
   losRay.setFromCamera(_c0, camera);
   // line of sight: nothing is usable through a wall (the nearest occluder must not sit well in front of the target's face)
-  let hit = null; for (let i = 0; i < hits.length; i++) { const ac = hits[i].object.userData.action; if (OUTSIDE_ACTIONS.has(ac) === outside && !blockedBetween(losRay, level.occluders, hits[i].distance, 0.3)) { hit = hits[i]; break; } }
+  let hit = null; for (let i = 0; i < hits.length; i++) { const ac = hits[i].object.userData.action; if (OUTSIDE_ACTIONS.has(ac) === outside && !blockedBetween(losRay, LOS, hits[i].distance, 0.3)) { hit = hits[i]; break; } }
   let a = hit ? hit.object.userData.action : null;
   if (G.ladder === 'carry' && a !== 'ladder' && a !== 'front_out') a = null;   // shouldered ladder: no hiding, no inspecting
   const press = G.eHeld && !G.ePrev; G.ePrev = G.eHeld;
