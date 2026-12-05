@@ -395,7 +395,7 @@ float rvn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh2(
     const bk = new THREE.Mesh(metricBox(XL, 0.12, len), slateM); bk.position.set(XC, (ROOF_Y + RIDGE_Y) / 2, RIDGE_Z * 1.5); bk.rotation.x = ang; scene.add(bk);
     const sg = new THREE.PlaneGeometry(XL, len * 0.4).rotateX(-Math.PI / 2);
     const snowR = new THREE.Mesh(sg, new THREE.MeshLambertMaterial({ map: snowRoofTex, alphaTest: 0.5, color: 0xd0d6dc })); snowR.position.set(0, 0.07, -len / 2 + len * 0.2); front.add(snowR);
-    SN.slab(XL, 0.2, XC, RIDGE_Y + 0.13, RIDGE_Z, { pad: true, h: 0.022, step: 0.25, ry: 0 });
+    SN.slab(XL, 0.2, XC, RIDGE_Y + 0.13, RIDGE_Z, { pad: true, h: 0.022, step: 0.25, ry: 0, lodAlt: { gaps: 0.5, gapF: 1.4, hard: true } });
     const rt = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.075, 0.075, 0.45, 6).rotateZ(Math.PI / 2), L({ color: 0x2a2c30 }), 120), m4 = new THREE.Matrix4();
     for (let k = 0; k < 120; k++) { m4.makeTranslation(X0 + 0.2 + k * 0.4585, RIDGE_Y + 0.05, RIDGE_Z); rt.setMatrixAt(k, m4); } scene.add(rt);
     // stacks (oversailing courses + cap) and instanced lathe pots with a soot gradient
@@ -420,7 +420,7 @@ float rvn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh2(
     pots.count = pi; scene.add(pots);
     const smokeT = tex(64, 128, (g, w, h) => { for (let k = 0; k < 14; k++) { const r = g.createRadialGradient(0, 0, 0, 0, 0, 22); r.addColorStop(0, 'rgba(255,255,255,.55)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.save(); g.translate(w / 2 + (rnd() - 0.5) * 18, (k + 0.5) / 14 * h); g.scale(1 + rnd() * 0.6, 1); g.fillStyle = r; g.beginPath(); g.arc(0, 0, 22, 0, 7); g.fill(); g.restore(); } const m = g.createLinearGradient(0, 0, 0, h); m.addColorStop(0, 'rgba(0,0,0,0)'); g.globalCompositeOperation = 'destination-in'; const e = g.createLinearGradient(0, 0, 0, h); e.addColorStop(0, '#000'); e.addColorStop(0.15, '#fff'); e.addColorStop(0.7, '#fff'); e.addColorStop(1, '#000'); g.fillStyle = e; g.fillRect(0, 0, w, h); });
     smokeT.wrapS = smokeT.wrapT = THREE.RepeatWrapping; smokeTex = smokeT;
-    scene.add(new THREE.Mesh(mergeGeometries(smokeG.map(g => g.toNonIndexed())), new THREE.MeshBasicMaterial({ map: smokeT, color: 0x6a6660, transparent: true, opacity: 0.18, depthWrite: false })));
+    { const cs = new THREE.Mesh(mergeGeometries(smokeG.map(g => g.toNonIndexed())), new THREE.MeshBasicMaterial({ map: smokeT, color: 0x6a6660, transparent: true, opacity: 0.18, depthWrite: false })); cs.name = 'chimneySmoke'; scene.add(cs); }
     scene.add(new THREE.Mesh(mergeGeometries(dormG.map(g => g.toNonIndexed())), B({ color: 0x5a3a18 }))); }
   function wreath(x, y, z) { wreathBits.push([x, y, z]); }
   wreath(5.5, 1.75, Fz + 0.01);

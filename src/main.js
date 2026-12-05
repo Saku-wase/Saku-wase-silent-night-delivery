@@ -79,6 +79,7 @@ scene.traverse((o) => { if (o.isMesh && o.userData.snowParts) snowDusts.push(o);
 for (const m of snowDusts) makeLod(m, (x, z) => Math.hypot(Math.max(-6 - x, 0, x - 10), Math.max(-2 - z, 0, z - 14)) < 14);
 city.stats.snowDustTris = snowDusts.reduce((a, m) => (m.userData.snowTris ? [a[0] + m.userData.snowTris[0], a[1] + m.userData.snowTris[1]] : a), [0, 0]);
 let _lodOn = false;
+let _chimSmoke = null; scene.traverse((o) => { if (o.name === 'chimneySmoke') _chimSmoke = o; });   // the built map's own chimney smoke planes: pale hard-edged pillars when seen from above, so fainter and darker while the town shows
 
 // ---- zone culling (stage.js): only the part of the long route near the player is drawn. Lights are never touched (the program key must not change).
 const _laneItems = [];
@@ -123,7 +124,7 @@ function updateZones(force) {
   ext.skyLid.position.x = ext.sky.position.x; ext.skyLid.position.z = ext.sky.position.z;
   ext.sky.visible = ext.skyLid.visible = !cityOn;   // the town's own dome replaces the 80 m sky cylinder
   stage.skyline.group.position.set(ext.sky.position.x, cityOn ? camera.position.y - 1.65 : 0, ext.sky.position.z); stage.skyline.setMode(far || cityOn, outside);   // (moon stays at the same elevation as seen from the street)
-  city.group.visible = cityOn; city.setRoofHide(G.state === 'roof', G.state === 'roof' && G.roofT >= 8.9); { const lod = cityOn && (G.state === 'roof' || camera.position.y > 12); if (lod !== _lodOn) { _lodOn = lod; for (const m of snowDusts) { m.visible = !lod; if (m.userData.lod) m.userData.lod.visible = lod; } } } city.U.uRho.value = 0.012 * Math.pow(40, 1 - ck);   // fades in with the fog: nothing pops at y = 5
+  interior.visible = G.state !== 'roof' || G.phase === 'inside'; if (_chimSmoke) { _chimSmoke.material.opacity = cityOn ? 0.06 : 0.18; _chimSmoke.material.color.setHex(cityOn ? 0x4a4540 : 0x6a6660); } city.group.visible = cityOn; city.setRoofHide(G.state === 'roof', G.state === 'roof' && G.roofT >= 8.9); { const lod = cityOn && (G.state === 'roof' || camera.position.y > 12); if (lod || lod !== _lodOn) {   /* while the twin shows, re-hide every frame: the lane loop re-shows the root mesh */ _lodOn = lod; for (const m of snowDusts) { m.visible = !lod; if (m.userData.lod) m.userData.lod.visible = lod; } } } city.U.uRho.value = 0.012 * Math.pow(40, 1 - ck);   // fades in with the fog: nothing pops at y = 5
   post.uniforms.farKeep.value = ck;
   { const nr = cityOn ? 0.3 : 0.05, fr = cityOn ? 1700 : 200; if (camera.near !== nr || camera.far !== fr) { camera.near = nr; camera.far = fr; camera.updateProjectionMatrix(); } }
   if (scene.fog === fogOut) { fogOut.density = ck > 0 ? cityFogDensity(camera.position.y, ck) : FOG0.d; fogOut.color.copy(FOG0.c); if (ck > 0) fogOut.color.lerp(CITY_FOG.color, ck); }   // silhouettes / moon / haze follow the sky and share its depth rule

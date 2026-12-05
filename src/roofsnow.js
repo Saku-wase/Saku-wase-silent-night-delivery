@@ -44,6 +44,8 @@ float rsN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); r
     float nz = rsN(sp * 2.3) * 0.6 + rsN(sp * 9.0) * 0.4;      // drifts
     float up = smoothstep(0.55 + (nz - 0.5) * 0.12, 0.8 + (nz - 0.5) * 0.12, wn.y);
     float cov = up * hg * (0.74 + 0.22 * smoothstep(0.3, 0.7, nz));
+    float rm = step(5., cameraPosition.y) * smoothstep(8.25, 8.40, vRW.y) * step(vRW.y, 8.75) * (1. - smoothstep(.07, .16, abs(vRW.z - 5.5)));   // warm ridge (R4): dark tile, a few thin patches (only from the roof or above)
+    cov *= 1. - rm * (.85 - .6 * step(.62, rsN(vec2(vRW.x * 1.1, 4.))));
     float grain = 0.86 + 0.14 * rsN(sp * 31.0);
     vec3 sc = vec3(0.54, 0.60, 0.72) * grain * (0.8 + 0.4 * nz);
     float spk = step(0.992, rsH(floor(sp * 70.0))) * up * hg;   // a few frosty glints

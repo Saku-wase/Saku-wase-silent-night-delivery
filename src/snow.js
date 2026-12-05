@@ -33,14 +33,14 @@ const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Eule
 // profile pts are [dz, y] (z forward, y up); the shape is extruded along x with ragged per-column heights
 function ridge(len, pts, o = {}) {
   const off = rnd() * 10, taper = o.taper !== false, P = pts.length;   // (one rnd() per ridge, as ever: the layout and the rest of the seeded sequence do not change)
-  const build = (step, ik) => {   // ik: noise stride, so the coarse twin keeps the full ridge's outline
+  const build = (step, ik, oo = o, hk = 1) => {   // ik: noise stride, so the coarse twin keeps the full ridge's outline
     const n = Math.max(2, Math.ceil(len / step)), pos = [], uv = [], idx = [];
     for (let i = 0; i <= n; i++) {
       const x = -len / 2 + len * i / n, u = i / n, k = i * ik;
       let a = 0.75 + 0.5 * vnoise(k * 0.7 + off, 3.1), f = 0.85 + 0.3 * vnoise(k * 0.9 + off, 7.7);
-      if (o.gaps) { const m = Math.min(1, Math.max(0, (vnoise(x * (o.gapF || 0.9) + off, 1.7) - (o.gaps)) * 3.2)); a *= m; f *= 0.5 + 0.5 * m; }
+      if (oo.gaps) { const m = Math.min(1, Math.max(0, (vnoise(x * (oo.gapF || 0.9) + off, 1.7) - (oo.gaps)) * 3.2)); a *= m; f *= oo.hard ? m : 0.5 + 0.5 * m; }
       if (taper) { const t = Math.min(1, Math.min(u, 1 - u) * len / 0.25); a *= 0.35 + 0.65 * t; }
-      for (let j = 0; j < P; j++) { pos.push(x, pts[j][1] * a, pts[j][0] * (j === 0 ? 1 : f)); uv.push(x * 1.6 + off, pts[j][0] * 1.6 + j * 0.2); }
+      for (let j = 0; j < P; j++) { pos.push(x, pts[j][1] * a * hk, pts[j][0] * (j === 0 ? 1 : f)); uv.push(x * 1.6 + off, pts[j][0] * 1.6 + j * 0.2); }
     }
     for (let i = 0; i < n; i++) for (let j = 0; j < P - 1; j++) { const a = i * P + j, b = a + P; idx.push(a, b, a + 1, b, b + 1, a + 1); }
     const g = new THREE.BufferGeometry();
@@ -49,6 +49,7 @@ function ridge(len, pts, o = {}) {
   };
   const step = o.step || 0.2, g = build(step, 1);
   g.userData.coarse = len / step > 6 ? build(Math.max(step * 4, len / 3), 4) : null;   // the distance twin (B6): 4x coarser columns
+  if (o.lodAlt) g.userData.alt = build(step, 1, { ...o, ...o.lodAlt }, 0.7);   // R4: the twin carries a broken ridge pad (full step, gaps, thinner); no extra rnd()
   return g;
 }
 const finishPart = (g, _m) => {
@@ -63,6 +64,7 @@ function place(g, x, y, z, o = {}) {
   const co = g.userData && g.userData.coarse;
   const ng = finishPart(g, _m);
   const part = { full: ng, coarse: co ? finishPart(co, _m) : null };
+  if (g.userData && g.userData.alt) { part.alt = finishPart(g.userData.alt, _m); if (!part.coarse) part.coarse = part.alt; }
   if (part.coarse) { ng.computeBoundingBox(); const c = new THREE.Vector3(); ng.boundingBox.getCenter(c); part.c = c; }
   bucket.push(ng); parts.push(part);
 }
@@ -84,7 +86,8 @@ export function makeLod(mesh, keep) {
   const v = new THREE.Vector3(), list = []; let nFull = 0, nLod = 0;
   for (const p of parts) {
     let g = p.full;
-    if (p.coarse) { v.copy(p.c).applyMatrix4(mesh.matrixWorld); if (!keep(v.x, v.z)) g = p.coarse; }
+    if (p.alt) g = p.alt;
+    else if (p.coarse) { v.copy(p.c).applyMatrix4(mesh.matrixWorld); if (!keep(v.x, v.z)) g = p.coarse; }
     list.push(g); nFull += p.full.attributes.position.count / 3; nLod += g.attributes.position.count / 3;
   }
   const twin = new THREE.Mesh(list.length > 1 ? mergeAll(list) : list[0], snowMat); twin.name = 'snowDustLod'; twin.receiveShadow = false; twin.visible = false;

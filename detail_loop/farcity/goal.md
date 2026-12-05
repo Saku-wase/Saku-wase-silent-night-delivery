@@ -90,3 +90,36 @@ Figures marked (K) are general knowledge, not checked by search. Sources: [RGS s
 - Criterion 3: a 9 needs dark thin columns and one continuous low layer. Lit discs cap it at 3.
 - Criterion 4: St Paul's must be smaller than the Christ Church spire in the same frame. Tower Bridge and gasholders must read in the 12 m views, not only at 22 m.
 - Criterion 7: ledge snow must break up. Continuous bright bars cap it at 5.
+
+## Round 3 goal update
+
+Sources (search results, not fully read): [Art UK, Grimshaw](https://artuk.org/discover/stories/moonlight-and-northern-towns-the-enduring-appeal-of-john-atkinson-grimshaw), [Corton, London fog](https://www.gresham.ac.uk/sites/default/files/2016-06-27_ChristineCorton_LondonFog.pdf), [Fitzwilliam, Whistler](https://whistler.fitzmuseum.cam.ac.uk/explore/nocturne), [Syndicate art](https://www.gamedeveloper.com/design/the-world-design-of-assassin-s-creed-syndicate-full-transcript), [Historic England, Oval gasholder](https://historicengland.org.uk/listing/the-list/list-entry/1427396), [ENR, gasholder frames](https://www.enr.com/articles/41346-victorian-gasholder-frame-revived-as-building-enclosure).
+
+### Smoke and smog at night
+- Grimshaw: fog lowers distant contrast; darks lean green-grey and damp, not black.
+- Corton: London fog was yellow (sulphur), browning with soot. Street level brown-yellow, higher up grey-brown.
+- Whistler: soft, dissolved edges; tonal harmony, not outlines.
+- Syndicate: one night piece, mauve and pale yellow, strong light-shadow contrast. No smog breakdown found.
+- Inference: a smog band lit from below by street glow sits lighter than the zenith and darker than the lit horizon. Keep edges hard only at pots.
+
+### Snow on ridges and roofs
+- No direct source. Ice-dam sources say warm air melts snow at ridges, so ridges and stacks show dark tile through thin snow.
+- Parapets collect windward drifts: uneven, thicker in lee of stacks, bare on steep slates.
+- Cornices: search returned only mountain cornices. (K) A broken snow lip over the leeward parapet or gutter.
+
+### Terrace windows and lit glass
+- Sash windows were heavily curtained against draughts, with lace inner curtains and blinds (Ventrolla; Historic England archive).
+- No source on gas or candle glow. (K) Gas is warm yellow-orange, candles redder and lower. Mix curtained, blinded and dark panes; vary frame paint.
+
+### Gasholder guide frame
+- 1840s to 1890s: cast-iron column guides in a ring, tied by girders. 1870s to 1890s: wrought-iron lattice.
+- The Oval (Kennington) has 24 T-section lattice standards. Use a round plan, about 24 columns, curved girder rings, a dark bell with snow.
+
+### Tower Bridge, 1888
+- Caissons from September 1886; piers not both finished until January 1890 (Wikipedia via search).
+- Towers: steel framework, octagonal in plan, later stone-clad (Victorian Web). Earliest photos found are c. 1889 to 1894.
+- Show piers at river level, tower steel part-built in timber scaffold, a steam derrick crane on top. No deck.
+
+### Night train on a brick viaduct
+- No night source found. Daytime: Carmichael's 1848 London Road Viaduct, steam trailing over brick arches.
+- (K) Read at distance as a row of warm carriage windows, an orange firebox glow at the front, and a plume lit from below.

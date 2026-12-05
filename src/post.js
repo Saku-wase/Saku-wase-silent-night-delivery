@@ -66,11 +66,11 @@ void main(){
     float warm=0.;for(int i=0;i<6;i++){vec3 dl=pm-lampPos[i];warm+=exp(-dot(dl,dl)/(5.5+0.))+.15*exp(-dot(dl,dl)/60.)*step(0.,lampPos[i].y);}
     vec3 smog=mix(vec3(.16,.17,.22),vec3(.18,.145,.095),smoothstep(6.,26.,L));vec3 mc=mix(smog,vec3(.62,.44,.24),clamp(warm,0.,1.)*.4)*(.85+.3*nz)*(1.-.3*smoothstep(16.,36.,L));
     if(dd<.9999)c*=mix(1.,.5,smoothstep(10.,25.,L)*smoothstep(.45,.8,rd.y));   // far masses seen from below sink into the sky instead of showing as pale sheets
-    {float fw=smoothstep(10.,30.,L)*(dd<.9999?1.:0.)*(1.-smoothstep(.45,.8,rd.y))*fk;if(fw>0.){vec2 o1=vec2(3.,0.)/res*kk,o2=vec2(0.,3.)/res*kk;
+    {float fw=smoothstep(10.,30.,L)*(dd<.9999?1.:0.)*(1.-smoothstep(.45,.8,rd.y))*fk*(1.-farKeep);if(fw>0.){vec2 o1=vec2(3.,0.)/res*kk,o2=vec2(0.,3.)/res*kk;
       vec3 nb=(pow(max(texture2D(tDiffuse,vUv+o1).rgb*exposure,0.),vec3(1./2.2))+pow(max(texture2D(tDiffuse,vUv-o1).rgb*exposure,0.),vec3(1./2.2))+pow(max(texture2D(tDiffuse,vUv+o2).rgb*exposure,0.),vec3(1./2.2))+pow(max(texture2D(tDiffuse,vUv-o2).rgb*exposure,0.),vec3(1./2.2)))*.25;
       vec3 lw=vec3(.3,.59,.11);float y0=dot(c,lw),y1=y0+clamp(dot(c-nb,lw),-.06,.06)*0.*fw;y1=min(max(mix(y1,(y1-.22)*8.+.22,fw),0.),y0*1.5+.03);c*=clamp(y1/max(y0,.004),0.,3.);}}
     c=mix(c,mc,min(clamp(fm,0.,.8),(dd<.9999?mix(.8,.15,smoothstep(6.,22.,L))*fk:.8)));
-    c*=mix(1.,dd<.9999?mix(1.,.92,fk):1.,smoothstep(12.,34.,L));
+    c*=mix(1.,dd<.9999?mix(1.,.92,fk*(1.-farKeep)):1.,smoothstep(12.,34.,L));
     if(volOn>.5){float sl=min(L,30.);float sh=0.;float ds=sl/12.;float j0=hash(px+time)*ds;
       for(int s=0;s<12;s++){float t=j0+float(s)*ds;vec3 p=cp+rd*t;
         float n3=.55+.9*(.5+.5*sin(p.x*.9+time*.07)*sin(p.z*1.1-time*.05)*sin(p.y*.8+1.3));
@@ -113,13 +113,13 @@ void main(){
       vec2 qq=(vUv-.5)*vec2(1.,.8);c*=1.-.22*smoothstep(.25,.75,length(qq)*1.35);
       float gs=floor(time*30.);vec2 g1=px+gs*vec2(37.,17.);
       float gn=(hash(g1)+hash(g1*1.7+11.)+hash(g1*.6+5.))/3.-.5;
-      c+=gn*(.05-lq*.03)*(1.-photo);
+      c+=gn*(.05-lq*.03)*(1.-photo)*(1.-.4*farKeep);
     }
   }
   c+=vec3(1.,.97,.9)*flash;
   c+=vec3(.026,.03,.04)*(1.-smoothstep(0.,.16,l))*(1.-photo);
   vec2 gp=floor(px)+floor(time*24.)*vec2(17.,31.);
-  c+=(hash(gp)-.5)*(.035-l*.015+photo*.05);
+  c+=(hash(gp)-.5)*(.035-l*.015+photo*.05)*(1.-.4*farKeep);
   c+=(bayer(px)-.5)/64.;
   c*=1.-fade;
   gl_FragColor=vec4(c,1.);
