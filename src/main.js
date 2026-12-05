@@ -24,6 +24,7 @@ import { buildStage, TUT_START } from './stage.js';
 import { createFlythrough } from './flythrough.js';
 import { createDread } from './dread.js';
 import { createOpening } from './opening.js';
+import { roofSnow } from './roofsnow.js';
 import { createMenus, sensOf, stepOfSens } from './menus.js';
 
 const DEBUG = /[?&]debug/.test(location.search);
@@ -85,7 +86,7 @@ const _lampBase = [0, 1, 2, 3, 4, 5].map(i => post.uniforms.lampPos.value[i].clo
 const _lampSlots = _lampBase.map(v => v.clone());
 let _zoneT = 0;
 const CINE_R = 58, _cd = new THREE.Vector3();   // opening cinematic: extra draw radius (metres) around the ground point the camera looks at
-const CINE_CHUNKS = (ch, px, pz) => ch.vis(px, pz) || ch.vis(_cg.x, _cg.z);
+const CINE_CHUNKS = (ch, px, pz) => (ch.name === 'market' && camera.position.y > 7) ? false : (ch.vis(px, pz) || ch.vis(_cg.x, _cg.z));   // the far market block floats as a black slab beside the glide path (nothing under it from up here): left out while high
 const _cg = { x: 0, z: 0 };
 function updateZones(force) {
   const px = camera.position.x, pz = camera.position.z, outside = G.phase !== 'inside';
@@ -1112,7 +1113,7 @@ function prewarm() {
     setTimeout(next, 0);
   });
 }
-const prewarmed = Promise.all([propsLoaded, vmLoaded]).then(() => { texPass(); return texReady(); }).then(() => new Promise(r => setTimeout(r, 50))).then(() => prewarm());
+const prewarmed = Promise.all([propsLoaded, vmLoaded]).then(() => { texPass(); return texReady(); }).then(() => { roofSnow(scene); }).then(() => new Promise(r => setTimeout(r, 50))).then(() => prewarm());
 
 if (DEBUG) { window.__snd = {   // scripts wait for __snd.ready (set once everything is prewarmed) so they start on a settled page
     voiceDebug: A.voiceDebug, voiceTrigger: A.voiceTrigger, voiceRender: A.voiceRender, G, interior, farList: () => _far, player, child, vm, level, camera, renderer: post.renderer, scene,
