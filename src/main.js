@@ -137,7 +137,7 @@ function updateZones(force) {
   stage.skyline.group.position.set(ext.sky.position.x, cityOn ? camera.position.y - 1.65 : 0, ext.sky.position.z); stage.skyline.setMode(far || cityOn, outside);   // (moon stays at the same elevation as seen from the street)
   if (G.state === 'roof' && G.phase !== 'inside') interior.visible = false;   // R4: only the roof hides the interior; the A1 culling in frame() decides elsewhere (the old assignment overrode it: ~500 calls outdoors)
    if (_chimSmoke) { _chimSmoke.visible = !cityOn; _chimSmoke.material.opacity = 0.18; _chimSmoke.material.color.setHex(0x6a6660); } city.group.visible = cityOn; city.setRoofHide(G.state === 'roof', G.state === 'roof' && G.roofT >= 8.9); { const lod = cityOn && (G.state === 'roof' || camera.position.y > 12); if (lod || lod !== _lodOn) {   /* while the twin shows, re-hide every frame: the lane loop re-shows the root mesh */ _lodOn = lod; for (const m of snowDusts) { m.visible = !lod; if (m.userData.lod) m.userData.lod.visible = lod; } } } city.U.uRho.value = 0.012 * Math.pow(40, 1 - ck);   // fades in with the fog: nothing pops at y = 5
-  post.uniforms.farKeep.value = ck;
+  post.uniforms.farKeep.value = ck; city.U.uDith.value = post.floating ? 0 : 1;
   { const nr = cityOn ? 0.3 : 0.05, fr = cityOn ? 1700 : 200; if (camera.near !== nr || camera.far !== fr) { camera.near = nr; camera.far = fr; camera.updateProjectionMatrix(); } }
   if (scene.fog === fogOut) { fogOut.density = ck > 0 ? cityFogDensity(camera.position.y, ck) : FOG0.d; fogOut.color.copy(FOG0.c); if (ck > 0) fogOut.color.lerp(CITY_FOG.color, ck); }   // silhouettes / moon / haze follow the sky and share its depth rule
   // on the long route the sky must not write depth: the post pass would put lamp mist on it and the lit shafts read as grey slabs hanging in the sky
@@ -1144,7 +1144,7 @@ function prewarm() {
   // Linking is not the only first-use cost: shadow-depth programs only exist once a shadow map is rendered, and drivers finish shaders at the first draw.
   // So every (level x fog) also gets one real draw of the whole scene into a tiny target of the same format / MSAA, then the post / bloom / SMAA passes once per level.
   for (const q of ['high', 'low', 'medium']) {
-    steps.push(() => { const t = post.tinyTarget(q); for (const f of [fogOut, fogIn]) withAllVisible(q, f, () => { R.setRenderTarget(t); R.render(scene, camera); R.setRenderTarget(null); }); t.dispose(); t.depthTexture.dispose(); });
+    steps.push(() => { for (const fl of post.floatOK ? [false, true] : [false]) { const t = post.tinyTarget(q, fl); for (const f of [fogOut, fogIn]) withAllVisible(q, f, () => { R.setRenderTarget(t); R.render(scene, camera); R.setRenderTarget(null); }); t.dispose(); t.depthTexture.dispose(); } });
     steps.push(() => withAllVisible(q, fogOut, () => post.render(emptyScene, camera)));
   }
   return new Promise((res) => {

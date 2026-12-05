@@ -15,20 +15,21 @@ const float BY[16]=float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,
 float bayer(vec2 p){int x=int(mod(p.x,4.));int y=int(mod(p.y,4.));return (BY[x+y*4]+.5)/16.;}
 float hash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 vec3 emit(vec3 s,float th){float y=dot(s,vec3(.3,.59,.11));float w=smoothstep(.06,.30,(s.r-s.b)/(y+.08));return s*max(y-th,0.)/(y+.01)*w;}
+vec3 TD0(vec2 u){return min(texture2D(tDiffuse,u).rgb,vec3(1.));}
 float linZ(float d){return cn*cf/(cf-d*(cf-cn));}
 void main(){
   vec2 px=floor(vUv*res);
   vec2 dc=vUv-.5;vec2 off=dc*dot(dc,dc)*(.012+danger*.03);
   vec3 c;
-  c.r=texture2D(tDiffuse,vUv+off).r;c.g=texture2D(tDiffuse,vUv).g;c.b=texture2D(tDiffuse,vUv-off).b;
+  c.r=TD0(vUv+off).r;c.g=TD0(vUv).g;c.b=TD0(vUv-off).b;
   c=pow(max(c*exposure,0.),vec3(1./2.2));
-  if(raw>.5){gl_FragColor=vec4(pow(max(texture2D(tDiffuse,vUv).rgb*exposure,0.),vec3(1./2.2)),1.);return;}
+  if(raw>.5){gl_FragColor=vec4(pow(max(TD0(vUv)*exposure,0.),vec3(1./2.2)),1.);return;}
   vec3 bl=vec3(0.);
   float kk=res.y/288.;
-  if(bloomS>.5){float br=hash(px)*6.28;
+  if(bloomS>.5){float br=mix(hash(px),bayer(px),farKeep)*6.28;   // R5 G1: over the town an ordered rotation (a 4x4 pattern the eye averages out) instead of white noise
   for(int j=0;j<3;j++){float rr=(j==0?2.:(j==1?5.:9.))*kk;float wt=(j==0?.5:(j==1?.33:.17));
     for(int i=0;i<8;i++){float a=br+float(i)*.7854;vec2 o=vec2(cos(a),sin(a))*rr/res;
-      vec3 s=pow(max(texture2D(tDiffuse,vUv+o).rgb,0.),vec3(1./2.2));bl+=emit(s,.5)*wt;}}}
+      vec3 s=pow(max(TD0(vUv+o),0.),vec3(1./2.2));bl+=emit(s,.5)*wt;}}}
   bl*=vec3(1.1,.92,.75)*.125;
   c+=bl*.32*8.;
   if(bloomW>0.){c+=(texture2D(tBloomA,vUv).rgb*.6+texture2D(tBloomB,vUv).rgb*.9)*vec3(1.,.82,.58)*bloomW*.85;}
@@ -37,14 +38,14 @@ void main(){
     float d0=texture2D(tDepth,vUv).r;
     if(aoOn>.5&&d0<.9999&&linZ(d0)<90.){
       float z=linZ(d0);float rad=clamp(28./z,2.,22.)*kk;float occ=0.;
-      float rot=hash(px)*6.2832;
+      float rot=mix(hash(px),bayer(px),farKeep)*6.2832;
       for(int i=0;i<16;i++){if(float(i)>=aoN)break;
         float fi=(float(i)+.5)/aoN;float a=rot+float(i)*2.39996;
         vec2 o=vec2(cos(a),sin(a))*sqrt(fi)*rad/res;
         float dz=z-linZ(texture2D(tDepth,vUv+o).r);
         occ+=step(.03,dz)*step(dz,.6)*(1.-dz/.6);
       }
-      float ao=1.-.6*occ/aoN;
+      float ao=1.-.6*occ/aoN*(1.-farKeep*smoothstep(40.,90.,z));   // R5 G1: no AO on the far town (it stippled the walls)
       c*=mix(1.,ao,smoothstep(0.,.5,1.-l));
       l=dot(c,vec3(.3,.59,.11));
     }
@@ -67,7 +68,7 @@ void main(){
     vec3 smog=mix(vec3(.16,.17,.22),vec3(.18,.145,.095),smoothstep(6.,26.,L));vec3 mc=mix(smog,vec3(.62,.44,.24),clamp(warm,0.,1.)*.4)*(.85+.3*nz)*(1.-.3*smoothstep(16.,36.,L));
     if(dd<.9999)c*=mix(1.,.5,smoothstep(10.,25.,L)*smoothstep(.45,.8,rd.y));   // far masses seen from below sink into the sky instead of showing as pale sheets
     {float fw=smoothstep(10.,30.,L)*(dd<.9999?1.:0.)*(1.-smoothstep(.45,.8,rd.y))*fk*(1.-farKeep);if(fw>0.){vec2 o1=vec2(3.,0.)/res*kk,o2=vec2(0.,3.)/res*kk;
-      vec3 nb=(pow(max(texture2D(tDiffuse,vUv+o1).rgb*exposure,0.),vec3(1./2.2))+pow(max(texture2D(tDiffuse,vUv-o1).rgb*exposure,0.),vec3(1./2.2))+pow(max(texture2D(tDiffuse,vUv+o2).rgb*exposure,0.),vec3(1./2.2))+pow(max(texture2D(tDiffuse,vUv-o2).rgb*exposure,0.),vec3(1./2.2)))*.25;
+      vec3 nb=(pow(max(TD0(vUv+o1)*exposure,0.),vec3(1./2.2))+pow(max(TD0(vUv-o1)*exposure,0.),vec3(1./2.2))+pow(max(TD0(vUv+o2)*exposure,0.),vec3(1./2.2))+pow(max(TD0(vUv-o2)*exposure,0.),vec3(1./2.2)))*.25;
       vec3 lw=vec3(.3,.59,.11);float y0=dot(c,lw),y1=y0+clamp(dot(c-nb,lw),-.06,.06)*0.*fw;y1=min(max(mix(y1,(y1-.22)*8.+.22,fw),0.),y0*1.5+.03);c*=clamp(y1/max(y0,.004),0.,3.);}}
     c=mix(c,mc,min(clamp(fm,0.,.8),(dd<.9999?mix(.8,.15,smoothstep(6.,22.,L))*fk:.8)));
     c*=mix(1.,dd<.9999?mix(1.,.92,fk*(1.-farKeep)):1.,smoothstep(12.,34.,L));
@@ -88,7 +89,7 @@ void main(){
       c+=vec3(1.,.66,.34)*min(sh*coneK*mist,.3);}
     l=dot(c,vec3(.3,.59,.11));
   }
-  if(farKeep>0.){float y0=dot(c,vec3(.3,.59,.11));float ys=max((y0-.11)*1.45+.11,y0*.45);c*=mix(1.,clamp(ys/max(y0,.003),.45,1.7),farKeep);l=dot(c,vec3(.3,.59,.11));}   // R4 P1: night contrast over the roofs (walls darken, snow and glow lift)
+  if(farKeep>0.){float y0=dot(c,vec3(.3,.59,.11));float ys=max((y0-.11)*1.45+.11,y0*.72);c*=mix(1.,clamp(ys/max(y0,.003),.72,1.6),farKeep);l=dot(c,vec3(.3,.59,.11));}   // R4 P1: night contrast over the roofs (walls darken, snow and glow lift)
   vec3 tint=mix(vec3(.74,.84,1.),vec3(1.12,.95,.72),smoothstep(.06,.42,l));
   vec3 sep=vec3(l)*tint;
   float red=clamp((c.r-max(c.g,c.b))*1.8,0.,1.);
@@ -110,20 +111,20 @@ void main(){
     c=mix(c,vec3(lq)*mix(vec3(.95,.98,1.04),vec3(1.06,.97,.85),inside),danger*.4);
     // 8: film finish (medium+): halation round hot lights, soft period grade, gentle extra vignette, finer animated grain
     if(finish>.5){
-      if(bloomW>0.){c+=texture2D(tBloomB,vUv).rgb*vec3(1.,.38,.16)*.1;}
+      if(bloomW>0.){vec3 hh=texture2D(tBloomB,vUv).rgb*vec3(1.,.38,.16)*.1*(1.-.7*farKeep);hh=mix(hh,vec3(dot(hh,vec3(.33))),farKeep*.6);c+=hh;}
       c=mix(c,c*c*(3.-2.*c),.12);
       c=max(c+vec3(.006,.008,.012)*(1.-lq),0.);
       vec2 qq=(vUv-.5)*vec2(1.,.8);c*=1.-.22*smoothstep(.25,.75,length(qq)*1.35);
       float gs=floor(time*30.);vec2 g1=px+gs*vec2(37.,17.);
       float gn=(hash(g1)+hash(g1*1.7+11.)+hash(g1*.6+5.))/3.-.5;
-      c+=gn*(.05-lq*.03)*(1.-photo)*(1.-.6*farKeep);
+      c+=gn*(.05-lq*.03)*(1.-photo)*(1.-farKeep);
     }
   }
   c+=vec3(1.,.97,.9)*flash;
   c+=vec3(.026,.03,.04)*(1.-smoothstep(0.,.16,l))*(1.-photo);
   vec2 gp=floor(px)+floor(time*24.)*vec2(17.,31.);
-  c+=(hash(gp)-.5)*(.035-l*.015+photo*.05)*(1.-.6*farKeep);
-  c+=(bayer(px)-.5)/64.;
+  c+=(hash(gp)-.5)*(.035-l*.015+photo*.05)*(1.-farKeep);
+  c+=(bayer(px)-.5)/64.*(1.-.75*farKeep);
   c*=1.-fade;
   gl_FragColor=vec4(c,1.);
 }`;
@@ -131,7 +132,7 @@ void main(){
 const BVS = `varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`;
 const BRIGHT_FS = `precision highp float;uniform sampler2D tex;uniform float exposure;varying vec2 vUv;
 void main(){vec2 e=vec2(1.)/vec2(textureSize(tex,0));vec3 a=vec3(0.);
-  for(int i=0;i<4;i++){vec2 o=(vec2(float(i&1),float(i>>1))-.5)*e*2.;vec3 s=pow(max(texture2D(tex,vUv+o).rgb*exposure,0.),vec3(1./2.2));float y=dot(s,vec3(.3,.59,.11));float w=smoothstep(.06,.30,(s.r-s.b)/(y+.08));a+=s*max(y-.56,0.)/(y+.01)*w*4.0;}
+  for(int i=0;i<4;i++){vec2 o=(vec2(float(i&1),float(i>>1))-.5)*e*2.;vec3 s=pow(max(min(texture2D(tex,vUv+o).rgb,vec3(1.))*exposure,0.),vec3(1./2.2));float y=dot(s,vec3(.3,.59,.11));float w=smoothstep(.06,.30,(s.r-s.b)/(y+.08));a+=s*max(y-.56,0.)/(y+.01)*w*4.0;}
   gl_FragColor=vec4(a*.25,1.);}`;
 const BLUR_FS = `precision highp float;uniform sampler2D tex;uniform vec2 dir;varying vec2 vUv;
 void main(){vec3 a=texture2D(tex,vUv).rgb*.227;
@@ -153,7 +154,8 @@ export function createPost(canvas) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   const lin = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter };
-  let rt = null, rt2 = null, bA, bB, bC, bD, smaa = null;
+  let rt = null, rt2 = null, rtF = null, bA, bB, bC, bD, smaa = null;
+  const FLOAT_OK = renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float');
   const uniforms = {
     tDiffuse: { value: null }, tDepth: { value: null }, cn: { value: 0.05 }, cf: { value: 200 }, res: { value: new THREE.Vector2(RES_W, RES_H) }, time: { value: 0 },
     exposure: { value: 1 }, raw: { value: /[?&](raw|nograde)/.test(location.search) ? 1 : 0 }, flash: { value: 0 }, fade: { value: 0 }, color: { value: 0 }, photo: { value: 0 }, danger: { value: 0 }, invProj: { value: new THREE.Matrix4() }, camWorld: { value: new THREE.Matrix4() }, mist: { value: 1 }, lampPos: { value: [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector3(0, -99, 0)) },
@@ -180,6 +182,7 @@ export function createPost(canvas) {
     const sw = Math.round(RES_W * c.scale * c.dpr), sh = Math.round(RES_H * c.scale * c.dpr), r = { cfg: c, W, H };
     r.rt = new THREE.WebGLRenderTarget(sw, sh, { ...lin, samples: c.samples }); r.rt.depthTexture = new THREE.DepthTexture(sw, sh);
     r.rt2 = mkRT(W, H, { depthBuffer: false });
+    if (FLOAT_OK) { r.rtF = new THREE.WebGLRenderTarget(sw, sh, { ...lin, samples: c.samples, type: THREE.HalfFloatType }); r.rtF.depthTexture = new THREE.DepthTexture(sw, sh); }   // R5 G1: over the town the scene target is half float (an 8 bit linear target bands in the dark sky, and the dither that hid it was the grain)
     r.bA = mkRT(sw / 4, sh / 4); r.bB = mkRT(sw / 4, sh / 4); r.bC = mkRT(sw / 8, sh / 8); r.bD = mkRT(sw / 8, sh / 8);
     if (c.smaa) { r.smaa = new SMAAPass(W, H); r.smaa.renderToScreen = true; }
     return r;
@@ -188,7 +191,7 @@ export function createPost(canvas) {
     const S = sets[q] || (sets[q] = mkSet(LV[q] ? q : 'medium'));
     cfg = S.cfg; W = S.W; H = S.H;
     if (renderer.domElement.width !== W || renderer.domElement.height !== H) renderer.setSize(W, H, false);
-    ({ rt, rt2, bA, bB, bC, bD } = S); smaa = S.smaa || null;
+    ({ rt, rt2, bA, bB, bC, bD } = S); rtF = S.rtF || null; smaa = S.smaa || null;
     uniforms.tDiffuse.value = rt.texture; uniforms.tDepth.value = rt.depthTexture; uniforms.res.value.set(W, H);
     uniforms.tBloomA.value = bA.texture; uniforms.tBloomB.value = bD.texture;
     uniforms.aoOn.value = cfg.ao; uniforms.aoN.value = cfg.aoN; uniforms.bloomS.value = cfg.bloomS; uniforms.bloomW.value = cfg.bloomW; uniforms.volOn.value = cfg.vol; uniforms.coneK.value = cfg.coneK; uniforms.finish.value = cfg.finish;
@@ -202,13 +205,16 @@ export function createPost(canvas) {
   return {
     renderer, uniforms, setLevel, get cfg() { return cfg; }, pre: null,
     // a 16x9 target with the same format / MSAA / depth texture as the level's scene target (for prewarming first draws without paying for full-size pixels)
-    tinyTarget(q) { const t = new THREE.WebGLRenderTarget(16, 9, { ...lin, samples: LV[q].samples }); t.depthTexture = new THREE.DepthTexture(16, 9); return t; },   // pre(renderer, scene, camera): runs before the main scene pass (puddle reflection)
+    get floating() { return !!rtF && uniforms.farKeep.value > .01; }, floatOK: FLOAT_OK,
+    tinyTarget(q, f = false) { const t = new THREE.WebGLRenderTarget(16, 9, { ...lin, samples: LV[q].samples, ...(f ? { type: THREE.HalfFloatType } : {}) }); t.depthTexture = new THREE.DepthTexture(16, 9); return t; },   // pre(renderer, scene, camera): runs before the main scene pass (puddle reflection)
     render(scene, camera) {
       uniforms.invProj.value.copy(camera.projectionMatrixInverse); uniforms.camWorld.value.copy(camera.matrixWorld); uniforms.cn.value = camera.near; uniforms.cf.value = camera.far;
       if (this.pre) this.pre(renderer, scene, camera);
-      renderer.setRenderTarget(rt); renderer.render(scene, camera);
+      const tg = rtF && uniforms.farKeep.value > .01 ? rtF : rt;
+      uniforms.tDiffuse.value = tg.texture; uniforms.tDepth.value = tg.depthTexture;
+      renderer.setRenderTarget(tg); renderer.render(scene, camera);
       if (cfg.bloomW > 0) {
-        brightU.tex.value = rt.texture; renderer.setRenderTarget(bA); renderer.render(brightS, oc);
+        brightU.tex.value = tg.texture; renderer.setRenderTarget(bA); renderer.render(brightS, oc);
         blur(bA, bB, true); blur(bB, bA, false);
         blur(bA, bC, true); blur(bC, bD, false); blur(bD, bC, true); blur(bC, bD, false);
       }

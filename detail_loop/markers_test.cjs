@@ -3,9 +3,12 @@ const {chromium}=require(process.env.PW||'/opt/node-tools/node_modules/playwrigh
 const port=process.argv[2]||5206, shots=process.argv[3]||'/tmp';
 (async()=>{const b=await chromium.launch();
 const p=await b.newPage({viewport:{width:960,height:540}});
-p.on('pageerror',e=>console.log('PAGEERR',e.message));
+p.on('pageerror',e=>console.log('PAGEERR',e.message));p.on('crash',()=>console.log('PAGE CRASH'));p.on('close',()=>console.log('page closed'));b.on('disconnected',()=>console.log('browser disconnected'));
 await p.goto(`http://localhost:${port}/?debug`);await p.waitForFunction(()=>window.__snd&&window.__snd.ready,null,{timeout:180000});
-let fails=0; const ok=(c,m)=>{console.log(c?'PASS':'FAIL',m);if(!c)fails++;};
+let fails=0;
+// poll a page-side condition (swiftshader frame rates vary: a fixed wait made 'inside room: tree marker works' flaky); resolves true/false after at most `ms`
+const until=async(fn,arg,ms=9000)=>{const t0=Date.now();let v=false;while(Date.now()-t0<ms){v=await p.evaluate(fn,arg);if(v)return v;await p.waitForTimeout(250);}return v;};
+const ok=(c,m)=>{console.log(c?'PASS':'FAIL',m);if(!c)fails++;};
 await p.evaluate(()=>{__snd.start();});await p.waitForTimeout(2500);
 {const st=await p.evaluate(()=>[__snd.G.state,__snd.mk.on,__snd.mk.debug().every(m=>m.a===0&&!m.want),document.getElementById('hud').hidden]);
  console.log('opening state',JSON.stringify(st));ok(st[0]==='opening'&&st[1]===false&&st[2],'markers off while opening runs');
@@ -41,9 +44,9 @@ await face(0.9,-1.3,0,2.9,0.9,1.5,2200);
 await face(1.8,-0.9,0,1.8,1.4,0.32,900);
 {const r=await p.evaluate(()=>({hit:__snd.G.hitObj&&__snd.G.hitObj.userData.action,prompt:!document.getElementById('prompt').hidden}));console.log('outside at curtain',JSON.stringify(r));ok(r.hit!=='hide'&&!r.prompt,'outside at window: no curtain hide prompt');await p.screenshot({path:`${shots}/mk_window_out.png`});}
 await face(1.8,1.5,0,1.8,1.4,0.32,900);
-ok(await p.evaluate(()=>__snd.G.hitObj&&__snd.G.hitObj.userData.action==='hide'),'inside room: curtain hide works');
+ok(await until(()=>__snd.G.hitObj&&__snd.G.hitObj.userData.action==='hide'),'inside room: curtain hide works');
 await face(2.9,3.6,0,2.9,0.5,1.5,2200);
-ok(await p.evaluate(()=>__snd.mk.debug().some(m=>m.label==='クリスマスツリー'&&m.want&&m.a>0.9)),'inside room: tree marker works');
+ok(await until(()=>__snd.mk.debug().some(m=>m.label==='クリスマスツリー'&&m.want&&m.a>0.9)),'inside room: tree marker works');
 await p.screenshot({path:`${shots}/mk_window_in.png`});
 // ---- occluded marker: other side of the wall (dining mantel note clue 1, wall at x~10.6)
 await face(11.4,1.3,0,10.45,1.42,1.3);
@@ -75,9 +78,10 @@ for(const [i,a] of names){try{res.push(await p.evaluate(async(i)=>{const S=__snd
     if(dist>2.0)continue;const got=S.G.hitObj===m;
     if(!blocked){cl++;if(got)clearOk++;}else{bl++;if(!got)blockOk++;}
   }
-  return {a:m.userData.action,l:m.userData.label,cl,clearOk,bl,blockOk};},i));}catch(e){console.log('ERR',a,e.message.slice(0,80));}}
+  return {a:m.userData.action,l:m.userData.label,cl,clearOk,bl,blockOk};},i));}catch(e){console.log('ERR',a,e.message.slice(0,80));fails++;if(/closed|crash|Target/.test(e.message))break;}}
 let bad=0;for(const r of res){const good=r.clearOk>0||r.cl===0, blk=r.blockOk===r.bl;if(!good||!blk){bad++;console.log('  ',JSON.stringify(r));}}
 console.log(`interactables tested: ${res.length}; clear samples usable somewhere: ${res.filter(r=>r.clearOk>0).length}; with clear sample but never usable: ${res.filter(r=>r.cl>0&&!r.clearOk).length}; blocked samples used: ${res.reduce((s,r)=>s+(r.bl-r.blockOk),0)}/${res.reduce((s,r)=>s+r.bl,0)}`);
+ok(!process.env.SKIPLOOP?res.length===names.length:true,`all ${names.length} interactables were tested (${res.length}); a browser/page error counts as a failure`);
 ok(res.every(r=>r.blockOk===r.bl),'no interactable usable through a wall');
 ok(res.every(r=>r.cl===0||r.clearOk>0),'every interactable usable from a clear spot');
 console.log(JSON.stringify(res.map(r=>[r.a,r.cl,r.clearOk,r.bl,r.blockOk])));
