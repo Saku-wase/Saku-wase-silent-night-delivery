@@ -9,7 +9,7 @@ const FS = `
 precision highp float;
 uniform sampler2D tDiffuse;uniform sampler2D tDepth;uniform float cn;uniform float cf;uniform vec2 res;uniform float time;
 uniform mat4 invProj;uniform mat4 camWorld;uniform float mist;uniform vec3 lampPos[6];uniform float flash;uniform float fade;uniform float exposure;uniform float raw;uniform float color;uniform float photo;uniform float danger;
-uniform float aoOn;uniform float aoN;uniform float bloomS;uniform float bloomW;uniform float volOn;uniform sampler2D tBloomA;uniform sampler2D tBloomB;uniform float coneK;uniform float finish;
+uniform float farKeep;uniform float aoOn;uniform float aoN;uniform float bloomS;uniform float bloomW;uniform float volOn;uniform sampler2D tBloomA;uniform sampler2D tBloomB;uniform float coneK;uniform float finish;
 varying vec2 vUv;
 const float BY[16]=float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
 float bayer(vec2 p){int x=int(mod(p.x,4.));int y=int(mod(p.y,4.));return (BY[x+y*4]+.5)/16.;}
@@ -35,7 +35,7 @@ void main(){
   float l=dot(c,vec3(.3,.59,.11));
   {
     float d0=texture2D(tDepth,vUv).r;
-    if(aoOn>.5&&d0<.9999){
+    if(aoOn>.5&&d0<.9999&&linZ(d0)<90.){
       float z=linZ(d0);float rad=clamp(28./z,2.,22.)*kk;float occ=0.;
       float rot=hash(px)*6.2832;
       for(int i=0;i<16;i++){if(float(i)>=aoN)break;
@@ -55,7 +55,8 @@ void main(){
     vec4 vp=invProj*vec4(vUv*2.-1.,min(dd,.99999)*2.-1.,1.);vp/=vp.w;
     vec3 wp=(camWorld*vec4(vp.xyz,1.)).xyz;
     if(dd<.9999&&wp.y<.6){float gp=0.;for(int i=0;i<6;i++){vec3 dl=wp-lampPos[i];float hd=dot(dl.xz,dl.xz);gp+=step(0.,lampPos[i].y)*(exp(-hd/.9)*.8+exp(-hd/4.5)*.45);}gp*=1.-smoothstep(.25,.6,wp.y);float nr=(1.-smoothstep(1.5,10.,length(wp-cp)))*(1.-smoothstep(.25,.6,wp.y));c=c*(1.+.3*nr*vec3(1.,.92,.8))+vec3(.02,.017,.013)*nr*mist;{float gk=1.-smoothstep(10.,26.,length(wp-cp));c=c*(1.+gp*gk*vec3(1.5,1.05,.5))+vec3(.55,.3,.12)*gp*gk*.06*mist;}}
-    vec3 rd=wp-cp;float L=min(length(rd),40.);rd=normalize(rd);vec3 pe=cp+rd*L;
+    vec3 rd=wp-cp;float Lr=length(rd);float L=min(Lr,40.);rd=normalize(rd);float fk=1.-farKeep*smoothstep(40.,110.,Lr);   // farKeep: the far town (cityscape.js) is seen over the roofs: no street-level crush / mist on it
+    vec3 pe=cp+rd*L;
     float k=0.9,dy=pe.y-cp.y;
     float hs=abs(k*dy)<.01?exp(-k*cp.y):exp(-k*cp.y)*(1.-exp(-k*dy))/(k*dy);
     vec3 pm=cp+rd*L*.5;vec2 np=pm.xz*.28+vec2(time*.05,time*.02);
@@ -65,11 +66,11 @@ void main(){
     float warm=0.;for(int i=0;i<6;i++){vec3 dl=pm-lampPos[i];warm+=exp(-dot(dl,dl)/(5.5+0.))+.15*exp(-dot(dl,dl)/60.)*step(0.,lampPos[i].y);}
     vec3 smog=mix(vec3(.16,.17,.22),vec3(.18,.145,.095),smoothstep(6.,26.,L));vec3 mc=mix(smog,vec3(.62,.44,.24),clamp(warm,0.,1.)*.4)*(.85+.3*nz)*(1.-.3*smoothstep(16.,36.,L));
     if(dd<.9999)c*=mix(1.,.5,smoothstep(10.,25.,L)*smoothstep(.45,.8,rd.y));   // far masses seen from below sink into the sky instead of showing as pale sheets
-    {float fw=smoothstep(10.,30.,L)*(dd<.9999?1.:0.)*(1.-smoothstep(.45,.8,rd.y));if(fw>0.){vec2 o1=vec2(3.,0.)/res*kk,o2=vec2(0.,3.)/res*kk;
+    {float fw=smoothstep(10.,30.,L)*(dd<.9999?1.:0.)*(1.-smoothstep(.45,.8,rd.y))*fk;if(fw>0.){vec2 o1=vec2(3.,0.)/res*kk,o2=vec2(0.,3.)/res*kk;
       vec3 nb=(pow(max(texture2D(tDiffuse,vUv+o1).rgb*exposure,0.),vec3(1./2.2))+pow(max(texture2D(tDiffuse,vUv-o1).rgb*exposure,0.),vec3(1./2.2))+pow(max(texture2D(tDiffuse,vUv+o2).rgb*exposure,0.),vec3(1./2.2))+pow(max(texture2D(tDiffuse,vUv-o2).rgb*exposure,0.),vec3(1./2.2)))*.25;
       vec3 lw=vec3(.3,.59,.11);float y0=dot(c,lw),y1=y0+clamp(dot(c-nb,lw),-.06,.06)*0.*fw;y1=min(max(mix(y1,(y1-.22)*8.+.22,fw),0.),y0*1.5+.03);c*=clamp(y1/max(y0,.004),0.,3.);}}
-    c=mix(c,mc,min(clamp(fm,0.,.8),(dd<.9999?mix(.8,.15,smoothstep(6.,22.,L)):.8)));
-    c*=mix(1.,dd<.9999?.92:1.,smoothstep(12.,34.,L));
+    c=mix(c,mc,min(clamp(fm,0.,.8),(dd<.9999?mix(.8,.15,smoothstep(6.,22.,L))*fk:.8)));
+    c*=mix(1.,dd<.9999?mix(1.,.92,fk):1.,smoothstep(12.,34.,L));
     if(volOn>.5){float sl=min(L,30.);float sh=0.;float ds=sl/12.;float j0=hash(px+time)*ds;
       for(int s=0;s<12;s++){float t=j0+float(s)*ds;vec3 p=cp+rd*t;
         float n3=.55+.9*(.5+.5*sin(p.x*.9+time*.07)*sin(p.z*1.1-time*.05)*sin(p.y*.8+1.3));
@@ -153,7 +154,7 @@ export function createPost(canvas) {
   const uniforms = {
     tDiffuse: { value: null }, tDepth: { value: null }, cn: { value: 0.05 }, cf: { value: 200 }, res: { value: new THREE.Vector2(RES_W, RES_H) }, time: { value: 0 },
     exposure: { value: 1 }, raw: { value: /[?&](raw|nograde)/.test(location.search) ? 1 : 0 }, flash: { value: 0 }, fade: { value: 0 }, color: { value: 0 }, photo: { value: 0 }, danger: { value: 0 }, invProj: { value: new THREE.Matrix4() }, camWorld: { value: new THREE.Matrix4() }, mist: { value: 1 }, lampPos: { value: [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector3(0, -99, 0)) },
-    aoOn: { value: 1 }, aoN: { value: 8 }, bloomS: { value: 1 }, bloomW: { value: 0 }, volOn: { value: 0 }, coneK: { value: 15 }, finish: { value: 1 }, tBloomA: { value: null }, tBloomB: { value: null },
+    aoOn: { value: 1 }, farKeep: { value: 0 }, aoN: { value: 8 }, bloomS: { value: 1 }, bloomW: { value: 0 }, volOn: { value: 0 }, coneK: { value: 15 }, finish: { value: 1 }, tBloomA: { value: null }, tBloomB: { value: null },
   };
   const mk = (fs, u) => { const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ vertexShader: BVS, fragmentShader: fs, uniforms: u, depthTest: false, depthWrite: false })); const sc = new THREE.Scene(); sc.add(q); sc.userData.m = q.material; return sc; };
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, uniforms }));

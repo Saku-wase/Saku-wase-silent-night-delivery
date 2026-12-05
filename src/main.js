@@ -24,6 +24,7 @@ import { buildStage, TUT_START } from './stage.js';
 import { createFlythrough } from './flythrough.js';
 import { createDread } from './dread.js';
 import { createOpening } from './opening.js';
+import { createCityscape, cityFogDensity, cityK, CITY_FOG } from './cityscape.js';
 import { roofSnow } from './roofsnow.js';
 import { createMenus, sensOf, stepOfSens } from './menus.js';
 
@@ -65,6 +66,13 @@ const skyFill = new THREE.HemisphereLight(0x405880, 0x1a1208, 0.6); scene.add(sk
   const g = new THREE.Mesh(new THREE.CircleGeometry(125, 48), new THREE.MeshBasicMaterial({ color: 0x161d2c, fog: false, side: THREE.DoubleSide, depthWrite: false })); g.rotation.x = -Math.PI / 2; g.position.y = -0.3; g.name = 'cineGround'; g.renderOrder = -12; g.visible = false; scene.add(g); ext.cineGround = g;
 }
 const puddles = createPuddles(scene, [moon, skyFill, ...ext.lamps]);
+// the far town (src/cityscape.js): shown only above the roofs (camera y > 5) in the opening, the title roof shot and on the roof; generated outside the built map's bounds + a margin
+const FOG0 = { d: fogOut.density, c: fogOut.color.clone() };
+const city = (() => {
+  const boxes = [], bb = new THREE.Box3(), skip = new Set([ext.sky, ext.skyLid, ext.cineGround, stage.skyline.group, ext.snow, puddles.mesh]);
+  for (const o of scene.children) { if (skip.has(o) || o.isLight || o.isCamera) continue; o.traverse((m) => { if (!m.isMesh) return; bb.setFromObject(m); if (m.name === 'snowDust' || bb.isEmpty() || bb.max.x - bb.min.x > 250 || bb.max.z - bb.min.z > 250) return; boxes.push([bb.min.x, bb.min.z, bb.max.x, bb.max.z]); }); }
+  return createCityscape({ scene, moon, skyFill, boxes, resY: () => post.uniforms.res.value.y });
+})();
 
 // ---- zone culling (stage.js): only the part of the long route near the player is drawn. Lights are never touched (the program key must not change).
 const _laneItems = [];
@@ -91,8 +99,9 @@ const _cg = { x: 0, z: 0 };
 function updateZones(force) {
   const px = camera.position.x, pz = camera.position.z, outside = G.phase !== 'inside';
   const cine = G.state === 'opening', far = outside && (px < -22 || (cine && camera.position.y > 6));   // the opening cinematic flies high over the whole town: treated like the long route (sky never writes depth) with a wider draw radius
-  const lanePVS = cine || px >= -21.4 || (px > -36 && pz > -20 && pz < 14);
-  const R2 = 46 * 46;
+  const cityOn = outside && G.state !== 'epilogue' && camera.position.y > 5, ck = outside && G.state !== 'epilogue' ? cityK(camera.position.y) : 0;   // above the roofs: the whole built map + the far town
+  const lanePVS = cine || cityOn || px >= -21.4 || (px > -36 && pz > -20 && pz < 14);
+  const R2 = (cityOn ? 150 : 46) ** 2;
   let gx = 0, gz = 0;   // opening cinematic: also draw what the camera is looking at (the ground point under the view direction), not only what is near it
   if (cine) { camera.getWorldDirection(_cd); const k = _cd.y < -0.05 ? Math.min(150, -camera.position.y / _cd.y) : 60; gx = px + _cd.x * k; gz = pz + _cd.z * k; }
   for (const it of _laneItems) {
@@ -101,12 +110,17 @@ function updateZones(force) {
     it.o.visible = v && it.o.userData.want !== false;   // gameplay-hidden roots (the No. 28 ladder) carry userData.want = false and must never be re-shown by culling
   }
   _cg.x = gx; _cg.z = gz;
-  for (const ch of stage.chunks) ch.group.visible = cine ? CINE_CHUNKS(ch, px, pz) : ch.vis(px, pz);
+  for (const ch of stage.chunks) ch.group.visible = cityOn || (cine ? CINE_CHUNKS(ch, px, pz) : ch.vis(px, pz));
   puddles.mesh.visible = outside && px > -25 && pz > -20 && pz < 14;
   if (outside) { ext.sky.position.x = px; ext.sky.position.z = pz; } else { ext.sky.position.x = 3; ext.sky.position.z = -5; }
-  ext.cineGround.visible = cine && camera.position.y > 5; { const hi = !(cine && camera.position.y > 7); for (const n of ['skylineBlocks', 'skyHaze']) { const sb = stage.skyline.group.getObjectByName(n); if (sb) sb.visible = hi; } }   // the flat backdrop stays out of the cinematic's high part (smog hides the far town instead) ext.cineGround.position.x = px; ext.cineGround.position.z = pz;
+  ext.cineGround.visible = cine && camera.position.y > 5 && !cityOn; { const hi = !cityOn && !(cine && camera.position.y > 7); for (const n of ['skylineBlocks', 'skyHaze']) { const sb = stage.skyline.group.getObjectByName(n); if (sb) sb.visible = hi; } }   // the flat backdrop stays out of the cinematic's high part (smog hides the far town instead) ext.cineGround.position.x = px; ext.cineGround.position.z = pz;
   ext.skyLid.position.x = ext.sky.position.x; ext.skyLid.position.z = ext.sky.position.z;
-  stage.skyline.group.position.set(ext.sky.position.x, 0, ext.sky.position.z); stage.skyline.setMode(far, outside);   // silhouettes / moon / haze follow the sky and share its depth rule
+  ext.sky.visible = ext.skyLid.visible = !cityOn;   // the town's own dome replaces the 80 m sky cylinder
+  stage.skyline.group.position.set(ext.sky.position.x, cityOn ? camera.position.y - 1.65 : 0, ext.sky.position.z); stage.skyline.setMode(far || cityOn, outside);   // (moon stays at the same elevation as seen from the street)
+  city.group.visible = cityOn; city.U.uRho.value = 0.012 * Math.pow(40, 1 - ck);   // fades in with the fog: nothing pops at y = 5
+  post.uniforms.farKeep.value = ck;
+  { const nr = cityOn ? 0.3 : 0.05, fr = cityOn ? 1700 : 200; if (camera.near !== nr || camera.far !== fr) { camera.near = nr; camera.far = fr; camera.updateProjectionMatrix(); } }
+  if (scene.fog === fogOut) { fogOut.density = ck > 0 ? cityFogDensity(camera.position.y, ck) : FOG0.d; fogOut.color.copy(FOG0.c); if (ck > 0) fogOut.color.lerp(CITY_FOG.color, ck); }   // silhouettes / moon / haze follow the sky and share its depth rule
   // on the long route the sky must not write depth: the post pass would put lamp mist on it and the lit shafts read as grey slabs hanging in the sky
   { ext.sky.material.depthWrite = !far; ext.skyLid.material.depthWrite = !far; ext.sky.renderOrder = ext.skyLid.renderOrder = far ? -10 : 0; }
   // post-process lamp glow: the 6 slots follow the nearest lamps while out on the long route (stable slots: only the ones that fell out of range are reassigned)
@@ -911,6 +925,8 @@ child.onStir = () => { if (child.stirs === 1) radio('……待て。動くな。
 // ---------- loop ----------
 const flick = (t, k) => Math.sin(t * k) * 0.5 + Math.sin(t * k * 2.37 + 1.3) * 0.3 + Math.sin(t * k * 5.1) * 0.2;
 let last = performance.now();
+// draw-call budget: small interior props (< 1.3 m, e.g. mantel clutter, candle, the armchair) no longer render into the two shadow-casting point lights' cube faces (their shadows are invisible at this size)
+propsLoaded.then(() => interior.traverse(o => { if (o.isMesh && !o.isSkinnedMesh && o.castShadow && Math.max(...new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3()).toArray()) < 1.3) o.castShadow = false; }));
 function frame(now) {
   requestAnimationFrame(frame);
   if (G.state === 'paused') { if (_pauseRedraw <= 0) { pauseTick(Math.min(0.1, (now - last) / 1000)); last = now; return; } _pauseRedraw--; }   // paused: the last frame stays on screen
@@ -1061,7 +1077,7 @@ function frame(now) {
   A.voiceUpdate(dt, child, player, camera, G.phase === 'inside' && (G.state === 'play' || G.state === 'caught_anim'));
   autoTune(dt, G.state === 'play');
   post.uniforms.time.value = t; puddles.update(t, scene.fog);
-  updateZones();
+  updateZones(); city.update(camera, t, _lift, post.uniforms.exposure.value);
   if (G.state === 'title') dread.afterZones();
   post.render(scene, camera);
 }
@@ -1117,7 +1133,7 @@ const prewarmed = Promise.all([propsLoaded, vmLoaded]).then(() => { texPass(); r
 
 if (DEBUG) { window.__snd = {   // scripts wait for __snd.ready (set once everything is prewarmed) so they start on a settled page
     voiceDebug: A.voiceDebug, voiceTrigger: A.voiceTrigger, voiceRender: A.voiceRender, G, interior, farList: () => _far, player, child, vm, level, camera, renderer: post.renderer, scene,
-    post, fly, opening, ready: false, start(o = {}) { startGame(o); }, prewarmMs: () => prewarm.ms,
+    post, fly, opening, city, ready: false, start(o = {}) { startGame(o); }, prewarmMs: () => prewarm.ms,
     tp(x, z, yaw = 0, y) { player.place(x, z, yaw, y ?? (player.pos.y)); },
     caught, finish, startRoof, startClimb, enterHide, hides: level.hides, inside() { G.state = 'descend'; G.descT = 2.1; },
     reset(cp) { resetWorld(!!cp); }, readClue, chooseGift, openLedger, closeLedger, CLUES, startEpilogue, epilogueFrame,
