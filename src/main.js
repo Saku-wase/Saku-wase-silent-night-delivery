@@ -5,7 +5,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { buildLevel, FL2, roomAt, ROOMS } from './level.js';
 import { installGi, bakeIrradiance, GI } from './gi.js';
-import { buildExterior, START, roofY, CHIMNEY } from './exterior.js';
+import { buildExterior, START, roofY, CHIMNEY, RIDGE_Y, RIDGE_Z } from './exterior.js';
 import { createPlayer } from './player.js';
 import { createChild } from './child.js';
 import { createPost, RES_W, RES_H } from './post.js';
@@ -305,7 +305,7 @@ addEventListener('blur', () => { player.keys = {}; G.eHeld = false; });
 document.addEventListener('mousemove', (e) => {
   const locked = document.pointerLockElement === canvas || (DEBUG && e.buttons);
   if (G.state === 'climb' && locked) { G.lookYaw = Math.max(-1.22, Math.min(1.22, G.lookYaw - e.movementX * player.sens)); G.lookPitch = Math.max(-1.2, Math.min(0.5, G.lookPitch - e.movementY * player.sens * (player.invertY ? -1 : 1))); return; }
-  if (G.state === 'roof' && locked) { G.lookYaw = Math.max(-1.2, Math.min(1.2, G.lookYaw - e.movementX * player.sens)); G.lookPitch = Math.max(-0.7, Math.min(0.7, G.lookPitch - e.movementY * player.sens * (player.invertY ? -1 : 1))); return; }
+  if (G.state === 'roof' && locked) { const ly = G.roofFree ? Math.PI : 1.2; G.lookYaw = Math.max(-ly, Math.min(ly, G.lookYaw - e.movementX * player.sens)); G.lookPitch = Math.max(-0.7, Math.min(0.7, G.lookPitch - e.movementY * player.sens * (player.invertY ? -1 : 1))); return; }
   if (G.state !== 'play') return;
   if (locked) player.look(e.movementX || 0, e.movementY || 0);
 });
@@ -708,6 +708,7 @@ const ROOF_PATH = [
   { x: 3.0, y: roofY(0.6) + 1.5, z: 0.6, yaw: Math.PI - 0.3, pitch: 0.12, t: 1.4 },
   { x: 1.8, y: roofY(1.5) + 1.45, z: 1.5, yaw: 2.2, pitch: 0.05, t: 3.6 },
   { x: 1.75, y: roofY(2.3) + 1.45, z: 2.3, yaw: Math.PI / 2 + 0.25, pitch: 0.28, t: 5.8 },
+  { x: 1.9, y: RIDGE_Y + 0.13 + 1.6, z: RIDGE_Z, yaw: Math.PI, pitch: 0.03, t: 9.0 },   // up on the ridge: eye 10.1 m, above the neighbours' slopes, so the far town shows to the south, south-west and east
 ];
 const LAD = ext.ladder, L_TOP = { y: 6.3, z: -0.45 }, L_LEN = Math.hypot(L_TOP.y, L_TOP.z - (-1.55)), L_ANG = Math.atan2(L_TOP.z + 1.55, L_TOP.y);
 const L_AX = [Math.cos(L_ANG), Math.sin(L_ANG)], L_N = [Math.sin(L_ANG), -Math.cos(L_ANG)];   // (y,z) of the ladder axis and the normal away from the wall
@@ -766,7 +767,7 @@ function climbCamera(dt) {
 }
 function startRoof() {
   A.carolVolume(0.15);
-  G.state = 'roof'; G.phase = 'roof'; G.roofT = 0; G.lookYaw = 0; G.lookPitch = 0; G.stepT = 0;
+  G.state = 'roof'; G.phase = 'roof'; G.roofT = 0; G.roofFree = false; G.lookYaw = 0; G.lookPitch = 0; G.stepT = 0;
   player.keys = {}; hud.prompt(null); objectives();
   if (G.climbing) { G.climbing = false; vm.stop(); }
   if (stranger2) stranger2.visible = false;
@@ -786,9 +787,9 @@ function roofCamera(dt) {
   camera.position.set(lerp(a.x, b.x), lerp(a.y, b.y) + bob, lerp(a.z, b.z));
   camera.rotation.set(lerp(a.pitch, b.pitch) + G.lookPitch, lerp(a.yaw, b.yaw) + G.lookYaw, 0, 'YXZ');
   G.stepT -= dt; if (k > 0.2 && k < P[P.length - 1].t && G.stepT < 0) { G.stepT = 0.45; A.slateStep(); }
-  const atChimney = k >= P[P.length - 1].t;
+  const atChimney = k >= P[P.length - 1].t; G.roofFree = atChimney;   // on the ridge the head turns all the way round (the camera itself stays on the rails: no way off the roof)
+  if (k >= P[P.length - 2].t) once('chimney', () => radio('そこだ。28番地の煙突。暖炉の火は落としてある。……降りろ。', 4000));
   if (atChimney) {
-    once('chimney', () => radio('そこだ。28番地の煙突。暖炉の火は落としてある。……降りろ。', 4000));
     hud.prompt('<kbd>E</kbd>煙突に入る');
     if (G.eHeld && !G.ePrev) { G.state = 'descend'; G.descT = 0; hud.prompt(null); A.scrape(); A.wind(false); }
   }

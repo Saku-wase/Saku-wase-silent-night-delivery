@@ -353,7 +353,8 @@ export function createCityscape({ scene, moon, skyFill, boxes, resY }) {   // bo
         if (rnd() < .06) { s += L + 3 + rnd() * 5; continue; }   // a gap: alley / yard / vacant lot
         if (Math.hypot(cx - C0.x, cz - C0.z) < R_TOWN - 10 && rectFree(cx, cz, cl * .97, D, yaw)) {
           rectMark(cx, cz, cl, D, yaw);
-          const fl = 1.6 + rnd() * 2.7 + (st.major ? .8 : 0), h = fl * 3.05 + .35;
+          let fl = 1.6 + rnd() * 2.7 + (st.major ? .8 : 0); { const t = smooth(110, 300, dc); fl = Math.min(fl, 2.3 + (fl - 2.3) * t + 2 * t); }   // the rows around the built map stay <= ~2.3 storeys (about 7.4 m + roof): from the ridge (eye 10 m) the eye clears them and sees the town to the horizon; they rise back to full height from ~300 m
+          const h = fl * 3.05 + .35;
           const pc = palC[Math.floor(rnd() * palC.length)], tint = .8 + rnd() * .4;
           const lit = (.1 + rnd() * .2) * (st.major ? 1.3 : 1) * (rnd() < .12 ? .25 : 1);
           (zone === 0 ? near : zone === 1 ? mid : far).push({ x: cx, z: cz, yaw, L: cl, h, D, r: pc.r * tint * .72, g: pc.g * tint * .72, b: pc.b * tint * .72, hs: rnd(), lit, snow: .62 + rnd() * .38 });
