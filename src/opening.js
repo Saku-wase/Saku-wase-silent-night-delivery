@@ -1,13 +1,22 @@
-// Gameplay opening cinematic (about 14 s) shown every time a run starts (Commence / tutorial / restart). Pure camera maths plus a DOM overlay: no meshes, materials,
-// lights or programs of its own. 0-3 s the title hangs in a starry sky 150 m up; 3-10 s the camera drops through the clouds, takes in the lit town to the horizon (src/cityscape.js), swings over the map and glides down the main road past No. 28, where one window shows a
-// child's silhouette; 12-14 s it settles into the player's first-person eye and the hand fades in. Skippable; reduced motion gets a still title card and a fade instead.
+// Gameplay opening cinematic (45 s, skippable; skip == natural end) shown every time a run starts. A DOM overlay plus a camera that is a PURE FUNCTION OF TIME:
+//   0-5.4 s   the title in the starry night sky;  4.5-22 s  one smooth circle around the town sky (info card: date and place);
+//   17-28 s   a reindeer sleigh with Santa and a trailer of presents comes in from the north-east, the camera is drawn to it (chase rig);
+//   29.6-32.4 the camera merges into Santa; 32.4-41.7 first-person ride, the sleigh glides over the station roof, down Commercial St and lands;
+//   41.7-44.4 Santa stands up and steps off (the camera ends exactly at the player's start); 43.6-45 fade to black, then the game starts. The sleigh stays parked.
+// Smoothness (design: detail_loop/opening_v2_design.md): no keyframe timing, no per-frame state. The sleigh moves along an arc-length-parametrised path with a C1 speed profile
+// v(t); the camera is a closed-form orbit, a rig attached to the sleigh, then the sleigh's own frame; at begin() the raw pose is sampled at 120 Hz, low-passed with a
+// zero-phase Gaussian (width 0 while attached) and read back by interpolation, so 30 / 60 / 144 fps (and skip, seek, tests) give the identical pose at the same t.
 import * as THREE from 'three';
 import * as A from './audio.js';
+import { PADS, OPENING_START, EYE_LOCAL, OFF } from './sleigh.js';
 
-export const DUR = 14, T_TEXT = 3, T_DESC = 3, T_LAND = 12;
+export const DUR = 45;
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 const smooth = (x) => { x = clamp01(x); return x * x * (3 - 2 * x); };
-const FOV_END = 62;
+const S5 = (x) => { x = clamp01(x); return x * x * x * (x * (x * 6 - 15) + 10); };   // smootherstep (C2)
+const lerp = (a, b, k) => a + (b - a) * k;
+const D2R = Math.PI / 180;
+const TUT_END_YAW = Math.PI / 2;   // the tutorial dismount ends facing west (the player is placed at TUT_START under the black frame)
 
 const CSS = `
 #opening{position:fixed;inset:0;z-index:30;pointer-events:none;overflow:hidden;font-family:var(--f-roman,Georgia,serif)}
@@ -19,8 +28,12 @@ const CSS = `
 #opening h1{margin:0;font:400 clamp(34px,6.4vw,84px)/1.1 var(--f-black,serif);letter-spacing:.04em;margin-right:-.04em;color:#e8cf94;
   text-shadow:0 0 30px rgba(255,190,100,.5),0 0 80px rgba(255,150,60,.22),0 3px 4px rgba(0,0,0,.85)}
 #opening .op-rule{width:min(300px,52%);height:1px;background:linear-gradient(90deg,transparent,#b89a5e,transparent)}
-#opening p{margin:0;font:italic 400 clamp(14px,1.9vw,22px) var(--f-roman,Georgia,serif);letter-spacing:.12em;color:#c9b78f;text-shadow:0 1px 6px rgba(0,0,0,.9)}
-#opening .op-hint{position:absolute;right:20px;bottom:16px;font:400 13px var(--f-roman,Georgia,serif);letter-spacing:.14em;color:rgba(230,220,196,.55);text-shadow:0 1px 4px #000;transition:opacity .6s}
+#opening .op-info{position:absolute;left:max(24px,6vw);bottom:max(28px,9vh);text-align:left;opacity:0;will-change:opacity,transform;text-shadow:0 1px 6px rgba(0,0,0,.9),0 0 24px rgba(0,0,0,.6)}
+#opening .op-info .d{font:500 clamp(14px,1.6vw,20px) var(--f-roman,Georgia,serif);letter-spacing:.2em;color:#d9c9a2}
+#opening .op-info .r{width:140px;height:1px;background:linear-gradient(90deg,#b89a5e,transparent);margin:8px 0}
+#opening .op-info .p{font:700 clamp(20px,2.5vw,32px) var(--f-roman,Georgia,serif);letter-spacing:.16em;color:#f0e2bd}
+#opening .op-info .e{font:italic 400 clamp(11px,1.1vw,14px) var(--f-roman,Georgia,serif);letter-spacing:.12em;color:rgba(230,220,196,.55);margin-top:6px}
+#opening .op-hint{position:absolute;right:20px;bottom:16px;font:400 13px var(--f-roman,Georgia,serif);letter-spacing:.14em;color:rgba(230,220,196,.55);text-shadow:0 1px 4px #000}
 @media (prefers-reduced-motion:reduce){#opening .op-cloud{display:none}}
 `;
 
@@ -35,104 +48,323 @@ function starCanvas() {
   return c;
 }
 
-// where the camera goes for a given landing point E {x,z,yaw}. Keyframes (time, position, look-at) along two Catmull-Rom curves; k(t) is a monotone cubic through the
-// keyframe times, so the camera eases through every key without stopping. 0-3 s: 150 m up, looking into the starry sky under the title; 3-5.6 s: tilts to the horizon and
-// drops through the cloud deck; 5.6-8.2 s: the lit town to the horizon (St Paul's on the western skyline); 8.2-10 s: swings south over the map; then the glide down the main road.
-function buildPath(E, tut) {
-  const ey = 1.55, fx = -Math.sin(E.yaw), fz = -Math.cos(E.yaw);   // forward vector of the player's yaw
-  const K = [   // [t, [pos], [look]]
-    [0, [60, 150, 40], [-120, 242, -10]],
-    [3.0, [58, 146, 36], [-120, 232, -10]],
-    [5.6, [40, 98, 22], [-300, 70, -10]],
-    [8.2, [-10, 60, -30], [-300, 38, -40]],
-  ].concat(tut ? [
-    [10.0, [-24, 22, 8], [-29, 8, -20]], [10.9, [-28, 18, -18], [-30, 7, -44]], [11.8, [-30, 14, -42], [-30, 5, -62]], [12.6, [-31, 9, -60], [-30, 3, -74]], [13.3, [-30.5, 5, -73], [-31, 2.5, -80]],
-  ] : [
-    [10.0, [-30, 22, -50], [-30, 9, -26]], [10.9, [-29, 18, -36], [-29, 7, -14]], [11.8, [-28, 13, -20], [-28, 5, -2]], [12.6, [-27, 8, -6], [-14, 3.5, -2]], [13.3, [-23.5, 3, -2.3], [-8, 2.4, -1.5]],
-  ]).concat([[14, [E.x, ey, E.z], [E.x + fx * 20, ey, E.z + fz * 20]]]);
-  const mk = (i) => new THREE.CatmullRomCurve3(K.map(a => new THREE.Vector3(...a[i])), false, 'centripetal');
-  const n = K.length, T = K.map(a => a[0]), dl = []; for (let i = 0; i < n - 1; i++) dl.push(1 / (n - 1) / (T[i + 1] - T[i]));   // slope of k(t) on each span
-  const m = T.map((_, i) => i === 0 || i === n - 1 ? 0 : Math.min((dl[i - 1] * (T[i] - T[i - 1]) + dl[i] * (T[i + 1] - T[i])) / (T[i + 1] - T[i - 1]), 3 * Math.min(dl[i - 1], dl[i])));
-  const kOf = (t) => {
-    if (t <= 0) return 0; if (t >= T[n - 1]) return 1;
-    let i = 0; while (i < n - 2 && t > T[i + 1]) i++;
-    const h = T[i + 1] - T[i], u = (t - T[i]) / h, u2 = u * u, u3 = u2 * u, k0 = i / (n - 1), k1 = (i + 1) / (n - 1);
-    return (2 * u3 - 3 * u2 + 1) * k0 + (u3 - 2 * u2 + u) * h * m[i] + (-2 * u3 + 3 * u2) * k1 + (u3 - u2) * h * m[i + 1];
-  };
-  return { pos: mk(1), look: mk(2), kOf };
+// ---------------------------------------------------------------- speed profile (shared by both pads)
+// v(t) of the sleigh's reference point R: 25 m/s cruise, 25 -> 20 smootherstep (29.4-32.4), glide decel A1, slide decel A2 from the touch-down (smooth ramps), stop at T_STOP.
+const T_CRUISE_END = 29.4, T_MERGE = 32.4, T_STOP = 41.7;
+function accel(t, A1) {
+  const A2 = 1.9 * A1;
+  if (t < T_CRUISE_END) return 0;
+  if (t < T_MERGE) { const u = (t - T_CRUISE_END) / 3; return -(5 / 3) * 30 * u * u * (1 - u) * (1 - u); }
+  if (t < 32.7) return -A1 * smooth((t - T_MERGE) / 0.3);
+  if (t < 38.95) return -A1;
+  if (t < 39.25) return -lerp(A1, A2, smooth((t - 38.95) / 0.3));
+  if (t < 41.4) return -A2;
+  if (t < T_STOP) return -A2 * (1 - smooth((t - 41.4) / 0.3));
+  return 0;
+}
+const STEP = 0.001;
+function integrate(A1, keep) {
+  const n = Math.round(T_STOP / STEP); let v = 25; const V = keep ? new Float64Array(n + 1) : null; if (V) V[0] = v;
+  for (let i = 0; i < n; i++) { v += accel((i + 0.5) * STEP, A1) * STEP; if (V) V[i + 1] = v; }
+  return keep ? V : v;
+}
+let SPEED = null;
+function speedTables() {
+  if (SPEED) return SPEED;
+  let lo = 0.5, hi = 4; for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (integrate(mid) > 0) lo = mid; else hi = mid; }   // A1 such that the sleigh stops exactly at T_STOP
+  const V = integrate((lo + hi) / 2, true), n = V.length, Dd = new Float64Array(n);
+  V[n - 1] = 0; for (let i = n - 2; i >= 0; i--) Dd[i] = Dd[i + 1] + 0.5 * (V[i] + V[i + 1]) * STEP;
+  const at = (T, t) => { const x = Math.max(0, Math.min(n - 1.001, t / STEP)), i = Math.floor(x); return T[i] + (T[i + 1] - T[i]) * (x - i); };
+  const tWhere = (d) => { let i = 0; while (i < n - 1 && Dd[i] > d) i++; return i * STEP; };   // first t at which the distance still to go is <= d
+  SPEED = { v: (t) => (t >= T_STOP ? 0 : at(V, t)), d: (t) => (t >= T_STOP ? 0 : at(Dd, t)), tWhere, A1: (lo + hi) / 2 };
+  return SPEED;
 }
 
-export function createOpening({ camera, scene, post, dread, hud, reduced = () => false }) {
+// ---------------------------------------------------------------- the sleigh's flight path (arc-length table)
+// air part of the flight: a long straight leg from the north-east (bearing 70 deg), then one circular arc (R 71 m, 70 deg, ~20 deg/s at 25 m/s) onto the road line x = -28.4,
+// so the yaw rate stays low; the tutorial pad is the point reflection of it through the road's mid point
+const ARC = { R: 71.1, phi0: 70 * Math.PI / 180, zEnd: -135.3 };
+const AIR_XZY = (() => {
+  const C = { x: -28.4 + ARC.R, z: ARC.zEnd }, pts = [[357, -325, 106], [263, -291, 95], [150, -250, 80], [82, -225.3, 66]];
+  [[ARC.phi0, 48], [52.5 * Math.PI / 180, 43], [35 * Math.PI / 180, 38], [17.5 * Math.PI / 180, 33.5]].forEach(([phi, y]) => pts.push([C.x - ARC.R * Math.cos(phi), C.z - ARC.R * Math.sin(phi), y]));
+  return pts;
+})();
+const AIR_TUT_Y = [104, 93, 77, 62, 44, 38, 32, 28];
+const AIR = { lane: AIR_XZY.map(([x, z, y]) => [x, y, z]), tut: AIR_XZY.map(([x, z], i) => [-56.8 - x, AIR_TUT_Y[i], -72.8 - z]) };
+const PROF = { lane: [[133, 29.0], [110, 23.5], [95, 20.0], [79, 16.5], [65, 13.0], [50, 9.6], [40, 6.6], [33, 4.6], [26, 2.5], [19, 0.9], [14.5, 0.25], [11, 0], [0, 0], [-8, 0]],
+  tut: [[133, 24], [100, 18.5], [80, 15], [60, 12], [40, 9.2], [29.5, 7.2], [26, 6.3], [21, 4.3], [17.5, 2.3], [14, 0.6], [11, 0], [0, 0], [-8, 0]] };
+const DS = 0.1, KAPPA_DS = 0.5;
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3(), _mm = new THREE.Matrix4(), _qq = new THREE.Quaternion(), _qr = new THREE.Quaternion(), _ee = new THREE.Euler();
+const Y_UP = new THREE.Vector3(0, 1, 0), X_AX = new THREE.Vector3(1, 0, 0), Z_AX = new THREE.Vector3(0, 0, 1);
+
+// natural cubic spline through (xs, ys): returns a function (C2 between the road's height points)
+function spline(xs, ys) {
+  const n = xs.length, h = [], al = [0], l = [1], mu = [0], z = [0], c = new Array(n).fill(0), b = [], d = [];
+  for (let i = 0; i < n - 1; i++) h[i] = xs[i + 1] - xs[i];
+  for (let i = 1; i < n - 1; i++) { al[i] = 3 / h[i] * (ys[i + 1] - ys[i]) - 3 / h[i - 1] * (ys[i] - ys[i - 1]); l[i] = 2 * (xs[i + 1] - xs[i - 1]) - h[i - 1] * mu[i - 1]; mu[i] = h[i] / l[i]; z[i] = (al[i] - h[i - 1] * z[i - 1]) / l[i]; }
+  for (let j = n - 2; j >= 0; j--) { c[j] = z[j] - mu[j] * c[j + 1]; b[j] = (ys[j + 1] - ys[j]) / h[j] - h[j] * (c[j + 1] + 2 * c[j]) / 3; d[j] = (c[j + 1] - c[j]) / (3 * h[j]); }
+  return (x) => { let i = Math.max(0, Math.min(n - 2, xs.findIndex((v) => v > x) - 1)); if (x >= xs[n - 1]) i = n - 2; const t = x - xs[i]; return ys[i] + b[i] * t + c[i] * t * t + d[i] * t * t * t; };
+}
+function buildPath(key) {
+  const pad = PADS[key], dir = pad.dir;
+  const pts = AIR[key].map(a => new THREE.Vector3(...a)).concat(PROF[key].map(([dd, y]) => new THREE.Vector3(pad.x, y, pad.z - dir * dd)));
+  const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
+  const hp = PROF[key].filter(a => a[0] >= 11).reverse(), ySpl = spline(hp.map(a => a[0]), hp.map(a => a[1]));   // heights of the road part: C2 spline through the profile points, eased to 0 slope and curvature at the touch-down
+  const NS = 40000, cum = new Float64Array(NS + 1), P = []; let prev = curve.getPoint(0); P.push(prev); const tmp = new THREE.Vector3();
+  for (let i = 1; i <= NS; i++) { const p = curve.getPoint(i / NS); cum[i] = cum[i - 1] + p.distanceTo(prev); prev = p; P.push(p); }
+  const L = cum[NS], n = Math.floor(L / DS), pos = new Float32Array((n + 1) * 3); let j = 0;
+  for (let i = 0; i <= n; i++) {
+    const s = i * DS; while (j < NS - 1 && cum[j + 1] < s) j++;
+    const k = (s - cum[j]) / Math.max(1e-9, cum[j + 1] - cum[j]); tmp.lerpVectors(P[j], P[j + 1], clamp01(k));
+    const dd = (pad.z - tmp.z) * dir;                  // distance still to go along the road
+    let y = Math.max(0, tmp.y); if (Math.abs(tmp.x - pad.x) < 3 && dd <= 133) y = dd <= 11 ? 0 : Math.max(0, ySpl(dd)) * S5((dd - 11) / 8);   // zero slope and curvature at the touch-down (no pitch kink)
+    pos[i * 3] = tmp.x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = tmp.z;
+  }
+  const at = (s, out) => { const x = Math.max(0, Math.min(n - 1.001, s / DS)), i = Math.floor(x), f = x - i; return out.set(lerp(pos[i * 3], pos[i * 3 + 3], f), lerp(pos[i * 3 + 1], pos[i * 3 + 4], f), lerp(pos[i * 3 + 2], pos[i * 3 + 5], f)); };
+  let sStop = 0, best = 1e9; for (let i = Math.floor(n * 0.5); i <= n; i++) { const dx = pos[i * 3] - pad.x, dz = pos[i * 3 + 2] - pad.z, d2 = dx * dx + dz * dz; if (d2 < best) { best = d2; sStop = i * DS; } }
+  const tan = (s, out) => { at(s + 0.5, _a); at(s - 0.5, _b); return out.subVectors(_a, _b).normalize(); };
+  // signed yaw rate kappa (rad/m, + = turning left), box-filtered over +-6 m
+  const nk = Math.floor(L / KAPPA_DS), kap = new Float32Array(nk + 1), raw = new Float32Array(nk + 1), t1 = new THREE.Vector3(), t2 = new THREE.Vector3();
+  for (let i = 0; i <= nk; i++) { const s = i * KAPPA_DS; tan(s - 2, t1); tan(s + 2, t2); raw[i] = Math.atan2(t1.z * t2.x - t1.x * t2.z, t1.x * t2.x + t1.z * t2.z) / 4; }
+  for (let i = 0; i <= nk; i++) { let a = 0, c = 0; for (let k = -12; k <= 12; k++) { const m = i + k; if (m >= 0 && m <= nk) { a += raw[m]; c++; } } kap[i] = a / c; }
+  const kappaAt = (s) => { const x = Math.max(0, Math.min(nk - 1.001, s / KAPPA_DS)), i = Math.floor(x); return lerp(kap[i], kap[i + 1], x - i); };
+  return { L, sStop, at, tan, kappaAt, pad };
+}
+
+// frame of a point on the path: position, orientation (forward = tangent, bank into the turn)
+function frameAt(path, s, v, out) {
+  s = Math.max(0, Math.min(path.L - 0.01, s));
+  path.at(s, out.p); path.tan(s, _z); _z.y *= 0.65; _z.normalize();   // the sleigh levels off a little against the steep descent (visual pitch 65 % of the path slope)
+  _x.crossVectors(Y_UP, _z); if (_x.lengthSq() < 1e-8) _x.set(1, 0, 0); _x.normalize(); _y.crossVectors(_z, _x);
+  out.q.setFromRotationMatrix(_mm.makeBasis(_x, _y, _z));
+  const k = path.kappaAt(s), bank = Math.sign(k) * Math.min(0.35, Math.atan(v * v * Math.abs(k) / 9.81) * 0.7);   // + = banked left
+  out.bank = -bank;   // roll angle about the local forward axis (negative = left side down)
+  out.q.multiply(_qr.setFromAxisAngle(Z_AX, out.bank));
+  return out;
+}
+const mkF = () => ({ p: new THREE.Vector3(), q: new THREE.Quaternion(), bank: 0 });
+
+// landing springs (offsets of each element once it has touched down): smooth onset so the velocity stays continuous
+const ZW = 2 * Math.PI * 2.0, ZZ = 0.4, ZD = ZW * Math.sqrt(1 - ZZ * ZZ);
+const spring = (tau, amp) => (tau <= 0 ? 0 : -amp * Math.exp(-ZZ * ZW * tau) * Math.sin(ZD * tau) * S5(tau / 0.2));
+
+// ---------------------------------------------------------------- per-pad program: sleigh frames at t, camera pose table
+function buildProgram(key) {
+  const sp = speedTables(), path = buildPath(key), pad = PADS[key];
+  const tTD = { front: sp.tWhere(11 + OFF.front), rear: sp.tWhere(11 + OFF.rear), sleigh: sp.tWhere(11), trailer: sp.tWhere(11 + OFF.trailer) };
+  const pitchExtra = (t) => {   // nose-up degrees added to the sleigh frame: flare, landing kick, slide dip, final rock
+    const u = (t - 37.7) / 1.5, flare = u > 0 && u < 1 ? Math.pow(Math.sin(Math.PI * u), 4) * 3 : 0;
+    const kick = 1.2 * spring(t - tTD.sleigh, 1);
+    const slide = -1.5 * smooth((t - 39.1) / 0.3) * (1 - smooth((t - 41.4) / 0.3));
+    const tr = t - 41.4, rock = tr > 0 ? 0.9 * Math.exp(-2.5 * tr) * Math.sin(2 * Math.PI * 1.4 * tr) * S5(tr / 0.3) : 0;
+    return (flare + kick + slide + rock) * D2R;
+  };
+  // fills F = { sleigh, trailer, pair:[rear, front] } at time t
+  function sleighAt(t, F) {
+    const v = sp.v(t), sR = path.sStop - sp.d(t);
+    frameAt(path, sR, v, F.sleigh); frameAt(path, sR + OFF.trailer, v, F.trailer); frameAt(path, sR + OFF.rear, v, F.pair[0]); frameAt(path, sR + OFF.front, v, F.pair[1]);
+    F.sleigh.p.y += spring(t - tTD.sleigh, 0.07); F.trailer.p.y += spring(t - tTD.trailer, 0.09); F.pair[0].p.y += spring(t - tTD.rear, 0.04); F.pair[1].p.y += spring(t - tTD.front, 0.04);
+    F.sleigh.q.multiply(_qr.setFromAxisAngle(X_AX, -pitchExtra(t)));
+    return F;
+  }
+  // gait amplitude of a pair (0..1) and its ground blend
+  const gaitOf = (t, tTd) => {
+    const tau = t - tTd, k = S5(tau / 0.3), ground = clamp01(sp.v(t) / 8.5), a = tau <= 0 ? 0.7 : lerp(0.7, ground, k);
+    return { a: a * (1 - S5((t - 41.5) / 0.4)), g: tau <= 0 ? 0 : k };
+  };
+
+  // ---- raw camera pose
+  const ORB = { cx: -17, cz: -28, R: 110 }, thEnd = key === 'lane' ? Math.PI : 0, RMP = 3.2, peak = 1 / (17.5 - RMP);
+  const gOrb = (t) => {   // orbit progress 0 -> 1 over 4.5-22 s; angular speed is a trapezoid with smootherstep ramps of RMP seconds (peak 1/(17.5-RMP) per s)
+    const t0 = 4.5, t1 = 22; if (t <= t0) return 0; if (t >= t1) return 1;
+    const I = (u) => u * u * u * u * (u * u - 3 * u + 2.5);   // integral of smootherstep
+    if (t < t0 + RMP) return peak * RMP * I((t - t0) / RMP);
+    if (t < t1 - RMP) return peak * RMP * 0.5 + peak * (t - t0 - RMP);
+    const u = (t - (t1 - RMP)) / RMP; return 1 - peak * RMP * I(1 - u) ;
+  };
+  const qDir = (dx, dy, dz, out) => { const yaw = Math.atan2(-dx, -dz), pit = Math.asin(Math.max(-1, Math.min(1, dy / Math.hypot(dx, dy, dz)))); return out.setFromEuler(_ee.set(pit, yaw, 0, 'YXZ')); };
+  const orbit = (t, o) => {
+    const th = thEnd + 2 * Math.PI * (1 - gOrb(t)), y = 74 - 9 * S5((t - 2) / 5);
+    o.p.set(ORB.cx + ORB.R * Math.sin(th), y, ORB.cz + ORB.R * Math.cos(th));
+    const Tx = -Math.cos(th), Tz = Math.sin(th), Ox = Math.sin(th), Oz = Math.cos(th), c = Math.cos(35 * D2R), s = Math.sin(35 * D2R);
+    let dx = Tx * c + Ox * s, dz = Tz * c + Oz * s; const l = Math.hypot(dx, dz); dx /= l; dz /= l;
+    const pit = (28 + (-10 - 28) * S5((t - 3.6) / 3.4)) * D2R;
+    qDir(dx * Math.cos(pit), Math.sin(pit), dz * Math.cos(pit), o.q); o.fov = 50; return o;
+  };
+  const Fa = { sleigh: mkF(), trailer: mkF(), pair: [mkF(), mkF()] };
+  const OW = [16, 4, -10], OC = [0.9, 0.55, -2.2];
+  const fwd = new THREE.Vector3(), left = new THREE.Vector3(), E = new THREE.Vector3(), tgt = new THREE.Vector3(), cp = new THREE.Vector3();
+  const rig = (t, o) => {
+    const f = sleighAt(t, Fa).sleigh;
+    _a.set(0, 0, 1).applyQuaternion(f.q); fwd.set(_a.x, 0, _a.z).normalize(); left.set(fwd.z, 0, -fwd.x);   // yaw-only frame: +x left, forward
+    E.copy(EYE_LOCAL).applyQuaternion(f.q).add(f.p);
+    const k = S5((t - 25) / 5);
+    o.p.copy(E).addScaledVector(left, lerp(OW[0], OC[0], k)).addScaledVector(Y_UP, lerp(OW[1], OC[1], k)).addScaledVector(fwd, lerp(OW[2], OC[2], k));
+    tgt.copy(E).addScaledVector(fwd, lerp(2.5, 12, k)); tgt.y += lerp(-0.6, -1.2, k);
+    cp.subVectors(tgt, o.p); qDir(cp.x, cp.y, cp.z, o.q);
+    _qq.setFromAxisAngle(cp.normalize(), 0.3 * f.bank); o.q.premultiply(_qq);
+    o.fov = lerp(50, 55, k); return o;
+  };
+  const pov = (t, o) => {
+    const f = sleighAt(t, Fa).sleigh; o.p.copy(EYE_LOCAL).applyQuaternion(f.q).add(f.p);
+    _a.set(0, 0, 1).applyQuaternion(f.q); const yaw = Math.atan2(-_a.x, -_a.z), sp_ = Math.asin(_a.y);
+    const pit = 0.5 * sp_ - 9 * D2R + 0.6 * D2R * Math.sin(2 * Math.PI * 0.3 * t), yw = yaw + 0.5 * D2R * Math.sin(2 * Math.PI * 0.23 * t + 1);
+    o.q.setFromEuler(_ee.set(pit, yw, 0, 'YXZ'));
+    _b.set(0, 0, -1).applyQuaternion(o.q); _qq.setFromAxisAngle(_b, 0.4 * f.bank); o.q.premultiply(_qq);
+    o.fov = 72; return o;
+  };
+  // dismount: eye path (arc length, smootherstep progress), yaw / pitch tables, fov 72 -> 62
+  const d = pad.dir;
+  const eyeSeat = new THREE.Vector3(pad.x, EYE_LOCAL.y, pad.z + d * EYE_LOCAL.z);
+  const endEye = key === 'lane' ? new THREE.Vector3(OPENING_START.x, 1.55, OPENING_START.z) : new THREE.Vector3(pad.x - 1.9, 1.55, pad.z - 1.2);
+  const dpts = key === 'lane' ? [eyeSeat, new THREE.Vector3(-28.25, 1.93, -2.6), new THREE.Vector3(-27.25, 1.6, -2.45), new THREE.Vector3(-26.4, 1.55, -2.35), endEye]
+    : [eyeSeat, new THREE.Vector3(pad.x - 0.15, 1.93, pad.z + 0.1), new THREE.Vector3(pad.x - 1.1, 1.6, pad.z - 0.1), new THREE.Vector3(pad.x - 1.6, 1.55, pad.z - 0.6), endEye];
+  const dcurve = new THREE.CatmullRomCurve3(dpts, false, 'centripetal'), DN = 2000, dcum = new Float64Array(DN + 1);
+  { let pv = dcurve.getPoint(0); for (let i = 1; i <= DN; i++) { const p = dcurve.getPoint(i / DN); dcum[i] = dcum[i - 1] + p.distanceTo(pv); pv = p; } }
+  const dL = dcum[DN], dAt = (s, out) => { let lo = 0, hi = DN; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (dcum[m] < s) lo = m; else hi = m; } const k = (s - dcum[lo]) / Math.max(1e-9, dcum[hi] - dcum[lo]); return dcurve.getPoint((lo + k) / DN, out); };
+  const yaw0 = d > 0 ? Math.PI : 0, yaw1 = key === 'lane' ? 1.5 * Math.PI : TUT_END_YAW;
+  const PK = [[42.2, -9], [42.7, -14], [43.2, -8], [43.6, -3], [44.4, 0]];
+  const pitchAt = (t) => {   // C1 Hermite through the pitch keys (Catmull tangents, zero at both ends)
+    if (t <= PK[0][0]) return PK[0][1] * D2R; if (t >= PK[4][0]) return PK[4][1] * D2R;
+    let i = 0; while (t > PK[i + 1][0]) i++;
+    const tg = (j) => (j === 0 || j === 4 ? 0 : (PK[j + 1][1] - PK[j - 1][1]) / (PK[j + 1][0] - PK[j - 1][0])), h = PK[i + 1][0] - PK[i][0], u = (t - PK[i][0]) / h, u2 = u * u, u3 = u2 * u;
+    return ((2 * u3 - 3 * u2 + 1) * PK[i][1] + (u3 - 2 * u2 + u) * h * tg(i) + (-2 * u3 + 3 * u2) * PK[i + 1][1] + (u3 - u2) * h * tg(i + 1)) * D2R;
+  };
+  const dis = (t, o) => {
+    const u = S5((t - 42.2) / 2.2); dAt(u * dL, o.p);
+    o.p.y += 0.02 * Math.sin(2 * Math.PI * 1.8 * (t - 42.2)) * 4 * u * (1 - u) * smooth((t - 43.0) / 0.4);
+    const yaw = lerp(yaw0, yaw1, S5((t - 42.2) / 1.8)); o.q.setFromEuler(_ee.set(pitchAt(t), yaw, 0, 'YXZ')); o.fov = lerp(72, 62, S5((t - 42.2) / 2.0)); return o;
+  };
+  const mkP = () => ({ p: new THREE.Vector3(), q: new THREE.Quaternion(), fov: 0 }), A_ = mkP(), B_ = mkP();
+  const mix = (o, a, b, w) => { o.p.lerpVectors(a.p, b.p, w); o.q.slerpQuaternions(a.q, b.q, w); o.fov = lerp(a.fov, b.fov, w); return o; };
+  function rawCam(t, o) {
+    t = Math.max(0, Math.min(DUR, t));
+    if (t < 20) return orbit(t, o);
+    if (t < 32.4) {
+      if (t < 28) { orbit(t, A_); rig(t, B_); mix(o, A_, B_, S5((t - 20) / 8)); } else rig(t, o);   // orbit -> chase rig (blend window 20-28)
+      if (t > 30) { const w = S5((t - 30) / 2.4); A_.p.copy(o.p); A_.q.copy(o.q); A_.fov = o.fov; pov(t, B_); mix(o, A_, B_, w); }   // merge into Santa
+      return o;
+    }
+    if (t < 42.2) return pov(t, o);
+    if (t < 44.4) { pov(t, A_); dis(t, B_); return mix(o, A_, B_, S5((t - 42.2) / 0.7)); }
+    return dis(44.4, o);
+  }
+  // 120 Hz table, low-passed by a zero-phase Gaussian: wide for the free flight, 0 while attached, narrow in the dismount
+  const HZ = 120, N = Math.round(DUR * HZ) + 1, W = 8, rawT = new Float64Array(N * W), tab = new Float32Array(N * W), o = mkP();
+  for (let i = 0; i < N; i++) {
+    rawCam(i / HZ, o); const b = i * W;
+    if (i > 0 && o.q.x * rawT[b - 5] + o.q.y * rawT[b - 4] + o.q.z * rawT[b - 3] + o.q.w * rawT[b - 2] < 0) o.q.set(-o.q.x, -o.q.y, -o.q.z, -o.q.w);
+    rawT[b] = o.p.x; rawT[b + 1] = o.p.y; rawT[b + 2] = o.p.z; rawT[b + 3] = o.q.x; rawT[b + 4] = o.q.y; rawT[b + 5] = o.q.z; rawT[b + 6] = o.q.w; rawT[b + 7] = o.fov;
+  }
+  const sigmaAt = (t) => (t <= 28.4 ? 0.25 : t < 32.4 ? 0.25 * (1 - S5((t - 28.4) / 4)) : 0.06 * S5((t - 42.2) / 0.3) * (1 - S5((t - 44.2) / 0.2)));
+  const acc = new Float64Array(W);
+  for (let i = 0; i < N; i++) {
+    const sg = sigmaAt(i / HZ) * HZ, b = i * W;
+    if (sg < 0.3) { for (let k = 0; k < W; k++) tab[b + k] = rawT[b + k]; continue; }
+    const rad = Math.ceil(3 * sg); let ws = 0; acc.fill(0);
+    for (let k = -rad; k <= rad; k++) { const m = Math.max(0, Math.min(N - 1, i + k)), w = Math.exp(-0.5 * (k / sg) * (k / sg)); ws += w; for (let c = 0; c < W; c++) acc[c] += w * rawT[m * W + c]; }
+    const ql = Math.hypot(acc[3], acc[4], acc[5], acc[6]);
+    for (let c = 0; c < W; c++) tab[b + c] = c >= 3 && c <= 6 ? acc[c] / ql : acc[c] / ws;
+  }
+  for (let k = 0; k < W; k++) tab[(N - 1) * W + k] = rawT[(N - 1) * W + k];   // the last sample is exactly the end pose
+  const cr = (p0, p1, p2, p3, u) => 0.5 * ((2 * p1) + (-p0 + p2) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u * u + (-p0 + 3 * p1 - 3 * p2 + p3) * u * u * u);
+  function poseAt(t, out) {
+    const x = Math.max(0, Math.min(N - 1.0001, t * HZ)), i = Math.floor(x), u = x - i, g = (k) => Math.max(0, Math.min(N - 1, k)) * W;
+    const i0 = g(i - 1), i1 = g(i), i2 = g(i + 1), i3 = g(i + 2);
+    out.p.set(cr(tab[i0], tab[i1], tab[i2], tab[i3], u), cr(tab[i0 + 1], tab[i1 + 1], tab[i2 + 1], tab[i3 + 1], u), cr(tab[i0 + 2], tab[i1 + 2], tab[i2 + 2], tab[i3 + 2], u));
+    out.q.set(lerp(tab[i1 + 3], tab[i2 + 3], u), lerp(tab[i1 + 4], tab[i2 + 4], u), lerp(tab[i1 + 5], tab[i2 + 5], u), lerp(tab[i1 + 6], tab[i2 + 6], u)).normalize();
+    out.fov = lerp(tab[i1 + 7], tab[i2 + 7], u); return out;
+  }
+  return { key, pad, poseAt, sleighAt, gaitOf, tTD, path, speed: sp, endEye, endYaw: yaw1, rawCam };
+}
+
+export function createOpening({ camera, scene, post, dread, hud, sleigh, reduced = () => false }) {
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   const el = document.createElement('div'); el.id = 'opening'; el.hidden = true;
   el.innerHTML = '<div class="op-cloud" style="top:-8%"></div><div class="op-cloud" style="top:34%"></div><div class="op-veil"></div>'
-    + '<div class="op-c"><h1>Silent Night Delivery</h1><div class="op-rule"></div><p>Whitechapel · 24th December 1888</p></div>'
+    + '<div class="op-c"><h1>Silent Night Delivery</h1><div class="op-rule"></div></div>'
+    + '<div class="op-info"><div class="d">1888年12月24日　深夜</div><div class="r"></div><div class="p">ロンドン・ホワイトチャペル</div><div class="e">Whitechapel, London — 24th December 1888</div></div>'
     + '<div class="op-hint">Esc スキップ</div>';
   el.insertBefore(starCanvas(), el.firstChild);
   (document.getElementById('app') || document.body).appendChild(el);
-  const q = (s) => el.querySelector(s), stars = q('.op-stars'), clouds = el.querySelectorAll('.op-cloud'), veil = q('.op-veil'), txt = q('.op-c'), hint = q('.op-hint');
+  const q = (s) => el.querySelector(s), stars = q('.op-stars'), clouds = el.querySelectorAll('.op-cloud'), veil = q('.op-veil'), txt = q('.op-c'), hint = q('.op-hint'), info = q('.op-info');
+  const info1 = q('.op-info .d'), info2 = q('.op-info .p'), info3 = q('.op-info .e');
+  const progs = {}; const programOf = (key) => progs[key] || (progs[key] = buildProgram(key));
+  const pose = { p: new THREE.Vector3(), q: new THREE.Quaternion(), fov: 62 }, F = { sleigh: mkF(), trailer: mkF(), pair: [mkF(), mkF()] }, hw = new THREE.Vector3();
 
   const o = {
-    active: false, t: 0, hand: 0, exposure: 0, lift: 0, manual: null, paused: false, E: null, path: null, reduced: false, done: null, maxT: DUR, snd: { bell1: false, bell2: false },
-    // E = the landing point {x,z,yaw}; onDone(skipped) is called once, after which the caller owns the camera again
+    active: false, t: 0, hand: 0, exposure: 0, lift: 0, paused: false, E: null, prog: null, key: 'lane', reduced: false, done: null, maxT: DUR, sleighOn: false, snd: {},
+    // E = the player's start {x,z,yaw}; onDone(skipped) is called once, after which the caller owns the camera again
     begin(E, tut, onDone) {
-      o.active = true; o.t = 0; o.hand = 0; o.E = E; o.done = onDone; o.reduced = reduced(); o.snd.bell1 = o.snd.bell2 = false;
-      o.path = buildPath(E, tut); o.maxT = o.reduced ? 2.6 : DUR;
+      o.active = true; o.t = 0; o.hand = 0; o.E = E; o.done = onDone; o.reduced = reduced(); o.snd = {}; o.key = tut ? 'tut' : 'lane'; o.prog = programOf(o.key);
+      o.maxT = o.reduced ? 3.2 : DUR; sleigh.unpark(); sleigh.show(false); o.sleighOn = false;
       el.hidden = false; el.style.opacity = 1; hint.style.opacity = 1; o.apply(0);
     },
-    // the pose at time t: eased progress k along the path (a slow drift while the title shows, then a crane-down that comes to rest)
-    progress(t) { return o.path.kOf(t); },
+    poseAt(t, out = pose) { return o.prog.poseAt(t, out); },
+    // everything the screen shows at time t, as a pure function of t
     apply(t) {
-      if (o.reduced) { camera.fov = FOV_END; const p = o.path.pos.getPoint(1), l = o.path.look.getPoint(1); camera.position.copy(p); camera.up.set(0, 1, 0); camera.lookAt(l); camera.updateProjectionMatrix(); overlay(t); return; }
-      const k = o.progress(t), p = o.path.pos.getPoint(k), l = o.path.look.getPoint(k);
-      camera.position.copy(p); camera.up.set(0, 1, 0); camera.lookAt(l);
-      if (o.manual) { camera.position.set(...o.manual.p); camera.lookAt(...o.manual.l); camera.fov = o.manual.fov || 60; camera.updateProjectionMatrix(); }   // test hook
-      camera.rotateZ(Math.sin(Math.PI * k) * 0.05 * (1 - smooth((t - T_LAND) / 1.8)));   // a slight tilt that straightens as it lands
-      const fov = FOV_END + 14 * Math.pow(1 - k, 2); if (Math.abs(camera.fov - fov) > 1e-4) { camera.fov = fov; camera.updateProjectionMatrix(); }
-      // (the fog follows the camera height in main.js updateZones: thin smog above the roofs, the street's own density below)
+      const P = o.prog;
+      if (o.reduced) {
+        P.poseAt(DUR, pose); camera.position.copy(pose.p); camera.quaternion.copy(pose.q); camera.fov = pose.fov; camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
+        sleigh.park(o.key); o.sleighOn = true; o.hand = 0; o.exposure = o.lift = 0; overlay(t); return;
+      }
+      P.poseAt(t, pose); camera.position.copy(pose.p); camera.quaternion.copy(pose.q);
+      if (Math.abs(camera.fov - pose.fov) > 1e-5) { camera.fov = pose.fov; camera.updateProjectionMatrix(); }
+      camera.updateMatrixWorld(true);
+      o.sleighOn = t >= 17;
+      if (o.sleighOn) {
+        P.sleighAt(t, F); sleigh.setFrames(F);
+        const gr = P.gaitOf(t, P.tTD.rear), gf = P.gaitOf(t, P.tTD.front);
+        sleigh.setGait(t, gr.a, gf.a, Math.max(gr.g, gf.g)); sleigh.flush();
+        sleigh.headWorld(hw); sleigh.headVisible(camera.position.distanceTo(hw) > 0.9);
+      }
       overlay(t);
-      // the child in No. 28's window: visible while the camera swings past (k ~ .55-.85), never a permanent figure
-      const w = smooth((t - 11.2) / 0.5) * (1 - smooth((t - 13.0) / 0.7));
-      dread.cine(w > 0.01, w, t, camera);
-      o.hand = smooth((t - 12.6) / 1.1);
-      o.exposure = 0.6 * smooth((t - 3) / 1.5) * (1 - smooth((t - 10) / 2.5)); o.lift = 0.35 * smooth((t - 3) / 1.5) * (1 - smooth((t - 10) / 2));   // the town is lifted out of the dark while it is seen from high up
+      o.hand = 0;
+      const ramp = smooth((t - 3) / 1.5) * (1 - smooth((t - 24) / 7));
+      o.exposure = 0.6 * ramp; o.lift = 0.35 * ramp;   // the town is lifted out of the dark while it is seen from high up
+      post.uniforms.fade.value = Math.max(1 - smooth(t / 1.2), smooth((t - 43.6) / 0.8));
     },
     update(dt) {
       if (!o.active) return;
-      if (!o.paused) o.t += Math.min(dt, 0.05);
-      const t = o.t;
-      o.apply(t);
-      if (!o.reduced) {
-        if (!o.snd.bell1 && t > 1.2) { o.snd.bell1 = true; try { A.openingBell(1); } catch (e) { /* silent */ } }
-        if (!o.snd.bell2 && t > 9.6) { o.snd.bell2 = true; try { A.openingBell(0.6); } catch (e) { /* silent */ } }
-        try { A.windLevel(t < T_DESC ? 0.05 : 0.075 - 0.04 * smooth((t - 6) / 7), 0.5); } catch (e) { /* silent */ }
+      if (!o.paused) o.t += Math.min(dt, 0.1);
+      const t = o.t; o.apply(t);
+      if (o.reduced) post.uniforms.fade.value = 0;
+      else {
+        const once = (k, tt, fn) => { if (!o.snd[k] && t > tt) { o.snd[k] = true; try { fn(); } catch (e) { /* silent */ } } };
+        once('bell', 1.2, () => A.openingBell(1)); once('hoof', o.prog.tTD.front, () => A.hooves()); once('scrape', o.prog.tTD.sleigh, () => A.scrape());
+        once('s1', 42.9, () => A.step('walk', 0.8)); once('s2', 43.6, () => A.step('walk', 0.8));
+        try { A.windLevel(t < 22 ? 0.05 + 0.02 * smooth((t - 4.5) / 17.5) : t < 36 ? 0.07 + 0.05 * smooth((t - 22) / 14) : 0.12 - 0.06 * smooth((t - 39) / 5), 0.5); } catch (e) { /* silent */ }
       }
-      post.uniforms.fade.value = o.reduced ? 0 : 1 - smooth(t / 0.9);
       if (t >= o.maxT && !o.paused) o.finish(false);
     },
+    // skip and natural end are the same code path
     finish(skipped) {
-      if (!o.active) return; o.active = false; dread.off(); o.hand = 1;
-      el.hidden = true; const cb = o.done; o.done = null; if (cb) cb(skipped);
+      if (!o.active) return; o.active = false; dread.off(); o.hand = 0;
+      if (!o.reduced) { o.prog.poseAt(DUR, pose); camera.position.copy(pose.p); camera.quaternion.copy(pose.q); camera.fov = pose.fov; camera.updateProjectionMatrix(); camera.updateMatrixWorld(true); }
+      sleigh.park(o.key); sleigh.headVisible(true); o.sleighOn = true;
+      post.uniforms.fade.value = 1; el.hidden = true; try { A.windLevel(0.06, 0.5); } catch (e) { /* silent */ }
+      const cb = o.done; o.done = null; if (cb) cb(skipped);
     },
     skip() { if (o.active && o.t > 0.35) o.finish(true); },
   };
-  // overlay: stars + clouds + title, driven by time
+  // overlay: stars + clouds + title + info card, all driven by time
   function overlay(t) {
     if (o.reduced) {
-      const a = t < 0.6 ? smooth(t / 0.6) : 1 - smooth((t - 1.7) / 0.8);
-      stars.style.opacity = 0.9 * a; clouds.forEach(c => { c.style.opacity = 0; }); veil.style.opacity = 0.9 * a; txt.style.opacity = a; txt.style.transform = 'none'; txt.style.filter = 'none';
-      el.style.background = `rgba(6,9,16,${0.92 * a})`; return;
+      const a = t < 0.6 ? smooth(t / 0.6) : t < 1.5 ? 1 : 1 - smooth((t - 1.5) / 0.4), ia = smooth((t - 1.8) / 0.5) * (1 - smooth((t - 3.0) / 0.2));
+      stars.style.opacity = 0; clouds.forEach(c => { c.style.opacity = 0; }); veil.style.opacity = 0; txt.style.opacity = a; txt.style.transform = 'none'; txt.style.filter = 'none';
+      info.style.opacity = ia; info.style.transform = 'none'; info3.style.opacity = 1; el.style.background = `rgba(6,9,16,${0.92 * Math.max(a, ia)})`; hint.style.opacity = 0; return;
     }
     el.style.background = 'none';
-    const sky = 1 - smooth((t - 3.2) / 3.4);   // stars / title stay while the camera is still in the sky, then thin out
-    stars.style.opacity = sky * 0.95;
+    stars.style.opacity = (1 - smooth((t - 3.8) / 2.7)) * 0.95;
     const drift = t * 7;
     clouds[0].style.transform = `translate3d(${-drift}px,${t * 2}px,0)`; clouds[1].style.transform = `translate3d(${drift * 1.4 - 80}px,0,0)`;
-    const cl = smooth((t - 0.5) / 1.5) * (1 - smooth((t - 3.6) / 2.4)) * 0.8; clouds[0].style.opacity = cl; clouds[1].style.opacity = cl * 0.8;
-    veil.style.opacity = 0.75 * smooth((t - 3.0) / 1.2) * (1 - smooth((t - 4.6) / 1.4));   // the camera passes through the cloud deck
-    const a = smooth((t - 0.5) / 1.5) * (1 - smooth((t - 3.6) / 2.4));
-    txt.style.opacity = a; txt.style.transform = `translate3d(0,${-t * 3}px,0) scale(${1 + t * 0.012})`; txt.style.filter = t > 3.6 ? `blur(${(smooth((t - 3.6) / 2.4) * 6).toFixed(1)}px)` : 'none';
-    hint.style.opacity = t > 11.6 ? 1 - smooth((t - 11.6) / 0.8) : 1;
+    const cl = smooth((t - 0.5) / 1.5) * (1 - smooth((t - 3.8) / 2.7)) * 0.8; clouds[0].style.opacity = cl; clouds[1].style.opacity = cl * 0.8; veil.style.opacity = 0;
+    const a = smooth((t - 0.5) / 1.5) * (1 - smooth((t - 3.8) / 1.6));
+    txt.style.opacity = a; txt.style.transform = `translate3d(0,${-t * 3}px,0) scale(${1 + t * 0.012})`; txt.style.filter = t > 3.8 ? `blur(${(smooth((t - 3.8) / 1.6) * 6).toFixed(1)}px)` : 'none';
+    // info card 8.0-14.5 s (the English line lags 0.4 s)
+    const ia = smooth((t - 8) / 1.2) * (1 - smooth((t - 13.3) / 1.2)), ie = smooth((t - 8.4) / 1.2) * (1 - smooth((t - 13.3) / 1.2)), k = 1 - smooth((t - 8) / 1.2);
+    info.style.opacity = ia; info.style.transform = `translate3d(0,${(10 * k).toFixed(2)}px,0)`; info1.style.letterSpacing = `${(0.2 + 0.08 * k).toFixed(3)}em`; info2.style.letterSpacing = `${(0.16 + 0.08 * k).toFixed(3)}em`; info3.style.opacity = ia > 0.001 ? ie / ia : 0;
+    hint.style.opacity = t > 43 ? 1 - smooth((t - 43) / 0.6) : 1;
   }
   return o;
 }

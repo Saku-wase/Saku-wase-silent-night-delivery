@@ -26,6 +26,7 @@ import { createDread } from './dread.js';
 import { createOpening } from './opening.js';
 import { createCityscape, cityFogDensity, cityK, CITY_FOG } from './cityscape.js';
 import { roofSnow } from './roofsnow.js';
+import { createSleigh, OPENING_START, PADS as PADS_ } from './sleigh.js';
 import { createMenus, sensOf, stepOfSens } from './menus.js';
 
 const DEBUG = /[?&]debug/.test(location.search);
@@ -73,6 +74,8 @@ const city = (() => {
   for (const o of scene.children) { if (skip.has(o) || o.isLight || o.isCamera) continue; o.traverse((m) => { if (!m.isMesh) return; bb.setFromObject(m); if (m.name === 'snowDust' || bb.isEmpty() || bb.max.x - bb.min.x > 250 || bb.max.z - bb.min.z > 250) return; boxes.push([bb.min.x, bb.min.z, bb.max.x, bb.max.z]); }); }
   return createCityscape({ scene, moon, skyFill, boxes, resY: () => post.uniforms.res.value.y });
 })();
+// Santa's sleigh + team + trailer (src/sleigh.js): created after the far town so the town does not reserve its footprint; parked at the lane pad until a run starts
+const sleigh = createSleigh({ scene, colliders: level.colliders });
 // B6: every ledge-dust mesh gets a 4x coarser twin (same material) for the views that show the town: ledges within 14 m of the roof path keep full detail
 const snowDusts = [];
 scene.traverse((o) => { if (o.isMesh && o.userData.snowParts) snowDusts.push(o); });
@@ -103,6 +106,13 @@ let _zoneT = 0;
 const CINE_R = 58, _cd = new THREE.Vector3();   // opening cinematic: extra draw radius (metres) around the ground point the camera looks at
 const CINE_CHUNKS = (ch, px, pz) => (ch.name === 'market' && camera.position.y > 7) ? false : (ch.vis(px, pz) || ch.vis(_cg.x, _cg.z));   // the far market block floats as a black slab beside the glide path (nothing under it from up here): left out while high
 const _cg = { x: 0, z: 0 };
+// the sleigh: drawn by the opening from t 17 s on; hidden on the title / epilogue and inside the house; otherwise (parked prop) only when the camera is within 70 m of its pad
+function updateSleighVis() {
+  const p = sleigh.isParked();
+  if (G.state === 'opening') { sleigh.show(opening.sleighOn); return; }
+  const pad = p === 'tut' ? PADS_.tut : PADS_.lane;
+  sleigh.show(G.state !== 'title' && G.state !== 'epilogue' && G.phase !== 'inside' && Math.hypot(camera.position.x - pad.x, camera.position.z - pad.z) < 70);
+}
 function updateZones(force) {
   const px = camera.position.x, pz = camera.position.z, outside = G.phase !== 'inside';
   const cine = G.state === 'opening', far = outside && (px < -22 || (cine && camera.position.y > 6));   // the opening cinematic flies high over the whole town: treated like the long route (sky never writes depth) with a wider draw radius
@@ -257,7 +267,7 @@ const G = {
 };
 const fly = createFlythrough(camera);
 const dread = createDread({ scene, post, reduced: () => matchMedia('(prefers-reduced-motion: reduce)').matches });
-const opening = createOpening({ camera, scene, post, dread, hud, reduced: () => matchMedia('(prefers-reduced-motion: reduce)').matches });
+const opening = createOpening({ camera, scene, post, dread, hud, sleigh, reduced: () => matchMedia('(prefers-reduced-motion: reduce)').matches });
 const radioQueue = []; let radioBusy = 0;
 function radio(text, ms = 3600) { radioQueue.push([text, ms]); }
 function radioNow(...lines) { radioQueue.unshift(...lines.map(([t, ms]) => [t, ms])); }   // jumps the queue: a hint about the screen the player is looking at right now
@@ -380,7 +390,7 @@ function startGame(opts = {}) {
   post.uniforms.fade.value = 1; menus.close(); hud.show('hud'); camera.fov = 62; camera.updateProjectionMatrix(); camera.up.set(0, 1, 0); G.commence = null; G.fadeIn = true; A.titleAmbience(false); dread.off();
   const doTut = tutorialWanted(); G.streetLine = false;
   G.ladderHint = false; setLadder('none');
-  G.phase = 'street'; const S0 = doTut ? TUT_START : START; player.place(S0.x, S0.z, S0.yaw); player.crouch = false; player.eye = 1.55; objectives();
+  G.phase = 'street'; const noOp = !!(opts.noOpening || NOOPENING), S0 = doTut ? TUT_START : (noOp ? START : OPENING_START); sleigh.park(doTut ? 'tut' : 'lane'); player.place(S0.x, S0.z, S0.yaw); player.crouch = false; player.eye = 1.55; objectives();
   A.wind(true);
   player.frozen = true; player.keys = {}; G.eHeld = false;
   if (!opts.noOpening && !NOOPENING) {   // the opening cinematic (src/opening.js) plays first; the normal start (beginPlay) runs when it ends or is skipped
@@ -395,7 +405,7 @@ function finishOpening(skipped, opts, doTut) {
   vm.root.position.y = 0; hand.position.y = -0.30;
   player.update(0, false);   // snaps the camera to the player's eye / yaw / pitch
   camera.fov = 62; camera.updateProjectionMatrix(); camera.up.set(0, 1, 0);
-  hud.show('hud'); post.uniforms.fade.value = skipped ? 1 : 0; G.fadeIn = skipped;
+  hud.show('hud'); post.uniforms.fade.value = 1; G.fadeIn = true;   // skip and natural end are identical: both come out of black
   if (!DEBUG && document.pointerLockElement !== canvas) hud.lockNote('クリックで操作に戻る');
   beginPlay(opts, doTut);
 }
@@ -1087,6 +1097,7 @@ function frame(now) {
   autoTune(dt, G.state === 'play');
   post.uniforms.time.value = t; puddles.update(t, scene.fog);
   updateZones(); city.update(camera, t, _lift, post.uniforms.exposure.value);
+  updateSleighVis();
   if (G.state === 'title') dread.afterZones();
   post.render(scene, camera);
 }
@@ -1142,7 +1153,7 @@ const prewarmed = Promise.all([propsLoaded, vmLoaded]).then(() => { texPass(); r
 
 if (DEBUG) { window.__snd = {   // scripts wait for __snd.ready (set once everything is prewarmed) so they start on a settled page
     voiceDebug: A.voiceDebug, voiceTrigger: A.voiceTrigger, voiceRender: A.voiceRender, G, interior, farList: () => _far, player, child, vm, level, camera, renderer: post.renderer, scene,
-    post, fly, opening, city, ready: false, start(o = {}) { startGame(o); }, prewarmMs: () => prewarm.ms,
+    post, fly, opening, city, sleigh, ready: false, start(o = {}) { startGame(o); }, prewarmMs: () => prewarm.ms,
     tp(x, z, yaw = 0, y) { player.place(x, z, yaw, y ?? (player.pos.y)); },
     caught, finish, startRoof, startClimb, enterHide, hides: level.hides, inside() { G.state = 'descend'; G.descT = 2.1; },
     reset(cp) { resetWorld(!!cp); }, readClue, chooseGift, openLedger, closeLedger, CLUES, startEpilogue, epilogueFrame,

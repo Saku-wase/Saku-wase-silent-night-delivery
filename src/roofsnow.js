@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 
 const KEY = 'roofsnow1';
-const BLOCK = new Set(['interior', 'dread']);   // roots whose materials must never get snow (rooms); a material shared with them is skipped too
+const BLOCK = new Set(['interior', 'dread', 'sleigh']);   // roots whose materials must never get snow (rooms); a material shared with them is skipped too
 
 export function roofSnow(scene) {
   const bad = new Set(), cand = new Set();
