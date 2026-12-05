@@ -45,3 +45,6 @@ Not measured: T11 (swiftshader frame times are not representative).
 - Sleigh/reindeer are rough procedural models; antlers and the dash scroll are crude.
 - Orbit at t 10.5 looks at the viaduct/centre of the map from 65 m (screenshot `op2_info`): fine but not the pure outward view of the design.
 - aim at the sleigh at t 22 is 18 deg off (the orbit-end view does not centre it; the blend starts at 20 s); the sleigh is in frame from ~24 s.
+
+## Parked sleigh without Santa (merge with claude/markers)
+Santa's body is now its own mesh (`sleighSanta`, 5 calls in the opening); `park()` hides it and the head (the player is Santa and stepped off); `headVisible` re-shows aboard-Santa during the opening only. Re-run: skip == natural end 0 mismatches; programs 556 in all states; opening peak 430 calls / 452k tris; play start_E 285 / 338k; markers_test fails 0.

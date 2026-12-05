@@ -384,11 +384,11 @@ export function buildLevel(scene0) {
 
   // ---------- windows ----------
   const winYard = windowTex('yard'), streetCard = windowTex('street'); const sashG = [];
-  const glassMats = [];
+  const glassMats = [], glass = [];   // glass: window panes, only used as line-of-sight blockers for interaction / markers (not for Emily's sight)
   function win(x0, x1, y0, y1, z, tex, facing) {
     const mat = tex === 'glass' ? B({ color: 0x0e1622, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }) : B({ map: tex, fog: false, color: 0xb8b8b8 });
     if (tex === 'glass') glassMats.push(mat);
-    const p = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, y1 - y0), mat); p.position.set((x0 + x1) / 2, (y0 + y1) / 2, z); if (facing < 0) p.rotation.y = Math.PI; scene.add(p);
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, y1 - y0), mat); p.position.set((x0 + x1) / 2, (y0 + y1) / 2, z); if (facing < 0) p.rotation.y = Math.PI; scene.add(p); if (tex === 'glass') glass.push(p);
     if (tex === 'glass') { const sc = new THREE.Mesh(new THREE.PlaneGeometry((x1 - x0) * 1.15, (y1 - y0) * 1.15), B({ map: streetCard, fog: false, color: 0x6a7a90 })); sc.position.set((x0 + x1) / 2, (y0 + y1) / 2 + 0.1, -0.6); scene.add(sc); }
     deco(0.05, y1 - y0, 0.06, M.frame, (x0 + x1) / 2, (y0 + y1) / 2, z + facing * 0.05);
     deco(x1 - x0, 0.05, 0.06, M.frame, (x0 + x1) / 2, (y0 + y1) / 2 + 0.1, z + facing * 0.05);
@@ -1006,7 +1006,7 @@ export function buildLevel(scene0) {
   const refs = { setGift, glassMats, cellarGlow, key: keyMesh, embers, candleFlames, blanket, pillow, presentTree, stocking, letter, stockingPresent, dollHeads, bigHead, lantern, pies, sherry, milk, fz, tx, tz, sx, sz };
   bake();
   return {
-    root, doors, portraitTex: ptexA, colliders, occluders, interact, hides, lights, props, refs,
+    root, doors, portraitTex: ptexA, colliders, occluders, glass, interact, hides, lights, props, refs,
     spawn: { x: 1.0, z: fz, yaw: -1.95 },
     nav: { nodes: NAV_NODES, edges: NAV_EDGES, doors: roomDoors },
   };

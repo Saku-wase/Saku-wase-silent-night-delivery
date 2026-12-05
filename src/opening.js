@@ -341,7 +341,7 @@ export function createOpening({ camera, scene, post, dread, hud, sleigh, reduced
     finish(skipped) {
       if (!o.active) return; o.active = false; dread.off(); o.hand = 0;
       if (!o.reduced) { o.prog.poseAt(DUR, pose); camera.position.copy(pose.p); camera.quaternion.copy(pose.q); camera.fov = pose.fov; camera.updateProjectionMatrix(); camera.updateMatrixWorld(true); }
-      sleigh.park(o.key); sleigh.headVisible(true); o.sleighOn = true;
+      sleigh.park(o.key); o.sleighOn = true;
       post.uniforms.fade.value = 1; el.hidden = true; try { A.windLevel(0.06, 0.5); } catch (e) { /* silent */ }
       const cb = o.done; o.done = null; if (cb) cb(skipped);
     },

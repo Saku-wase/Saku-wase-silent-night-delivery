@@ -53,6 +53,10 @@ function buildBody() {
   L.push(box(1.36, 0.64, 0.06, C.lacquer, 0, 0.7, -1.15));
   L.push(box(1.0, 0.7, 0.1, C.lacquer, 0, 0.95, -1.1, -0.12, 0, 0), box(0.9, 0.12, 0.7, C.cushion, 0, 0.62, -0.5));  // seat back, cushion
   L.push(limb(V(0, 0.6, 1.1), V(0, 0.6, 4.3), 0.035, 0.03, C.gold, 5));                                          // shaft to the team
+  return mergeGeometries(L);
+}
+function buildSanta() {
+  const L = [];
   // Santa (the head is a separate mesh)
   L.push(box(0.46, 0.55, 0.32, C.coat, 0, 0.98, -0.48, -0.105, 0, 0), ball(0.24, C.coat, 0, 0.88, -0.36, 1, 1, 0.9, 8));
   L.push(box(0.5, 0.08, 0.36, C.fur, 0, 0.72, -0.45), box(0.08, 0.5, 0.02, C.fur, 0, 0.98, -0.3), box(0.5, 0.07, 0.34, C.belt, 0, 0.84, -0.45), box(0.08, 0.07, 0.02, C.gold, 0, 0.84, -0.27));
@@ -145,15 +149,15 @@ function buildTrailer() {   // local origin = the trailer point (3 m behind R); 
 export function createSleigh({ scene, colliders }) {
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
   const root = new THREE.Group(); root.name = 'sleigh'; scene.add(root);
-  const bodyG = buildBody(), headG = buildHead(), T = buildTeam(), trailG = buildTrailer();
+  const bodyG = buildBody(), santaG = buildSanta(), headG = buildHead(), T = buildTeam(), trailG = buildTrailer();
   const mk = (g, name) => { const m = new THREE.Mesh(g, mat); m.name = name; m.castShadow = m.receiveShadow = false; m.matrixAutoUpdate = true; root.add(m); return m; };
-  const body = mk(bodyG, 'sleighBody'), head = mk(headG, 'sleighHead'), team = mk(T.geo, 'sleighTeam'), trailer = mk(trailG, 'sleighTrailer');
+  const body = mk(bodyG, 'sleighBody'), santa = mk(santaG, 'sleighSanta'), head = mk(headG, 'sleighHead'), team = mk(T.geo, 'sleighTeam'), trailer = mk(trailG, 'sleighTrailer');
   const nTeamV = T.geo.attributes.position.count;
   const rest = new Float32Array(T.geo.attributes.position.array), restN = new Float32Array(T.geo.attributes.normal.array);
   T.geo.attributes.position.setUsage(THREE.DynamicDrawUsage); T.geo.attributes.normal.setUsage(THREE.DynamicDrawUsage);
   team.geometry.boundingSphere = new THREE.Sphere(V(0, 1.2, 3.2), 6.5); trailer.geometry.boundingSphere = new THREE.Sphere(V(0, 0.8, 0), 3.2);
-  body.geometry.computeBoundingSphere(); body.geometry.boundingSphere.radius += 0.5; head.geometry.boundingSphere = new THREE.Sphere(V(0, 1.4, -0.4), 0.8);
-  const st = { tris: tris(bodyG) + tris(headG) + tris(T.geo) + tris(trailG), calls: 4 };
+  body.geometry.computeBoundingSphere(); body.geometry.boundingSphere.radius += 0.5; head.geometry.boundingSphere = new THREE.Sphere(V(0, 1.4, -0.4), 0.8); santa.geometry.boundingSphere = new THREE.Sphere(V(0, 0.9, -0.3), 1.0);
+  const st = { tris: tris(bodyG) + tris(santaG) + tris(headG) + tris(T.geo) + tris(trailG), calls: 5 };
 
   // current world frames: sleigh, trailer, rear pair, front pair
   const F = { sleigh: { p: new THREE.Vector3(), q: new THREE.Quaternion() }, trailer: { p: new THREE.Vector3(), q: new THREE.Quaternion() }, pair: [{ p: new THREE.Vector3(), q: new THREE.Quaternion() }, { p: new THREE.Vector3(), q: new THREE.Quaternion() }] };
@@ -198,12 +202,12 @@ export function createSleigh({ scene, colliders }) {
   const place = (m, f) => { m.position.copy(f.p); m.quaternion.copy(f.q); m.updateMatrix(); m.updateMatrixWorld(true); };
   let parked = null; const colBoxes = [];
   const api = {
-    root, parts: { body, head, team, trailer }, stats: st, frames: F,
+    root, parts: { body, santa, head, team, trailer }, stats: st, frames: F,
     // fr = { sleigh:{p,q}, trailer:{p,q}, pair:[rear, front] } world frames (the opening adds its landing springs before calling)
     setFrames(fr) {
       F.sleigh.p.copy(fr.sleigh.p); F.sleigh.q.copy(fr.sleigh.q); F.trailer.p.copy(fr.trailer.p); F.trailer.q.copy(fr.trailer.q);
       for (let i = 0; i < 2; i++) { F.pair[i].p.copy(fr.pair[i].p); F.pair[i].q.copy(fr.pair[i].q); }
-      place(body, F.sleigh); place(head, F.sleigh); place(team, F.sleigh); place(trailer, F.trailer); dirty = true;
+      place(body, F.sleigh); place(santa, F.sleigh); place(head, F.sleigh); place(team, F.sleigh); place(trailer, F.trailer); dirty = true;
     },
     // gallop: pure function of t. aRear / aFront 0..1 leg amplitude, g 0 = in the air, 1 = on the ground (longer stride)
     setGait(t, aRear, aFront, g = 0) {
@@ -213,7 +217,8 @@ export function createSleigh({ scene, colliders }) {
     },
     // call after setFrames + setGait (skin is lazy so a parked sleigh costs nothing per frame)
     flush() { if (dirty) skin(); },
-    headVisible(on) { head.visible = on; },
+    headVisible(on) { head.visible = on; santa.visible = true; },   // opening only: Santa is aboard
+    santaAboard(on) { santa.visible = head.visible = on; },
     show(on) { root.visible = on; },
     eyeWorld(out) { return out.copy(EYE_LOCAL).applyQuaternion(F.sleigh.q).add(F.sleigh.p); },
     headWorld(out) { return out.copy(HEAD_LOCAL).applyQuaternion(F.sleigh.q).add(F.sleigh.p); },
@@ -221,7 +226,7 @@ export function createSleigh({ scene, colliders }) {
       const pad = PADS[key], d = pad.dir, yaw = d > 0 ? 0 : Math.PI, q = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), yaw);
       const at = (off) => ({ p: V(pad.x, 0, pad.z + d * off), q });
       api.setFrames({ sleigh: at(0), trailer: at(OFF.trailer), pair: [at(OFF.rear), at(OFF.front)] });
-      gait.a0 = gait.a1 = 0; gait.g = 1; gait.t = 0; skin(); head.visible = true; root.visible = true;
+      gait.a0 = gait.a1 = 0; gait.g = 1; gait.t = 0; skin(); santa.visible = head.visible = false; root.visible = true;   // parked: the player is Santa and has stepped off
       if (parked !== key) {
         api.unpark();
         const add = (a, b, z0, z1, h) => { const za = pad.z + d * a, zb = pad.z + d * b; colBoxes.push({ x0: pad.x - 0.75, x1: pad.x + 0.75, z0: Math.min(za, zb), z1: Math.max(za, zb), y0: 0, y1: h, sleigh: true }); };

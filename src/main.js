@@ -10,6 +10,7 @@ import { createPlayer } from './player.js';
 import { createChild } from './child.js';
 import { createPost, RES_W, RES_H } from './post.js';
 import { createHUD } from './hud.js';
+import { createMarkers, blockedBetween } from './markers.js';
 import { texturize, texReady, exclusion, classify } from './texlib.js';
 import { santaFaceTex } from './textures.js';
 import * as A from './audio.js';
@@ -274,6 +275,8 @@ function radioNow(...lines) { radioQueue.unshift(...lines.map(([t, ms]) => [t, m
 function once(key, fn) { if (!G.said[key]) { G.said[key] = true; fn(); } }
 // street tutorial (src/tutorial.js): crouch, hide, run, inspect. The street ledger line is kept apart from the 8 house clues (G.ledger / N_CLUES), so x/8 and the score sheet are unaffected.
 const tut = createTutorial({ scene, colliders: level.colliders, interact: level.interact, G, player, hud, post, A, camera, noEntryHint: () => noEntryHint(), radio, radioNow, objectives: () => objectives(), showLetter: (t, f) => showLetter(t, f), leaveHide: (s) => leaveHide(s), writeStreetLine });
+const LOS = level.occluders.concat(level.glass);   // walls + window panes: what blocks sight for interaction and markers
+const mk = createMarkers({ camera, canvas: post.renderer.domElement, root: hud.$('hud'), interact: level.interact, occluders: LOS, G, tut });
 function writeStreetLine() { if (G.streetLine) return; G.streetLine = true; hud.toast('帳簿に書き足した　<b>エミリー（7さい）</b>', 3200); A.place(); }
 
 function objectives() {
@@ -548,7 +551,7 @@ function readClue(id) {
 }
 
 // ---------- interaction ----------
-const ray = new THREE.Raycaster(); ray.far = 2.1; const _c0 = new THREE.Vector2(0, 0);
+const ray = new THREE.Raycaster(); ray.far = 2.1; const losRay = new THREE.Raycaster(); const _c0 = new THREE.Vector2(0, 0);
 const LOCKED = {
   cellar: '地下室の扉。鍵がかかっている。<br>……下から、オルゴールの音がする？',
   house2: '今夜はまだだ。28番地が先だ。',
@@ -611,11 +614,14 @@ function takeLadder() {
   radioNow(['……重いぞ。走るなよ。', 2600], ['煙突掃除屋の梯子か。ありがたく借りていこう。', 3600]);
 }
 function placeLadder() { setLadder('placed'); A.creak(0.35); radio('よし。これで屋根にのぼれる。', 2800); }
+let mkFocus = null;
 function interact(dt) {
   ray.setFromCamera(_c0, camera);
   // street-side actions only while outside, house actions only while inside (the ray used to reach the curtain hide through the front sash)
   const outside = G.phase !== 'inside', hits = ray.intersectObjects(level.interact, false);
-  let hit = null; for (let i = 0; i < hits.length; i++) { const ac = hits[i].object.userData.action; if (OUTSIDE_ACTIONS.has(ac) === outside) { hit = hits[i]; break; } }
+  losRay.setFromCamera(_c0, camera);
+  // line of sight: nothing is usable through a wall (the nearest occluder must not sit well in front of the target's face)
+  let hit = null; for (let i = 0; i < hits.length; i++) { const ac = hits[i].object.userData.action; if (OUTSIDE_ACTIONS.has(ac) === outside && !blockedBetween(losRay, LOS, hits[i].distance, 0.3)) { hit = hits[i]; break; } }
   let a = hit ? hit.object.userData.action : null;
   if (G.ladder === 'carry' && a !== 'ladder' && a !== 'front_out') a = null;   // shouldered ladder: no hiding, no inspecting
   const press = G.eHeld && !G.ePrev; G.ePrev = G.eHeld;
@@ -654,7 +660,7 @@ function interact(dt) {
   } else if (a === 'door' || a === 'closet' || (a === 'cellar' && G.hasKey)) {
     const d = hit.object.userData.door; prompt = d.open ? '<kbd>E</kbd>扉を閉める' : '<kbd>E</kbd>扉を開ける'; if (press) toggleDoor(d, a);
   } else if (a && LOCKED[a]) { prompt = `<kbd>E</kbd>${hit.object.userData.label}`; if (press) { hud.toast(LOCKED[a], 3400); if (a === 'front_out') noEntryHint(); } }
-  hud.prompt(prompt);
+  hud.prompt(prompt); mkFocus = prompt && hit ? hit.object : null; G.hitObj = hit ? hit.object : null;
   if (hold && G.eHeld) {
     G.holdT += dt; hud.ring(G.holdT / 1.2);
     if (G.holdT >= 1.2) {
@@ -1099,6 +1105,7 @@ function frame(now) {
   updateZones(); city.update(camera, t, _lift, post.uniforms.exposure.value);
   updateSleighVis();
   if (G.state === 'title') dread.afterZones();
+  mk.update(dt, G.state === 'play' && !G.hide && !G.openLock, mkFocus);
   post.render(scene, camera);
 }
 requestAnimationFrame(frame);
@@ -1152,7 +1159,7 @@ function prewarm() {
 const prewarmed = Promise.all([propsLoaded, vmLoaded]).then(() => { texPass(); return texReady(); }).then(() => { roofSnow(scene); }).then(() => new Promise(r => setTimeout(r, 50))).then(() => prewarm());
 
 if (DEBUG) { window.__snd = {   // scripts wait for __snd.ready (set once everything is prewarmed) so they start on a settled page
-    voiceDebug: A.voiceDebug, voiceTrigger: A.voiceTrigger, voiceRender: A.voiceRender, G, interior, farList: () => _far, player, child, vm, level, camera, renderer: post.renderer, scene,
+    mk, blockedBetween, voiceDebug: A.voiceDebug, voiceTrigger: A.voiceTrigger, voiceRender: A.voiceRender, G, interior, farList: () => _far, player, child, vm, level, camera, renderer: post.renderer, scene,
     post, fly, opening, city, sleigh, ready: false, start(o = {}) { startGame(o); }, prewarmMs: () => prewarm.ms,
     tp(x, z, yaw = 0, y) { player.place(x, z, yaw, y ?? (player.pos.y)); },
     caught, finish, startRoof, startClimb, enterHide, hides: level.hides, inside() { G.state = 'descend'; G.descT = 2.1; },
