@@ -123,3 +123,75 @@ Sources (search results, not fully read): [Art UK, Grimshaw](https://artuk.org/d
 ### Night train on a brick viaduct
 - No night source found. Daytime: Carmichael's 1848 London Road Viaduct, steam trailing over brick arches.
 - (K) Read at distance as a row of warm carriage windows, an orange firebox glow at the front, and a plume lit from below.
+
+## Round 4 update
+
+Scope: the four gaps in the round 3 judge scores (`round3_score_opus.md`, `round3_score_sonnet.md`): clutter at 12 m, landmarks at 12 m, boxy shapes, and no signs of life. Plus two round 3 artefacts: smoke that reads as trees (A14) and the grey wash (A15).
+
+Confidence tags: **[S]** sourced in this round's search (thin; see links), **[K]** general knowledge, **[T]** design target chosen here, not a historical fact.
+
+### Angular budget (use this before modelling anything)
+Assumes a 1080p frame with 60 deg vertical FOV, so about 18 px per degree [T]. Size in px = angle in degrees x 18.
+- Tower Bridge tower, 65 m tall [S, Wikipedia], at 1.5 km: 2.5 deg, about 45 px. Two towers about 61 m apart [K] give separate frames.
+- Christ Church spire, about 62 m [K], at 1.1 km: 3.2 deg, about 58 px.
+- St Paul's, about 85 m to the top of the dome [K], at 2.6 km: 1.9 deg, about 34 px.
+- Gasholder, about 40 m across, at Bow (3.5 km ENE per goal.md): 0.65 deg, about 12 px. **This is too small to read as a round frame from any roof view.** Either move one gasholder to within about 1.5 km of the roof E and SE views (about 1.5 deg, about 27 px), or accept that the frame reads only in the 22 m descent view. Decide this before adding detail to the frame.
+
+### 1. Rooftop and back-yard clutter
+- Outriggers: one room wide, one storey lower than the main block, with a pitched or lean-to roof against the party wall [K]. A typical 1880s back addition was about 3 m by 3.3 m external [S, LAMAS Brady Street case, one house, later date]. Use this for the outrigger footprint.
+- Privies and wash-houses: a single-storey wash-house with its chimney, and a privy, together about 2 m long in one yard [S, same case]. Yard walls 2 to 3 m high [K].
+- Chimney stacks: about 3 to 6 pots per house, sometimes more on stacks serving several fireplaces [S, general UK heritage source; one London terrace with 6 pots] . Use 3 to 6 pots in the near ring, and 1 to 2 on the far ring.
+- Courts and streets: Flower and Dean Street was about 16 ft (4.9 m) wide, narrowing to 10 ft (3 m) at its west end, in the 17th-century layout [S, Survey of London]. Dorset Street about 24 ft (7.3 m) [S, Wikipedia]. Alleys under about 28 ft (8.5 m) had houses set below street level [S, British History Online]. Use 3 to 8 m courts, and make courts dark voids between blocks.
+- Wentworth Dwellings (1886) were five storeys over basements [S]. Council schemes about 1880s proposed 30 to 40 ft street widths [S]. So the main roads should read as wider and cleaner than the courts.
+- Targets [T]: outriggers on at least every second house in the roof S and SE near ring (under 120 m). Yard walls visible on at least half the back yards. At least 3 washing lines in the roof S frame. At least 5 carts, barrows or barrels in the op5 frame.
+
+### 2. Street and court texture, lamps and figures
+- Gas lamps on busy roads: 60 to 75 yards apart (about 55 to 69 m) [S, one Medical Officer of Health report, date and borough unconfirmed]. A 3 m post height is a common council minimum [S, council regulation, not confirmed for London].
+- Use lamps at about 60 m on the main road and none, or 1 to 2, in each court. A court lamp at a court entrance is the right density for the near ring.
+- Figures at night: sparse. Two to four figures or lantern-bearers per frame at street level, not on roofs [K].
+- Snow in courts: snow lies thick in the open street and courts, with dark wheel and boot tracks [K].
+- Targets [T]: at least one lamp in every main road segment in op5. No lamp inside any court more than once per 150 m.
+
+### 3. Coal smoke at night
+- Victorian London coal smoke was a yellow-brown to black fog, and it sat in the still air [S, JSTOR and Springer summaries]. Dickens's *Bleak House* describes smoke from chimney-pots as a soft black drizzle [S].
+- A surface inversion (warm air above, cold air at roof level) holds the smoke at roof height and spreads it into one band [S, Met Office and RGS summaries]. This is the mechanism for the band in round 2 and round 3.
+- How plumes look: thin and dark, with a clear stem and a head that spreads sideways near the top. Not round-headed. Lit from below only near street level [K].
+- What went wrong in round 3: the domestic columns were round-headed blobs with dark cores, so they read as trees (A14). Do not use round puffs at the top of a column.
+- Targets [T]: plume width at the pot under 0.3 m scaled. Height to width ratio at least 4 to 1. Top of each column spreads sideways into the band, with no ball at the top. The band colour should be a brown-yellow, hue about 35 to 50 deg, saturation 0.15 to 0.3. Upper plumes darker than the sky at the same altitude (about 0.7 to 0.9 of the sky luminance). Remove the W and WNW pillars completely.
+
+### 4. Night palette and contrast (fixes A15, the grey wash)
+- Gas light is a warm, molecular-emission flame, not a hot black body [S, Wikipedia gas lighting summary]. A colour temperature in the 2000 to 2400 K range is the estimate in the sources [K, unverified]. Treat it as warm orange-yellow. Lit window glass should be warm, not white. Unlit glass should be near black, with a faint sky reflection.
+- Snow at night is blue-grey by eye and in the sky [K]. Under gas, the warm source sits against this cool field. The contrast should come from that warm-cool split, not from lifting shadows.
+- Walls: lift to about 5 to 15 percent of the lit street tone, not black, and not uniform [K from round 2]. Vary wall tone per house.
+- Targets [T]:
+  - Lit windows: R over B at least 1.8 (warm), hue about 30 to 45 deg.
+  - Snow on lit ground: hue about 200 to 230 deg, saturation at least 0.08, so it reads cool without going saturated.
+  - Unlit glass: L* under 15.
+  - Ground snow luminance at least 4 times the wall luminance on the lit street.
+  - Wall L* standard deviation across houses at least 8 units in the roof S frame.
+  - Whole-frame mean L* at night between 15 and 35 (the dusk look sits above 40).
+
+### 5. Landmark silhouettes at 300 to 1500 m
+- Tower Bridge (1888): piers sunk by caisson from September 1886, both piers finished by January 1890 [S]. Steel frame of over 11,000 long tons, clad in stone [S]. Towers 65 m [S]. Early photographs are from about 1890 onward, and I found none from 1888 [S].
+- Draw: two separate tower frames, each a tall open lattice with sky visible through it. Timber scaffold on the lower third. A derrick crane jib on top of one tower. No road deck, no bascules. Piers at river level, with a low dark mass.
+- Make the frame a lattice, not a solid box. Round 3 had it read as a modern office tower (A16). Each tower needs at least 3 visible sky gaps at 45 px tall.
+- Gasholders (1880s): column-guided frames. Oval No. 1 at Kennington: about 41 m tall to the guide rails, 24 lattice standards, three-stage profile [S, Wikipedia and Historic England 1427396]. A double-tier cast-iron holder with 24 columns in two tiers was about 23 m high and 62 m across (a listing excerpt, site unnamed) [S]. Use a round plan with 24 columns and horizontal ring girders, and a dark bell that is paler at the top from snow [T].
+- Christ Church Spitalfields: the spire is the one landmark that already reads (judges' note, round 3). Keep it.
+- Targets [T]:
+  - Tower Bridge towers at least 40 px tall in roof SW or op7.5, with 3 or more sky gaps.
+  - Gasholder ring at least 20 px across from roof E or SE, with a lit base ring.
+  - Christ Church spire at least 45 px clear of the nearest chimney in the WNW view.
+
+### 6. Life and roof clutter (fixes the "no signs of life" note)
+- Washing lines strung across yards with a few white shirts [K].
+- Lit kitchen smoke or a stove flue from one or two yards (a single warm column, not a tree).
+- Lit train with at least 3 lit carriage windows and a steam plume lit from below [K; round 3 read it as a plume only].
+- Roofs: a few tarps, water butts, and ladders on the near ring [K].
+
+### Round 4 judge checklist (screenshot only)
+1. Clutter: outriggers on half the near houses, yard walls on half the yards, 3 or more washing lines, 5 or more carts or barrels in op5.
+2. Roofline: at least 2 mansard or M-roofs and 1 dormer row in roof S.
+3. Smoke: no round-headed plume anywhere, band brown-yellow, plume height to width at least 4 to 1.
+4. Landmarks: the angular targets above, met in roof SW, E and WNW.
+5. Palette: warm lit windows, cool snow, near-black unlit glass, whole-frame mean L* 15 to 35.
+6. Life: at least one lit train, at least 3 lamps in op5, at least 2 figures in op5.

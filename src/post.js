@@ -88,12 +88,15 @@ void main(){
       c+=vec3(1.,.66,.34)*min(sh*coneK*mist,.3);}
     l=dot(c,vec3(.3,.59,.11));
   }
+  if(farKeep>0.){float y0=dot(c,vec3(.3,.59,.11));float ys=max((y0-.11)*1.45+.11,y0*.45);c*=mix(1.,clamp(ys/max(y0,.003),.45,1.7),farKeep);l=dot(c,vec3(.3,.59,.11));}   // R4 P1: night contrast over the roofs (walls darken, snow and glow lift)
   vec3 tint=mix(vec3(.74,.84,1.),vec3(1.12,.95,.72),smoothstep(.06,.42,l));
   vec3 sep=vec3(l)*tint;
   float red=clamp((c.r-max(c.g,c.b))*1.8,0.,1.);
   float blu=clamp((c.b-c.r)*2.5,0.,1.);
   float keep=clamp(.3+red*.35+blu*.3+color+(1.-smoothstep(.02,.3,l))*.15,0.,1.3);
+  keep+=farKeep*.35;
   c=mix(sep,c,keep);
+  c*=mix(vec3(1.),vec3(.93,.98,1.08),farKeep*(1.-red)*smoothstep(.05,.25,l));
   float hl=smoothstep(.02,.3,l);
   c*=mix(vec3(.82,.86,.95),vec3(1.06,.96,.84),hl);
   float lift=clamp(exposure-1.,0.,1.);c=max(c-.035+lift*.045,0.);c=1.-exp(-c*(2.2+lift*.6));c=c*c*(3.-2.*c)*.25+c*.75;c=pow(c,vec3(1.25-lift*.3));
@@ -113,13 +116,13 @@ void main(){
       vec2 qq=(vUv-.5)*vec2(1.,.8);c*=1.-.22*smoothstep(.25,.75,length(qq)*1.35);
       float gs=floor(time*30.);vec2 g1=px+gs*vec2(37.,17.);
       float gn=(hash(g1)+hash(g1*1.7+11.)+hash(g1*.6+5.))/3.-.5;
-      c+=gn*(.05-lq*.03)*(1.-photo)*(1.-.4*farKeep);
+      c+=gn*(.05-lq*.03)*(1.-photo)*(1.-.6*farKeep);
     }
   }
   c+=vec3(1.,.97,.9)*flash;
   c+=vec3(.026,.03,.04)*(1.-smoothstep(0.,.16,l))*(1.-photo);
   vec2 gp=floor(px)+floor(time*24.)*vec2(17.,31.);
-  c+=(hash(gp)-.5)*(.035-l*.015+photo*.05)*(1.-.4*farKeep);
+  c+=(hash(gp)-.5)*(.035-l*.015+photo*.05)*(1.-.6*farKeep);
   c+=(bayer(px)-.5)/64.;
   c*=1.-fade;
   gl_FragColor=vec4(c,1.);
