@@ -13,11 +13,11 @@ const L = require('./op2_lib.cjs'); const TUT = process.argv[2] === 'tut';
     await p.evaluate((tut) => { const S = __snd; if (S.G.state !== 'play') S.G.state = 'play'; S.start(); }, TUT);
     await p.waitForFunction(() => __snd.opening.active && __snd.G.state === 'opening', null, { timeout: 30000 });
     if (mode === 'skip') { await p.evaluate(t => { const o = __snd.opening; o.paused = true; o.t = t; o.apply(t); o.skip(); }, t); }
-    else { await p.evaluate(() => { const o = __snd.opening; o.t = 44.95; }); }
+    else { await p.evaluate(() => { const o = __snd.opening; o.t = 49.95; }); }
     await p.waitForFunction(() => __snd.G.state === 'play', null, { timeout: 30000 });
     await p.waitForTimeout(1700); return snap();
   };
-  const nat = await run('nat'); const times = [0.4, 3, 12, 22, 30, 33, 39.5, 43, 44.8]; let bad = 0;
+  const nat = await run('nat'); const times = [0.4, 9, 14, 23, 28, 36, 44, 48.5, 49.8]; let bad = 0;
   for (const t of times) {
     const s = await run('skip', t); const diffs = [];
     for (const k of Object.keys(nat)) { if (k === 'fade') continue; /* fade decays with wall-clock time after the start; its start value (1, fadeIn true) is identical by construction */ const a = JSON.stringify(nat[k]), c = JSON.stringify(s[k]); if (a !== c) diffs.push(k + ' nat=' + a.slice(0, 120) + ' skip=' + c.slice(0, 120)); }

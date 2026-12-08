@@ -862,24 +862,48 @@ export function createCityscape({ scene, moon, skyFill, boxes, resY }) {   // bo
       LM.add(BOX, mat(b.x, 10, b.z, 9.1, 1.6, 8, b.yaw), 0x3a2e28, Vd);
     }
   }
-  // the lit train: engine + 4 carriages on the deck, warm window strips (it runs the line in 70 s); the engine carries a smoke plume (the smoke mesh, uTrainP)
+  // the lit train (x = the direction of travel, origin = the middle of the engine): a tank-less 4-4-0 style engine (boiler with bands, smokebox, chimney with a flared cap, domes, cab with a roof and glowing windows,
+  // tender with coal, three driving wheels a side with rods, buffer beam) and four carriages (roof + clerestory, underframe, bogies, doors, a strip of six lit panes a side). Seen from 20 m in the opening's train pass.
   const TRAIN = new Merge();
-  { const bl = 0x2a2624, cr = 0x4a2a26, V = { fog: .3 };
-    TRAIN.add(BOX, mat(0, 12.6, 0, 7, 2.6, 2.6), bl, V); TRAIN.add(CYL(8), mat(-1.8, 15, 0, .7, 1.8, .7), bl, V); TRAIN.add(BOX, mat(2.6, 12.6, 0, 2.4, 3.8, 2.7), bl, V);
-    TRAIN.add(BOX, mat(3.9, 11.8, 0, 1.8, .9, 2.9), 0xff7a20, { fog: .3, em: 2. });   // the firebox glow under the cab
-    TRAIN.add(BOX, mat(3.5, 13.3, 0, .5, .8, .8), 0xfff0c0, { fog: 1, em: 1.4 });   // the headlamp
-    for (let k = 0; k < 4; k++) { const cx = -9 - k * 10;
-      TRAIN.add(BOX, mat(cx, 12.3, 0, 9.4, 3, 2.7), cr, V);
-      for (const sd of [-1, 1]) TRAIN.add(BOX, mat(cx, 13.4, sd * 1.36, 9, 1.1, .12), 0xffc070, { fog: .3, em: 4.0, mode: 7 });   // one strip of six panes a side (mode 7)
+  { const bl = 0x2a2624, bl2 = 0x1c1a18, br = 0x7a5e2c, cr = 0x4a2a26, V = { fog: .3 };
+    const matR = (x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0) => { _e.set(rx, ry, rz, 'YXZ'); _q.setFromEuler(_e); return _m.compose(_p.set(x, y, z), _q, _s.set(sx, sy, sz)).clone(); };
+    const axisX = (x, y, z, r, len, hex, o) => TRAIN.add(CYL(14), matR(x, y, z, r, len, r, 0, 0, -Math.PI / 2), hex, o);   // cylinder along the travel axis, base at x
+    const wheel = (x, y, z, r, th, seg, hex) => TRAIN.add(CYL(seg), matR(x, y, z, r, th, r, Math.PI / 2), hex, V);   // axis along z, from z to z + th
+    TRAIN.add(BOX, mat(-0.2, 12.3, 0, 12.0, .35, 2.5), bl2, V);                                   // frame / footplate
+    axisX(-1.4, 13.8, 0, 1.05, 6.4, bl, V); axisX(4.2, 13.8, 0, 1.12, 1.0, bl2, V);                // boiler, smokebox
+    for (const bx of [-0.6, 1.2, 3.0]) axisX(bx, 13.8, 0, 1.09, .14, br, V);                       // brass bands
+    TRAIN.add(CYL(8), mat(4.4, 14.8, 0, .27, 1.3, .27), bl2, V); TRAIN.add(CYL(8), mat(4.4, 15.95, 0, .44, .22, .44), bl2, V);   // chimney + flared cap
+    TRAIN.add(CYL(10), mat(1.6, 14.7, 0, .55, .55, .55), br, V); TRAIN.add(CYL(10), mat(1.6, 15.2, 0, .38, .2, .38), bl2, V); TRAIN.add(CYL(8), mat(3.0, 14.7, 0, .34, .4, .34), bl, V);   // domes
+    TRAIN.add(CYL(6), mat(0, 14.7, 0, .12, .5, .12), br, V);                                       // whistle
+    TRAIN.add(BOX, mat(-3.9, 12.65, 0, 3.6, 2.9, 2.6), bl, V); TRAIN.add(BOX, mat(-3.9, 15.55, 0, 4.2, .18, 3.0), bl2, V);   // cab + roof
+    for (const sd of [-1, 1]) { TRAIN.add(BOX, mat(-3.3, 13.9, sd * 1.31, .9, .8, .1), 0xffb860, { fog: .3, em: 3.2 }); TRAIN.add(BOX, mat(-4.6, 13.9, sd * 1.31, .9, .8, .1), 0xffb860, { fog: .3, em: 3.2 }); }   // cab windows
+    TRAIN.add(BOX, mat(-3.9, 12.0, 0, 2.0, .7, 2.9), 0xff7a20, { fog: .3, em: 2. });               // the firebox glow under the cab
+    TRAIN.add(BOX, mat(-8.4, 12.5, 0, 4.6, 1.5, 2.5), bl, V); TRAIN.add(BOX, mat(-8.4, 14.0, 0, 4.0, .5, 2.1), 0x14120f, V);   // tender + coal
+    for (const bx of [-0.8, 1.6, 4.0]) for (const sd of [-1, 1]) wheel(bx, 12.7, sd > 0 ? 1.22 : -1.36, .8, .14, 10, bl2);   // driving wheels
+    for (const sd of [-1, 1]) TRAIN.add(BOX, mat(1.6, 12.6, sd * 1.46, 4.8, .12, .1), br, V);       // connecting rods
+    for (const bx of [-7.4, -8.6, -9.8]) for (const sd of [-1, 1]) wheel(bx, 12.3, sd > 0 ? 1.12 : -1.26, .5, .14, 8, bl2);   // tender wheels
+    TRAIN.add(BOX, mat(5.5, 12.35, 0, .3, .7, 2.7), 0x6a1c14, V);                                   // buffer beam
+    for (const sd of [-1, 1]) axisX(5.6, 12.7, sd * .9, .16, .35, bl2, V);                           // buffers
+    TRAIN.add(BOX, mat(5.1, 14.95, 0, .35, .7, .5), 0xfff0c0, { fog: 1, em: 1.4 });                // the headlamp
+    for (let k = 0; k < 4; k++) { const cx = -15 - k * 10.3;
+      TRAIN.add(BOX, mat(cx, 12.3, 0, 9.6, 3, 2.7), cr, V); TRAIN.add(BOX, mat(cx, 15.3, 0, 9.8, .22, 2.9), 0x2e2c2a, V); TRAIN.add(BOX, mat(cx, 15.5, 0, 8.8, .3, 1.5), 0x34322f, V);
+      TRAIN.add(BOX, mat(cx, 11.85, 0, 8.6, .5, 2.0), bl2, V);
+      for (const sd of [-1, 1]) {
+        TRAIN.add(BOX, mat(cx, 13.4, sd * 1.36, 8.2, 1.1, .12), 0xffc070, { fog: .3, em: 4.0, mode: 7 });   // one strip of six panes a side (mode 7)
+        for (const ex of [-4.5, 4.5]) TRAIN.add(BOX, mat(cx + ex, 12.5, sd * 1.37, .9, 2.3, .06), 0x24201e, V);   // doors
+      }
+      for (const bx of [-3.3, 3.3]) for (const ax of [-0.9, 0.9]) for (const sd of [-1, 1]) wheel(cx + bx + ax, 12.0, sd > 0 ? 0.95 : -1.05, .45, .1, 8, bl2);   // bogies
+      if (k < 3) TRAIN.add(BOX, mat(cx - 5.15, 12.6, 0, .7, .3, .3), bl2, V);
     }
-    TRAIN.add(BOX, mat(-46, 12.6, 0, .5, .7, .7), 0xff3a20, { fog: .8, em: 1.2 });   // the red tail lamp
+    TRAIN.add(BOX, mat(-12.4, 12.6, 0, 1.6, .3, .3), bl2, V);                                       // tender -> first carriage
+    TRAIN.add(BOX, mat(-51.1, 12.6, 0, .5, .7, .7), 0xff3a20, { fog: .8, em: 1.2 });              // the red tail lamp
   }
-  // the trains' own warm points ride with them (LAMP_VS, aSpan < 0): firebox, four carriage glows and the tail lamp, two trains, each seen at any range
+  // the trains' own warm points ride with them (LAMP_VS, aSpan < 0): firebox, cab, headlamp, four carriage glows and the tail lamp, two trains, each seen at any range
   for (const t2 of [0, 1]) {
     const tl = (lx, ly, sz, r, g, b) => { lampPos.push(lx, ly, 0); lampSize.push(sz); lampCol.push(r, g, b); lampV.push(t2, 0, 0); lampSpan.push(-1); };
-    tl(3.9, 12.4, 4, 3.2, 1.4, .4);
-    for (let k = 0; k < 4; k++) tl(-9 - k * 10, 13.5, 2.6, 2.4, 1.5, .6);
-    tl(-46, 12.8, 2.2, 3, .5, .3);
+    tl(-3.9, 12.4, 4, 3.2, 1.4, .4); tl(-3.9, 14.0, 2.2, 2.4, 1.5, .6); tl(5.3, 14.9, 2.6, 2.6, 2.3, 1.5);
+    for (let k = 0; k < 4; k++) tl(-15 - k * 10.3, 13.5, 2.6, 2.4, 1.5, .6);
+    tl(-51.1, 12.8, 2.2, 3, .5, .3);
   }
   // chimney masts of the London Docks (SSE): more rigging behind the warehouses
   for (let i = 0; i < 12; i++) { const bx = 40 + rnd2() * 260, bz = 420 + rnd2() * 80, mh = 22 + rnd2() * 12; if (inEx(bx, bz)) continue; LM.add(CYL(5), mat(bx, 0, bz, .35, mh, .35), 0x2a2622, { fog: .7 }); LM.add(BOX, mat(bx, mh * .7, bz, .3, .3, 9), 0x2a2622, { fog: .7 }); }
@@ -1245,20 +1269,20 @@ export function createCityscape({ scene, moon, skyFill, boxes, resY }) {   // bo
   const _c = new THREE.Color(), tmp = new THREE.Vector3();
   scene.add(group);
   const api = {
-    group, stats, U, on: false, k: 0, dome, freeze: null, materials: [houseMat, landMat, groundMat, domeMat, lampMat, smokeMat],
+    group, stats, U, on: false, k: 0, dome, freeze: null, opT: null, opS: null, materials: [houseMat, landMat, groundMat, domeMat, lampMat, smokeMat],
     // k: 0 at street level .. 1 above the roofs (camera y 3.5 .. 6); the meshes show from y 5 (the zone code decides), the fog / post follow k smoothly
     wedges, setRoofHide(hide, ridge = false) { for (const [band, list] of Object.entries(wedges)) for (const o of list) { const v = band === 'Ext' && api.camY > 60 ? false : band === 'Near' || band === 'Ext' ? !(hide && (o.w === 6 || o.w === 7 || o.w === 0 || o.w === 1)) : band === 'Cot' ? !((hide && (o.w === 6 || o.w === 7 || o.w === 0 || o.w === 1)) || (ridge && (o.w === 0 || o.w === 1))) : !(ridge && (o.w === 0 || o.w === 1)); if (o.mesh.visible !== v) o.mesh.visible = v; } },   // B8: on the ridge the built map also hides Mid / Far / Cot in N and NE   // on the ridge the built map's facades hide the whole near town W..N..NE
     camY: 0,
     update(camera, t, lift = 0, exposure = 1.5) {
       api.camY = camera.position.y;
-      { const tt = api.freeze ?? t, TL = VIA.len + 120;   // two trains run the line in 70 s: the up train east to west... (phase TRAIN_PH), the down train the other way (TRAIN_PH2)
+      { const tt = api.opT ?? api.freeze ?? t, TL = VIA.len + 120;   // api.opT / api.opS: the opening's time and the express's position along the viaduct (src/opentrain.js): both trains are pure functions of the opening time while it runs   // two trains run the line in 70 s: the up train east to west... (phase TRAIN_PH), the down train the other way (TRAIN_PH2)
         const place = (tr, sTr, dir, uP, uD, uL, uLD, uSmP, uSmD) => {
           const sc = Math.max(0, Math.min(VIA.len - .01, sTr)), v = viaAt(sc), on = sTr >= 0 && sTr < VIA.len && v.leg.idx.has(Math.floor(v.sl / 9)), ux = v.leg.ux * dir, uz = v.leg.uz * dir;
           tr.visible = on; tr.position.set(v.x, 0, v.z); tr.rotation.y = v.leg.yaw + (dir < 0 ? Math.PI : 0);
-          uSmP.set(v.x - ux * 3, on ? 15 : -99, v.z - uz * 3); uSmD.set(ux, 0, uz); uL.set(v.x, on ? 0 : -99, v.z); uLD.set(ux, 0, uz);
+          uSmP.set(v.x + ux * 4.4, on ? 16.3 : -99, v.z + uz * 4.4); uSmD.set(ux, 0, uz); uL.set(v.x, on ? 0 : -99, v.z); uLD.set(ux, 0, uz);
         };
         place(train, (((tt / 70 + TRAIN_PH) % 1) * TL) - 20, 1, null, null, U.uTr1P.value, U.uTr1D.value, U.uTrainP.value, U.uTrainD.value);
-        place(train2, ((1 - ((tt / 70 + TRAIN_PH2) % 1)) * TL) - 20, -1, null, null, U.uTr2P.value, U.uTr2D.value, U.uTrainP2.value, U.uTrainD2.value); }   // lift: the opening's temporary light boost (main.js) -- the town is lit by the plain night values instead
+        place(train2, api.opS ?? (((1 - ((tt / 70 + TRAIN_PH2) % 1)) * TL) - 20), -1, null, null, U.uTr2P.value, U.uTr2D.value, U.uTrainP2.value, U.uTrainD2.value); }   // lift: the opening's temporary light boost (main.js) -- the town is lit by the plain night values instead
       U.uTime.value = api.freeze ?? t; U.uComp.value = Math.max(.5, Math.min(1.5, 1.5 / exposure));
       moon.color.getRGB(_c); U.uMoonE.value.set(_c.r, _c.g, _c.b).multiplyScalar(Math.max(0, moon.intensity - lift * 2.2) / Math.PI);
       skyFill.color.getRGB(_c); U.uHemiS.value.set(_c.r, _c.g, _c.b).multiplyScalar(Math.max(0, skyFill.intensity - lift * 2.4) / Math.PI); skyFill.groundColor.getRGB(_c); U.uHemiG.value.set(_c.r, _c.g, _c.b).multiplyScalar(Math.max(0, skyFill.intensity - lift * 2.4) / Math.PI);

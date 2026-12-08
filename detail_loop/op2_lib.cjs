@@ -7,7 +7,7 @@ exports.open = async (q = 'medium', extra = '') => {
   const p = await b.newPage({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 1 });
   const errs = []; p.on('pageerror', e => errs.push('PAGE ' + e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text().slice(0, 200)); });
   await p.goto(`http://localhost:${PORT}/?debug&nolock&q=${q}${extra}`);
-  await p.waitForFunction(() => window.__snd && __snd.ready, null, { timeout: 300000 });
+  await p.waitForFunction(() => window.__snd && __snd.ready, null, { timeout: 900000 });
   return { b, p, errs };
 };
 // draw calls / triangles of one real frame

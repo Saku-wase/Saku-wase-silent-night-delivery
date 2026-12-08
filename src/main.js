@@ -1102,6 +1102,7 @@ function frame(now) {
   A.voiceUpdate(dt, child, player, camera, G.phase === 'inside' && (G.state === 'play' || G.state === 'caught_anim'));
   autoTune(dt, G.state === 'play');
   post.uniforms.time.value = t; puddles.update(t, scene.fog);
+  if (G.state === 'opening' && opening.active && !opening.reduced) { city.opT = opening.t; city.opS = opening.prog.trainS(opening.t); } else { city.opT = city.opS = null; }   // the express on the viaduct is a function of the opening time (src/opentrain.js)
   updateZones(); city.update(camera, t, _lift, post.uniforms.exposure.value);
   updateSleighVis();
   if (G.state === 'title') dread.afterZones();

@@ -3,6 +3,7 @@
 // a line, a fade, and the player is put back at the start of that step. The tutorial is skipped once finished (localStorage) and can be forced with
 // ?tutorial / ?notutorial. All meshes exist from the start (so the shader prewarm covers them) and are only shown while the tutorial runs.
 import * as THREE from 'three';
+import { drunkSees as dvSees, susStep, SUS } from './drunkview.js';
 import { makeMaterials, buildDrunk, buildDrunkLamp, buildConstable, animateWalk, buildBeam, buildBarrow, buildBarrel, nameplateTex, BEAM } from './streetnpc.js';
 import { TUT_START, MARKET_COVERS, DRUNK_POST, DRUNK_WANDER, BARROW as BARROW_P, BARREL as BARREL_P, MOUTH, WATCH, ARCH_X, ALLEY_X, DRAY } from './stage.js';
 
@@ -55,7 +56,7 @@ export function createTutorial(c) {
   const letter = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.2), new THREE.MeshLambertMaterial({ color: 0xe6dcc0, side: THREE.DoubleSide })); letter.position.set(5.52, 1.0, -0.4); letter.rotation.set(-0.35, Math.PI, 0.1);
   const frontBits = [plate, slot, letter];
   const drunk = buildDrunk(M), dlamp = buildDrunkLamp(), cons = buildConstable(M), beam = buildBeam();
-  const D = { x: 0, z: 0, h: 0, mode: 'off', t: 0, ph: 0, said: {}, pauseT: 0, stride: 0, wp: 0, move: 0, alert: 0, head: 0, talkT: 0, lineI: 0, gaze: 0 };
+  const D = { x: 0, z: 0, h: 0, sus: 0, mode: 'off', t: 0, ph: 0, said: {}, pauseT: 0, stride: 0, wp: 0, move: 0, alert: 0, head: 0, talkT: 0, lineI: 0, gaze: 0 };
   const C = { x: 0, z: 0, h: 0, mode: 'off', t: 0, ph: 0, said: {}, pauseT: 0, stride: 0, by: 0, clock: 0, R: BEAM.R, amp: 0.42, moving: false, facing: 'north' };
   const props = [barrow.group, barrel.group, ...frontBits, drunk.root, dlamp.glow, dlamp.pool, cons.root, beam.fan, beam.cone];
   props.forEach(o => { scene.add(o); o.visible = false; });
@@ -67,25 +68,17 @@ export function createTutorial(c) {
   const key = (html) => { if (T.hint !== html) { T.hint = html; hud.tutKey(html); } };
 
   // ---- seeing ----
-  function segBox(x0, z0, x1, z1, b) {
-    let t0 = 0, t1 = 1; const dx = x1 - x0, dz = z1 - z0;
-    for (const [p, q0, lo, hi] of [[dx, x0, b.x0, b.x1], [dz, z0, b.z0, b.z1]]) {
-      if (Math.abs(p) < 1e-9) { if (q0 < lo || q0 > hi) return false; continue; }
-      let a = (lo - q0) / p, e = (hi - q0) / p; if (a > e) { const s = a; a = e; e = s; }
-      t0 = Math.max(t0, a); t1 = Math.min(t1, e); if (t0 > t1) return false;
-    }
-    return true;
-  }
-  const covered = (nx, nz) => covers.some(v => (v.full || player.crouch) && segBox(nx, nz, player.pos.x, player.pos.z, v));
-  // the drunk wanders the middle of the square and sweeps his head: a 150 deg cone, 16 m, along his current heading D.h. Standing anywhere in it = seen, even
-  // behind low cover. Crouched: seen too, unless low cover blocks the line (so you must crouch AND use the cover). Right next to him a crouched player is seen as well.
-  const inCone = (dx, dz, d) => d < 1.2 || Math.abs(dAng(Math.atan2(dx, dz), D.h)) < DRUNK_WANDER.half;
-  function drunkSees() {
-    if (player.hidden) return false;
-    const dx = player.pos.x - D.x, dz = player.pos.z - D.z, d = Math.hypot(dx, dz);
-    if (d > DRUNK_WANDER.range || !inCone(dx, dz, d)) return false;
-    if (!player.crouch) return true;
-    return d < 1.2 || !covered(D.x, D.z);
+  // the drunk wanders the middle of the square and sweeps his head: a 100 deg cone, 10.5 m, along his current heading D.h (src/drunkview.js; was 150 deg / 16 m).
+  // Standing in it fills his suspicion meter (D.sus, '?' over his head and the HUD eye); he only sees you at SUS.fail (1.5 s). Crouched: seen too, unless low cover blocks the line.
+  function drunkSees() { return dvSees(D, { x: player.pos.x, z: player.pos.z, crouch: player.crouch, hidden: player.hidden }, covers); }
+  const qMark = document.createElement('div'); qMark.textContent = '?'; qMark.style.cssText = 'position:fixed;left:0;top:0;z-index:12;pointer-events:none;font:700 34px Georgia,serif;color:#f0d890;text-shadow:0 0 8px #000,0 2px 3px #000;display:none;will-change:transform,opacity'; document.body.appendChild(qMark);
+  const _qp = new THREE.Vector3();
+  function susFrame(on) {
+    const s = D.sus, show = on && s > SUS.show && T.sub === 'drunk' && c.camera;
+    if (show) {
+      _qp.set(D.x, 2.35, D.z).project(c.camera);
+      if (_qp.z < 1) { const k = Math.min(1, s / SUS.fail); qMark.style.display = 'block'; qMark.style.opacity = (0.35 + 0.65 * k).toFixed(2); qMark.style.transform = `translate3d(${((_qp.x + 1) / 2 * innerWidth - 8).toFixed(0)}px,${((1 - _qp.y) / 2 * innerHeight - 34).toFixed(0)}px,0) scale(${(0.8 + 0.5 * k).toFixed(2)})`; } else qMark.style.display = 'none';
+    } else if (qMark.style.display !== 'none') qMark.style.display = 'none';
   }
 
   // the constable: the lit fan of his lantern counts at any posture and over low cover; a standing player is also seen in front of him up to 4.5 m
@@ -186,9 +179,9 @@ export function createTutorial(c) {
   const spawnWatch = () => { Object.assign(C, { x: WATCH.x, z: WATCH.z, h: Math.PI, by: Math.PI, mode: 'watch', t: 0, ph: 0, said: {}, stride: 0, clock: 0, R: WATCH_R, amp: 0.42, moving: false, facing: 'north' }); cons.root.visible = true; lanternFrame(); };
   const spawnPatrol = () => { Object.assign(C, { x: ALLEY_X, z: -14.2, h: Math.PI, by: Math.PI, mode: 'scan0', t: 0, ph: 0, said: {}, stride: 0, clock: 0, R: BEAM.R, amp: 0.8, pauseT: 2.2, moving: false }); cons.root.visible = true; lanternFrame(); };
   function spawnDrunk() {
-    Object.assign(D, { mode: 'wander', x: DRUNK_WANDER.pts[0][0], z: DRUNK_WANDER.pts[0][1], t: 0, ph: 0, said: {}, pauseT: 1.0, stride: 0, wp: 1, move: 0, alert: 0, travel: undefined, talkT: 3, lineI: 0 }); drunk.root.visible = true; updateDrunk(0);
+    Object.assign(D, { sus: 0, mode: 'wander', x: DRUNK_WANDER.pts[0][0], z: DRUNK_WANDER.pts[0][1], t: 0, ph: 0, said: {}, pauseT: 1.0, stride: 0, wp: 1, move: 0, alert: 0, travel: undefined, talkT: 3, lineI: 0 }); drunk.root.visible = true; updateDrunk(0);
   }
-  const hideActors = () => { D.mode = C.mode = 'off'; drunk.root.visible = dlamp.glow.visible = dlamp.pool.visible = cons.root.visible = beam.fan.visible = beam.cone.visible = false; };
+  const hideActors = () => { D.mode = C.mode = 'off'; D.sus = 0; qMark.style.display = 'none'; drunk.root.visible = dlamp.glow.visible = dlamp.pool.visible = cons.root.visible = beam.fan.visible = beam.cone.visible = false; };
 
   // ---- the steps ----
   function mentor(line, ms = 3800) { c.radioNow([line, ms]); }
@@ -248,7 +241,7 @@ export function createTutorial(c) {
   // ---- failing: a line, a fade, back to the start of the step ----
   function fail(who) {
     if (G.state !== 'play') return;
-    T.who = who; T.failT = 0; T.hidFail = !!player.hidden; G.state = 'tutfail'; player.keys = {}; G.eHeld = false; hud.prompt(null); hud.ring(0); key(null);
+    T.who = who; T.failT = 0; T.hidFail = !!player.hidden; G.state = 'tutfail'; player.keys = {}; G.eHeld = false; hud.prompt(null); hud.ring(0); key(null); qMark.style.display = 'none';
     const a = who === 'drunk' ? D : C, n = who === 'drunk' ? drunk : cons;
     a.h = Math.atan2(player.pos.x - a.x, player.pos.z - a.z); placeActor(n, a); if (who === 'cons') { C.by = C.h; C.amp = 0; lanternFrame(); }
     if (who === 'drunk') { say('酔っぱらい', 'おお？ サンタだぁ〜 ひっく', 3000); A.hiccup(); }
@@ -275,14 +268,15 @@ export function createTutorial(c) {
     placeProps();
     if (!T.on) return;
     T.t += dt;
+    if (qMark.style.display !== 'none' && !(T.step === 1 && T.sub === 'drunk')) qMark.style.display = 'none';
     const s = T.step, px = player.pos.x, pz = player.pos.z;
     if (!drayHinted && s <= 2 && pz < DRAY.z && Math.hypot(px - DRAY.x, pz - DRAY.z) < DRAY.hint) { drayHinted = true; c.radioNow(['通りはビール馬車がひっくり返って塞がってる。広場を抜けて、路地から回れ。', 4600]); }
     if (s === 1) {
       if (T.sub === 'wait' && T.t >= (T.cue1 || 9)) cueStep1();
       else if (T.sub === 'drunk') {
         updateDrunk(dt);
-        if (drunkSees()) T.seen += dt; else T.seen = Math.max(0, T.seen - dt * 1.5);
-        if (T.seen > 0.45) { fail('drunk'); return; }
+        D.sus = susStep(D.sus, drunkSees(), dt); T.seen = D.sus; susFrame(true);
+        if (D.sus >= SUS.fail) { fail('drunk'); return; }
         if (pz > ALLEY_IN_Z && pz < -40 && px > -57.4 && px < -52.6) startStep2();
       }
     } else if (s === 2) {

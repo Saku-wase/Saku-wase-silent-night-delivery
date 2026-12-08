@@ -6,7 +6,7 @@ const L = require('./op2_lib.cjs'); const Q = process.argv[2] || 'medium', TUT =
   await P('ready');
   await p.evaluate(() => __snd.start()); await p.waitForFunction(() => __snd.opening.active, null, { timeout: 60000 }); await P('openingStart');
   let mx = { calls: 0, tris: 0 }, at = {}, set = new Set([progs.ready]), series = [];
-  const [R0, R1] = (process.env.RANGE || '0,45').split(',').map(Number);
+  const [R0, R1] = (process.env.RANGE || '0,50').split(',').map(Number);
   for (let t = R0; t <= R1 + 0.001; t += STEP) {
     await p.evaluate(t => { __snd.opening.paused = true; __snd.opening.t = t; }, t); await p.waitForTimeout(120);
     const m = await L.meas(p); const pr = await L.progs(p); set.add(pr); series.push([+t.toFixed(2), m.calls, Math.round(m.tris / 1000)]);

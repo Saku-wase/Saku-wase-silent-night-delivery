@@ -9,8 +9,10 @@
 import * as THREE from 'three';
 import * as A from './audio.js';
 import { PADS, OPENING_START, EYE_LOCAL, OFF } from './sleigh.js';
+import { PASS, nearVia, lineZ, trainS as trainSAt } from './opentrain.js';
 
-export const DUR = 45;
+export const DUR = 50;
+const SH = 5;   // the sleigh sequence of v2 (flight, merge, ride, landing, dismount) starts SH seconds later: the circle of the town is longer and slower (opening_v3.md)
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 const smooth = (x) => { x = clamp01(x); return x * x * (3 - 2 * x); };
 const S5 = (x) => { x = clamp01(x); return x * x * x * (x * (x * 6 - 15) + 10); };   // smootherstep (C2)
@@ -81,11 +83,11 @@ function speedTables() {
 }
 
 // ---------------------------------------------------------------- the sleigh's flight path (arc-length table)
-// air part of the flight: a long straight leg from the north-east (bearing 70 deg), then one circular arc (R 71 m, 70 deg, ~20 deg/s at 25 m/s) onto the road line x = -28.4,
+// air part of the flight: a long straight leg from the north-east (bearing 70 deg), then one circular arc (R 95 m, 70 deg, 15 deg/s at 25 m/s) onto the road line x = -28.4,
 // so the yaw rate stays low; the tutorial pad is the point reflection of it through the road's mid point
-const ARC = { R: 71.1, phi0: 70 * Math.PI / 180, zEnd: -135.3 };
+const ARC = { R: 95, phi0: 70 * Math.PI / 180, zEnd: -135.3 };
 const AIR_XZY = (() => {
-  const C = { x: -28.4 + ARC.R, z: ARC.zEnd }, pts = [[357, -325, 106], [263, -291, 95], [150, -250, 80], [82, -225.3, 66]];
+  const C = { x: -28.4 + ARC.R, z: ARC.zEnd }, pts = [[357, -342.6, 106], [263, -308.3, 95], [151.5, -267.5, 80], [99.8, -248.6, 66]];
   [[ARC.phi0, 48], [52.5 * Math.PI / 180, 43], [35 * Math.PI / 180, 38], [17.5 * Math.PI / 180, 33.5]].forEach(([phi, y]) => pts.push([C.x - ARC.R * Math.cos(phi), C.z - ARC.R * Math.sin(phi), y]));
   return pts;
 })();
@@ -120,6 +122,16 @@ function buildPath(key) {
     let y = Math.max(0, tmp.y); if (Math.abs(tmp.x - pad.x) < 3 && dd <= 133) y = dd <= 11 ? 0 : Math.max(0, ySpl(dd)) * S5((dd - 11) / 8);   // zero slope and curvature at the touch-down (no pitch kink)
     pos[i * 3] = tmp.x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = tmp.z;
   }
+  {   // the Catmull-Rom control points leave steps in the curvature (the yaw rate flutters every 25 m): low-pass the air part along its length (Gaussian, sigma 12 m), blended out towards the road part
+    const sm = new Float32Array(pos.length), SG = 120, rad = SG * 3, wk = new Float64Array(2 * rad + 1); for (let k = -rad; k <= rad; k++) wk[k + rad] = Math.exp(-0.5 * (k / SG) * (k / SG));
+    for (let i = 0; i <= n; i++) {
+      const dd = (pad.z - pos[i * 3 + 2]) * dir, bl = S5((dd - 95) / 60), b = i * 3;
+      if (bl <= 0 || Math.abs(pos[b] - pad.x) < 3 && dd < 95) { sm[b] = pos[b]; sm[b + 1] = pos[b + 1]; sm[b + 2] = pos[b + 2]; continue; }
+      let ws = 0, ax = 0, ay = 0, az = 0; for (let k = -rad; k <= rad; k++) { const m = Math.max(0, Math.min(n, i + k)), w = wk[k + rad]; ws += w; ax += w * pos[m * 3]; ay += w * pos[m * 3 + 1]; az += w * pos[m * 3 + 2]; }
+      sm[b] = lerp(pos[b], ax / ws, bl); sm[b + 1] = lerp(pos[b + 1], ay / ws, bl); sm[b + 2] = lerp(pos[b + 2], az / ws, bl);
+    }
+    pos.set(sm);
+  }
   const at = (s, out) => { const x = Math.max(0, Math.min(n - 1.001, s / DS)), i = Math.floor(x), f = x - i; return out.set(lerp(pos[i * 3], pos[i * 3 + 3], f), lerp(pos[i * 3 + 1], pos[i * 3 + 4], f), lerp(pos[i * 3 + 2], pos[i * 3 + 5], f)); };
   let sStop = 0, best = 1e9; for (let i = Math.floor(n * 0.5); i <= n; i++) { const dx = pos[i * 3] - pad.x, dz = pos[i * 3 + 2] - pad.z, d2 = dx * dx + dz * dz; if (d2 < best) { best = d2; sStop = i * DS; } }
   const tan = (s, out) => { at(s + 0.5, _a); at(s - 0.5, _b); return out.subVectors(_a, _b).normalize(); };
@@ -149,66 +161,90 @@ const ZW = 2 * Math.PI * 2.0, ZZ = 0.4, ZD = ZW * Math.sqrt(1 - ZZ * ZZ);
 const spring = (tau, amp) => (tau <= 0 ? 0 : -amp * Math.exp(-ZZ * ZW * tau) * Math.sin(ZD * tau) * S5(tau / 0.2));
 
 // ---------------------------------------------------------------- per-pad program: sleigh frames at t, camera pose table
+export const _buildProgram = (k) => buildProgram(k);
 function buildProgram(key) {
   const sp = speedTables(), path = buildPath(key), pad = PADS[key];
-  const tTD = { front: sp.tWhere(11 + OFF.front), rear: sp.tWhere(11 + OFF.rear), sleigh: sp.tWhere(11), trailer: sp.tWhere(11 + OFF.trailer) };
+  const tTD0 = { front: sp.tWhere(11 + OFF.front), rear: sp.tWhere(11 + OFF.rear), sleigh: sp.tWhere(11), trailer: sp.tWhere(11 + OFF.trailer) };   // in sleigh time u = t - SH
+  const tTD = { front: tTD0.front + SH, rear: tTD0.rear + SH, sleigh: tTD0.sleigh + SH, trailer: tTD0.trailer + SH };   // in opening time
   const pitchExtra = (t) => {   // nose-up degrees added to the sleigh frame: flare, landing kick, slide dip, final rock
     const u = (t - 37.7) / 1.5, flare = u > 0 && u < 1 ? Math.pow(Math.sin(Math.PI * u), 4) * 3 : 0;
-    const kick = 1.2 * spring(t - tTD.sleigh, 1);
+    const kick = 1.2 * spring(t - tTD0.sleigh, 1);
     const slide = -1.5 * smooth((t - 39.1) / 0.3) * (1 - smooth((t - 41.4) / 0.3));
     const tr = t - 41.4, rock = tr > 0 ? 0.9 * Math.exp(-2.5 * tr) * Math.sin(2 * Math.PI * 1.4 * tr) * S5(tr / 0.3) : 0;
     return (flare + kick + slide + rock) * D2R;
   };
   // fills F = { sleigh, trailer, pair:[rear, front] } at time t
-  function sleighAt(t, F) {
-    const v = sp.v(t), sR = path.sStop - sp.d(t);
+  function sleighAt(T, F) {
+    const t = T - SH, v = sp.v(t), sR = path.sStop - sp.d(t);
     frameAt(path, sR, v, F.sleigh); frameAt(path, sR + OFF.trailer, v, F.trailer); frameAt(path, sR + OFF.rear, v, F.pair[0]); frameAt(path, sR + OFF.front, v, F.pair[1]);
-    F.sleigh.p.y += spring(t - tTD.sleigh, 0.07); F.trailer.p.y += spring(t - tTD.trailer, 0.09); F.pair[0].p.y += spring(t - tTD.rear, 0.04); F.pair[1].p.y += spring(t - tTD.front, 0.04);
+    F.sleigh.p.y += spring(t - tTD0.sleigh, 0.07); F.trailer.p.y += spring(t - tTD0.trailer, 0.09); F.pair[0].p.y += spring(t - tTD0.rear, 0.04); F.pair[1].p.y += spring(t - tTD0.front, 0.04);
     F.sleigh.q.multiply(_qr.setFromAxisAngle(X_AX, -pitchExtra(t)));
     return F;
   }
   // gait amplitude of a pair (0..1) and its ground blend
   const gaitOf = (t, tTd) => {
-    const tau = t - tTd, k = S5(tau / 0.3), ground = clamp01(sp.v(t) / 8.5), a = tau <= 0 ? 0.7 : lerp(0.7, ground, k);
-    return { a: a * (1 - S5((t - 41.5) / 0.4)), g: tau <= 0 ? 0 : k };
+    const tau = t - tTd, k = S5(tau / 0.3), ground = clamp01(sp.v(t - SH) / 8.5), a = tau <= 0 ? 0.7 : lerp(0.7, ground, k);
+    return { a: a * (1 - S5((t - SH - 41.5) / 0.4)), g: tau <= 0 ? 0 : k };
   };
 
   // ---- raw camera pose
-  const ORB = { cx: -17, cz: -28, R: 110 }, thEnd = key === 'lane' ? Math.PI : 0, RMP = 3.2, peak = 1 / (17.5 - RMP);
-  const gOrb = (t) => {   // orbit progress 0 -> 1 over 4.5-22 s; angular speed is a trapezoid with smootherstep ramps of RMP seconds (peak 1/(17.5-RMP) per s)
-    const t0 = 4.5, t1 = 22; if (t <= t0) return 0; if (t >= t1) return 1;
-    const I = (u) => u * u * u * u * (u * u - 3 * u + 2.5);   // integral of smootherstep
-    if (t < t0 + RMP) return peak * RMP * I((t - t0) / RMP);
-    if (t < t1 - RMP) return peak * RMP * 0.5 + peak * (t - t0 - RMP);
-    const u = (t - (t1 - RMP)) / RMP; return 1 - peak * RMP * I(1 - u) ;
-  };
+  // the circle: angular speed = trapezoid with smootherstep ramps, dipped while the train passes; progress g(t) by numerical integration (1 ms). TURN < 360 deg: the
+  // slower the circle, the gentler the view rotation (peak ~16 deg/s). tp = the time the camera is at angle TH_PASS (just east of the south point): the train pass is centred there.
+  const ORB = { cx: -17, cz: -25, R: 120 }, thEnd = key === 'lane' ? Math.PI : 0;
+  const OPW = globalThis.__OPV || {}, TURN = (OPW.TURN ?? 260) * D2R, O0 = 1.5, O1 = OPW.O1 ?? 28, RMP = 4.5, TH_PASS = 0.3, DIP = 0.55, BETA = (globalThis.__OPV || {}).BETA ?? 12, PITCH_W = (globalThis.__OPV || {}).PW ?? 8, RI = 5, RO = 6, F0 = 1.5, F1 = 2.0, XD = 2, PI2 = 2 * Math.PI, NI = Math.round(O1 / 0.001);
+  const wP = (t, tp) => S5((t - (tp - F0 - RI)) / RI) * S5((tp + F1 + RO - t) / RO);
+  const wD = (t, tp) => S5((t - (tp - F0 - RI)) / RI) * S5((tp + F1 + RO + XD - t) / (RO + XD));   // the circle's slow-down lasts XD s longer than the camera's detour
+  const OG = (() => {
+    const want = 1 - ((((TH_PASS - thEnd) % PI2) + PI2) % PI2) / TURN;   // g at the pass
+    let tpd = 12, g = null, tp = 0;
+    for (let it = 0; it < 8; it++) {
+      g = new Float64Array(NI + 1); let a = 0;
+      for (let i = 1; i <= NI; i++) { const t = (i - 0.5) * 0.001; a += S5((t - O0) / RMP) * S5((O1 - t) / RMP) * (1 - DIP * wD(t, tpd)); g[i] = a; }
+      for (let i = 1; i <= NI; i++) g[i] /= a;
+      let i = 0; while (i < NI && g[i] < want) i++; tp = i * 0.001; if (Math.abs(tp - tpd) < 0.002) break; tpd = tp;
+    }
+    return { at: (t) => (t <= 0 ? 0 : t >= O1 ? 1 : g[Math.floor(t * 1000)] + (g[Math.min(NI, Math.floor(t * 1000) + 1)] - g[Math.floor(t * 1000)]) * (t * 1000 - Math.floor(t * 1000))), tp };
+  })();
+  const TP = OG.tp;   // the camera leaves the circle for its line beside the track: ramps RI / RO, flat from TP - F0 to TP + F1
+  const wPass = (t) => wP(t, TP);
   const qDir = (dx, dy, dz, out) => { const yaw = Math.atan2(-dx, -dz), pit = Math.asin(Math.max(-1, Math.min(1, dy / Math.hypot(dx, dy, dz)))); return out.setFromEuler(_ee.set(pit, yaw, 0, 'YXZ')); };
   const orbit = (t, o) => {
-    const th = thEnd + 2 * Math.PI * (1 - gOrb(t)), y = 74 - 9 * S5((t - 2) / 5);
-    o.p.set(ORB.cx + ORB.R * Math.sin(th), y, ORB.cz + ORB.R * Math.cos(th));
-    const Tx = -Math.cos(th), Tz = Math.sin(th), Ox = Math.sin(th), Oz = Math.cos(th), c = Math.cos(35 * D2R), s = Math.sin(35 * D2R);
+    const th = thEnd + TURN * (1 - OG.at(t)), w = wPass(t), yOrb = 74 - 28 * S5((t - 2) / 12);
+    const gx = ORB.cx + ORB.R * Math.sin(th), gz = ORB.cz + ORB.R * Math.cos(th);   // the point on the circle; the pass keeps its x but moves to the line beside the track, lower
+    o.p.set(gx, lerp(yOrb, PASS.y, w), w > 0 ? lerp(gz, lineZ(gx), w) : gz);
+    const bet = (35 + BETA * w) * D2R, Tx = -Math.cos(th), Tz = Math.sin(th), Ox = Math.sin(th), Oz = Math.cos(th), c = Math.cos(bet), s = Math.sin(bet);   // looking 35 deg outward of the direction of travel; towards the track (perpendicular) during the pass
     let dx = Tx * c + Ox * s, dz = Tz * c + Oz * s; const l = Math.hypot(dx, dz); dx /= l; dz /= l;
-    const pit = (28 + (-10 - 28) * S5((t - 3.6) / 3.4)) * D2R;
+    const pit = (28 + (-10 - 28) * S5((t - 2.5) / 7.5) - PITCH_W * w) * D2R;
     qDir(dx * Math.cos(pit), Math.sin(pit), dz * Math.cos(pit), o.q); o.fov = 50; return o;
   };
+  const S_ABEAM = (() => { const o = { p: new THREE.Vector3(), q: new THREE.Quaternion(), fov: 0 }; orbit(TP - PASS.loco, o); return nearVia(o.p.x, o.p.z).s; })();   // where the camera is along the track when the engine is abeam
   const Fa = { sleigh: mkF(), trailer: mkF(), pair: [mkF(), mkF()] };
-  const OW = [16, 4, -10], OC = [0.9, 0.55, -2.2];
+  const OW = [16, 4, -10], OC = [0.9, 0.55, -2.2], RK = (globalThis.__OPV || {}).RK ?? 14;
   const fwd = new THREE.Vector3(), left = new THREE.Vector3(), E = new THREE.Vector3(), tgt = new THREE.Vector3(), cp = new THREE.Vector3();
   const rig = (t, o) => {
     const f = sleighAt(t, Fa).sleigh;
     _a.set(0, 0, 1).applyQuaternion(f.q); fwd.set(_a.x, 0, _a.z).normalize(); left.set(fwd.z, 0, -fwd.x);   // yaw-only frame: +x left, forward
     E.copy(EYE_LOCAL).applyQuaternion(f.q).add(f.p);
-    const k = S5((t - 25) / 5);
+    const k = S5((t - SH - RK) / 5);
     o.p.copy(E).addScaledVector(left, lerp(OW[0], OC[0], k)).addScaledVector(Y_UP, lerp(OW[1], OC[1], k)).addScaledVector(fwd, lerp(OW[2], OC[2], k));
     tgt.copy(E).addScaledVector(fwd, lerp(2.5, 12, k)); tgt.y += lerp(-0.6, -1.2, k);
     cp.subVectors(tgt, o.p); qDir(cp.x, cp.y, cp.z, o.q);
     _qq.setFromAxisAngle(cp.normalize(), 0.3 * f.bank); o.q.premultiply(_qq);
     o.fov = lerp(50, 55, k); return o;
   };
+  // the turn to face the house (90 deg) is spread over the last 9.2 s of the ride (13 deg/s peak) instead of the 1.8 s of the dismount
+  const YA = 33.0 + SH, YB = 42.2 + SH, YR = 2.4;
+  const yawOff = (t) => { const T0 = YA, T1 = YB, pk = 1 / (T1 - T0 - YR), I = (x) => x * x * x * x * (x * x - 3 * x + 2.5); let g; if (t <= T0) g = 0; else if (t >= T1) g = 1; else if (t < T0 + YR) g = pk * YR * I((t - T0) / YR); else if (t < T1 - YR) g = pk * YR * 0.5 + pk * (t - T0 - YR); else g = 1 - pk * YR * I((T1 - t) / YR); return g * (yaw1 - yaw0); };
+  const PTAP = [[-0.6, 1], [-0.45, 2], [-0.3, 3], [-0.15, 4], [0, 5], [0.15, 4], [0.3, 3], [0.45, 2], [0.6, 1]];   // the view direction follows the sleigh's heading and pitch smoothed over ~0.3 s (the position stays exactly on the seat)
   const pov = (t, o) => {
+    let y0 = null, yS = 0, pS = 0, ws = 0;
+    for (const [dt, w] of PTAP) {
+      const q = sleighAt(Math.min(DUR, Math.max(0, t + dt)), Fa).sleigh.q; _a.set(0, 0, 1).applyQuaternion(q); const yy = Math.atan2(-_a.x, -_a.z); if (y0 === null) y0 = yy;
+      yS += w * (y0 + Math.atan2(Math.sin(yy - y0), Math.cos(yy - y0))); pS += w * Math.asin(_a.y); ws += w;
+    }
     const f = sleighAt(t, Fa).sleigh; o.p.copy(EYE_LOCAL).applyQuaternion(f.q).add(f.p);
-    _a.set(0, 0, 1).applyQuaternion(f.q); const yaw = Math.atan2(-_a.x, -_a.z), sp_ = Math.asin(_a.y);
-    const pit = 0.5 * sp_ - 9 * D2R + 0.6 * D2R * Math.sin(2 * Math.PI * 0.3 * t), yw = yaw + 0.5 * D2R * Math.sin(2 * Math.PI * 0.23 * t + 1);
+    const yaw = yS / ws, sp_ = pS / ws;
+    const pit = 0.5 * sp_ - 9 * D2R + 0.6 * D2R * Math.sin(2 * Math.PI * 0.3 * t), yw = yaw + yawOff(t) + 0.5 * D2R * Math.sin(2 * Math.PI * 0.23 * t + 1);
     o.q.setFromEuler(_ee.set(pit, yw, 0, 'YXZ'));
     _b.set(0, 0, -1).applyQuaternion(o.q); _qq.setFromAxisAngle(_b, 0.4 * f.bank); o.q.premultiply(_qq);
     o.fov = 72; return o;
@@ -223,31 +259,34 @@ function buildProgram(key) {
   { let pv = dcurve.getPoint(0); for (let i = 1; i <= DN; i++) { const p = dcurve.getPoint(i / DN); dcum[i] = dcum[i - 1] + p.distanceTo(pv); pv = p; } }
   const dL = dcum[DN], dAt = (s, out) => { let lo = 0, hi = DN; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (dcum[m] < s) lo = m; else hi = m; } const k = (s - dcum[lo]) / Math.max(1e-9, dcum[hi] - dcum[lo]); return dcurve.getPoint((lo + k) / DN, out); };
   const yaw0 = d > 0 ? Math.PI : 0, yaw1 = key === 'lane' ? 1.5 * Math.PI : TUT_END_YAW;
-  const PK = [[42.2, -9], [42.7, -14], [43.2, -8], [43.6, -3], [44.4, 0]];
+  const PK = [[42.2, -9], [43.0, -13], [43.8, -8], [44.4, -3], [45.0, 0]];   // sleigh time u
   const pitchAt = (t) => {   // C1 Hermite through the pitch keys (Catmull tangents, zero at both ends)
     if (t <= PK[0][0]) return PK[0][1] * D2R; if (t >= PK[4][0]) return PK[4][1] * D2R;
     let i = 0; while (t > PK[i + 1][0]) i++;
     const tg = (j) => (j === 0 || j === 4 ? 0 : (PK[j + 1][1] - PK[j - 1][1]) / (PK[j + 1][0] - PK[j - 1][0])), h = PK[i + 1][0] - PK[i][0], u = (t - PK[i][0]) / h, u2 = u * u, u3 = u2 * u;
     return ((2 * u3 - 3 * u2 + 1) * PK[i][1] + (u3 - 2 * u2 + u) * h * tg(i) + (-2 * u3 + 3 * u2) * PK[i + 1][1] + (u3 - u2) * h * tg(i + 1)) * D2R;
   };
-  const dis = (t, o) => {
-    const u = S5((t - 42.2) / 2.2); dAt(u * dL, o.p);
+  const dis = (T, o) => {   // dismount (the view already faces yaw1: see yawOff); T = opening time
+    const t = T - SH, u = S5((t - 42.2) / 2.4); dAt(u * dL, o.p);
     o.p.y += 0.02 * Math.sin(2 * Math.PI * 1.8 * (t - 42.2)) * 4 * u * (1 - u) * smooth((t - 43.0) / 0.4);
-    const yaw = lerp(yaw0, yaw1, S5((t - 42.2) / 1.8)); o.q.setFromEuler(_ee.set(pitchAt(t), yaw, 0, 'YXZ')); o.fov = lerp(72, 62, S5((t - 42.2) / 2.0)); return o;
+    o.q.setFromEuler(_ee.set(pitchAt(t), yaw1, 0, 'YXZ')); o.fov = lerp(72, 62, S5((t - 42.2) / 2.0)); return o;
   };
   const mkP = () => ({ p: new THREE.Vector3(), q: new THREE.Quaternion(), fov: 0 }), A_ = mkP(), B_ = mkP();
   const mix = (o, a, b, w) => { o.p.lerpVectors(a.p, b.p, w); o.q.slerpQuaternions(a.q, b.q, w); o.fov = lerp(a.fov, b.fov, w); return o; };
+  // chase: the camera is drawn from the circle's end onto the sleigh's seat during the straight flight (u BL0-BL1 blend, rig offsets close up RK..RK+5), merges into Santa
+  // M0-M1 and rides the arc (15 deg/s) already attached
+  const OPV = globalThis.__OPV || {}, BL0 = OPV.BL0 ?? 13, BL1 = OPV.BL1 ?? 27, M0 = OPV.M0 ?? 26, M1 = OPV.M1 ?? 30;
   function rawCam(t, o) {
-    t = Math.max(0, Math.min(DUR, t));
-    if (t < 20) return orbit(t, o);
-    if (t < 32.4) {
-      if (t < 28) { orbit(t, A_); rig(t, B_); mix(o, A_, B_, S5((t - 20) / 8)); } else rig(t, o);   // orbit -> chase rig (blend window 20-28)
-      if (t > 30) { const w = S5((t - 30) / 2.4); A_.p.copy(o.p); A_.q.copy(o.q); A_.fov = o.fov; pov(t, B_); mix(o, A_, B_, w); }   // merge into Santa
+    t = Math.max(0, Math.min(DUR, t)); const u = t - SH;   // u = sleigh time of v2
+    if (u < BL0) return orbit(t, o);
+    if (u < M1) {
+      if (u < BL1) { orbit(t, A_); rig(t, B_); mix(o, A_, B_, S5((u - BL0) / (BL1 - BL0))); } else rig(t, o);
+      if (u > M0) { const w = S5((u - M0) / (M1 - M0)); A_.p.copy(o.p); A_.q.copy(o.q); A_.fov = o.fov; pov(t, B_); mix(o, A_, B_, w); }
       return o;
     }
-    if (t < 42.2) return pov(t, o);
-    if (t < 44.4) { pov(t, A_); dis(t, B_); return mix(o, A_, B_, S5((t - 42.2) / 0.7)); }
-    return dis(44.4, o);
+    if (u < 42.2) return pov(t, o);
+    if (u < 44.4) { pov(t, A_); dis(t, B_); return mix(o, A_, B_, S5((u - 42.2) / 0.7)); }
+    return dis(t, o);
   }
   // 120 Hz table, low-passed by a zero-phase Gaussian: wide for the free flight, 0 while attached, narrow in the dismount
   const HZ = 120, N = Math.round(DUR * HZ) + 1, W = 8, rawT = new Float64Array(N * W), tab = new Float32Array(N * W), o = mkP();
@@ -256,11 +295,11 @@ function buildProgram(key) {
     if (i > 0 && o.q.x * rawT[b - 5] + o.q.y * rawT[b - 4] + o.q.z * rawT[b - 3] + o.q.w * rawT[b - 2] < 0) o.q.set(-o.q.x, -o.q.y, -o.q.z, -o.q.w);
     rawT[b] = o.p.x; rawT[b + 1] = o.p.y; rawT[b + 2] = o.p.z; rawT[b + 3] = o.q.x; rawT[b + 4] = o.q.y; rawT[b + 5] = o.q.z; rawT[b + 6] = o.q.w; rawT[b + 7] = o.fov;
   }
-  const sigmaAt = (t) => (t <= 28.4 ? 0.25 : t < 32.4 ? 0.25 * (1 - S5((t - 28.4) / 4)) : 0.06 * S5((t - 42.2) / 0.3) * (1 - S5((t - 44.2) / 0.2)));
+  const sigmaAt = (T) => { const t = T - SH; return Math.max(0.03, t <= M1 - 4 ? 0.25 : t < M1 ? 0.25 * (1 - S5((t - M1 + 4) / 4)) : 0.06 * S5((t - 42.2) / 0.3) * (1 - S5((t - 44.2) / 0.2))); };   // 0.03 s even while attached: removes sub-mm steps of the path table (1 mm of lag at the seat)
   const acc = new Float64Array(W);
   for (let i = 0; i < N; i++) {
     const sg = sigmaAt(i / HZ) * HZ, b = i * W;
-    if (sg < 0.3) { for (let k = 0; k < W; k++) tab[b + k] = rawT[b + k]; continue; }
+    if (sg < 0.01) { for (let k = 0; k < W; k++) tab[b + k] = rawT[b + k]; continue; }
     const rad = Math.ceil(3 * sg); let ws = 0; acc.fill(0);
     for (let k = -rad; k <= rad; k++) { const m = Math.max(0, Math.min(N - 1, i + k)), w = Math.exp(-0.5 * (k / sg) * (k / sg)); ws += w; for (let c = 0; c < W; c++) acc[c] += w * rawT[m * W + c]; }
     const ql = Math.hypot(acc[3], acc[4], acc[5], acc[6]);
@@ -275,7 +314,7 @@ function buildProgram(key) {
     out.q.set(lerp(tab[i1 + 3], tab[i2 + 3], u), lerp(tab[i1 + 4], tab[i2 + 4], u), lerp(tab[i1 + 5], tab[i2 + 5], u), lerp(tab[i1 + 6], tab[i2 + 6], u)).normalize();
     out.fov = lerp(tab[i1 + 7], tab[i2 + 7], u); return out;
   }
-  return { key, pad, poseAt, sleighAt, gaitOf, tTD, path, speed: sp, endEye, endYaw: yaw1, rawCam };
+  return { key, pad, poseAt, sleighAt, gaitOf, tTD, path, speed: sp, endEye, endYaw: yaw1, rawCam, parts: { orbit, rig, pov, dis }, tp: TP, trainS: (t) => trainSAt(t, TP, S_ABEAM) };
 }
 
 export function createOpening({ camera, scene, post, dread, hud, sleigh, reduced = () => false }) {
@@ -311,7 +350,7 @@ export function createOpening({ camera, scene, post, dread, hud, sleigh, reduced
       P.poseAt(t, pose); camera.position.copy(pose.p); camera.quaternion.copy(pose.q);
       if (Math.abs(camera.fov - pose.fov) > 1e-5) { camera.fov = pose.fov; camera.updateProjectionMatrix(); }
       camera.updateMatrixWorld(true);
-      o.sleighOn = t >= 17;
+      o.sleighOn = t >= 17 + SH;
       if (o.sleighOn) {
         P.sleighAt(t, F); sleigh.setFrames(F);
         const gr = P.gaitOf(t, P.tTD.rear), gf = P.gaitOf(t, P.tTD.front);
@@ -322,7 +361,7 @@ export function createOpening({ camera, scene, post, dread, hud, sleigh, reduced
       o.hand = 0;
       const ramp = smooth((t - 3) / 1.5) * (1 - smooth((t - 24) / 7));
       o.exposure = 0.6 * ramp; o.lift = 0.35 * ramp;   // the town is lifted out of the dark while it is seen from high up
-      post.uniforms.fade.value = Math.max(1 - smooth(t / 1.2), smooth((t - 43.6) / 0.8));
+      post.uniforms.fade.value = Math.max(1 - smooth(t / 1.2), smooth((t - SH - 43.6) / 0.8));
     },
     update(dt) {
       if (!o.active) return;
@@ -332,8 +371,8 @@ export function createOpening({ camera, scene, post, dread, hud, sleigh, reduced
       else {
         const once = (k, tt, fn) => { if (!o.snd[k] && t > tt) { o.snd[k] = true; try { fn(); } catch (e) { /* silent */ } } };
         once('bell', 1.2, () => A.openingBell(1)); once('hoof', o.prog.tTD.front, () => A.hooves()); once('scrape', o.prog.tTD.sleigh, () => A.scrape());
-        once('s1', 42.9, () => A.step('walk', 0.8)); once('s2', 43.6, () => A.step('walk', 0.8));
-        try { A.windLevel(t < 22 ? 0.05 + 0.02 * smooth((t - 4.5) / 17.5) : t < 36 ? 0.07 + 0.05 * smooth((t - 22) / 14) : 0.12 - 0.06 * smooth((t - 39) / 5), 0.5); } catch (e) { /* silent */ }
+        once('s1', SH + 42.9, () => A.step('walk', 0.8)); once('s2', SH + 43.6, () => A.step('walk', 0.8)); once('whistle', o.prog.tp - PASS.loco - 1.2, () => A.whistle());
+        try { A.windLevel(t < 27 ? 0.05 + 0.02 * smooth((t - 4.5) / 22.5) : t < 41 ? 0.07 + 0.05 * smooth((t - 27) / 14) : 0.12 - 0.06 * smooth((t - 44) / 5), 0.5); } catch (e) { /* silent */ }
       }
       if (t >= o.maxT && !o.paused) o.finish(false);
     },
@@ -364,7 +403,7 @@ export function createOpening({ camera, scene, post, dread, hud, sleigh, reduced
     // info card 8.0-14.5 s (the English line lags 0.4 s)
     const ia = smooth((t - 8) / 1.2) * (1 - smooth((t - 13.3) / 1.2)), ie = smooth((t - 8.4) / 1.2) * (1 - smooth((t - 13.3) / 1.2)), k = 1 - smooth((t - 8) / 1.2);
     info.style.opacity = ia; info.style.transform = `translate3d(0,${(10 * k).toFixed(2)}px,0)`; info1.style.letterSpacing = `${(0.2 + 0.08 * k).toFixed(3)}em`; info2.style.letterSpacing = `${(0.16 + 0.08 * k).toFixed(3)}em`; info3.style.opacity = ia > 0.001 ? ie / ia : 0;
-    hint.style.opacity = t > 43 ? 1 - smooth((t - 43) / 0.6) : 1;
+    hint.style.opacity = t > 48 ? 1 - smooth((t - 48) / 0.6) : 1;
   }
   return o;
 }

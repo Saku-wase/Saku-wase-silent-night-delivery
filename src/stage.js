@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { Chunk, Frame, makeMats, facade, windowAt, doorAt, wreathAt, signTexture, signAt, P, hash } from './stagekit.js';
 import * as SN from './snow.js';
 import * as D from './stagedeco.js';
+import { VIEW } from './drunkview.js';
 
 export const TUT_START = { x: -30, z: -79, yaw: 3 * Math.PI / 4 };           // under the station canopy, looking south-west
 export const ROAD = { w0: -34.5, w1: -32.4, e0: -25.6, e1: -21.3, z0: -81, z1: 25, cx: -29 };
@@ -13,7 +14,7 @@ export const BARREL = { x: -56.0, z: -30.5, r: 0.52 };                        //
 // (150 deg, 16 m) so a standing player at the edges is seen whenever he faces that way. The way round is along the south edge: a corridor (z -54..-52) between
 // the building row and a line of low cover (stall counters, crates, a loaded cart, about 1.0-1.2 m). Crouched behind it = unseen; one short gap (x -47..-46)
 // has to be crossed when he looks away. The corridor opens onto the road pavement in the east and onto the alley mouth (x -57..-53) in the west.
-export const DRUNK_WANDER = { pts: [[-57, -66], [-49, -66], [-49, -61], [-57, -61]], speed: 0.9, pause: 2.4, half: 1.31, range: 16 };
+export const DRUNK_WANDER = { pts: [[-57, -66], [-49, -66], [-49, -61], [-57, -61]], speed: 0.9, pause: 2.4, half: VIEW.half, range: VIEW.range };   // view cone: opening_v3.md (was half 1.31 rad, range 16 m)
 export const DRUNK_POST = { x: -53, z: -65, h: Math.PI, half: DRUNK_WANDER.half, range: DRUNK_WANDER.range };   // (start position)
 const CZ0 = -54.8, CZ1 = -54.0;                                               // cover line depth
 export const MARKET_COVERS = [                                               // low cover for the crouching test (box + height), matched by the props built below
