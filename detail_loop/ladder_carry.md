@@ -49,3 +49,11 @@
 - Ladder: narrower (rails +-0.17), yaw 7 degrees, y -0.40, z -1.25, so the band is about 30 % of the screen.
 - Lift: the ladder starts 0.7 m lower (mostly below the frame). Lift screenshot taken at 0.35 s.
 - Sleeves come in from the bottom corners at an angle (shoulder anchor at x 0.75). Re-checked: programs 556 in all states, calls outside 265/267/265, inside 318/396; lock/present sequence unchanged.
+
+## Vertical carry (user change)
+The ladder is now held upright with one glove on each side rail (the earlier horizontal carry above is superseded).
+- Mesh: rails along local y (x = +-0.2), rungs along x, origin at the grip height. Pose `LB = (0.1, -0.16, -0.8)`, pitched back 0.06 rad; the bottom is below the frame and the top above it.
+- Hands: grip points at local (+-0.2, 0, 0). `aimArm` now keeps the palm facing inward (`LPALM`), and the forearm runs back to a shoulder anchor at the bottom corner (`LSH = (0.62, -0.75, 0.3)`). `ladG` has no wrist bend.
+- Lift: the ladder rises from 1.7 m lower (0.6 s). Lean: pushed 0.9 m forward and tipped 0.9 rad away over 0.5 s, then the hands return and the present is drawn back (lock and present logic unchanged).
+- Walk bob and roll sway (about 1.7 degrees) and crouch lowering still use `kLoco`, `bobPh`, `crouchK`.
+- Checks: programs 556 at title / ready / start / before and after the first carry / lift / lean / placed / inside; calls outside 265 / 267 / 265, inside 319 / 397; lock and present sequence unchanged; screenshots show an upright ladder, both hands on the rails and the street visible between the rungs.
