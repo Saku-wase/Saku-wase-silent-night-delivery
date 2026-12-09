@@ -108,17 +108,18 @@ function mergeAll(list) {
 }
 
 // ---------- frost on the outside of window glass ----------
-// fine frost, corners and bottom edge only: a soft noisy haze plus thousands of tiny crystals, peak coverage ~0.45, clear centre.
+// fine frost, corners and bottom edge only: a soft noisy haze plus thousands of tiny crystals, peak coverage ~0.32, clear centre.
+// (H2 note: the near-window frost read quite dense, so the peak, the frosted bands and the crystal load are all thinned here.)
 // returns { alpha (glass opacity: 0.82 clear, a little denser under frost), emissive (reflected light on the frost) }
-export const FROST_PEAK = 0.45;
+export const FROST_PEAK = 0.32;
 export function frostTextures(size = 512) {
   const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   let cov = null;   // Float32 coverage 0..1, built once, shared by both maps
   const build = (w, h) => {
     cov = new Float32Array(w * h);
     const field = (x, y) => {   // edge proximity: bottom strip, four corners, faint sides / top
-      const u = x / w, v = y / h, bot = sm(0.24, 0, 1 - v), top = 0.3 * sm(0.08, 0, v), side = 0.4 * sm(0.07, 0, Math.min(u, 1 - u));
-      let corner = 0; for (const [cx, cy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) corner = Math.max(corner, sm(0.34, 0, Math.hypot(u - cx, (v - cy) * 0.9)));
+      const u = x / w, v = y / h, bot = sm(0.16, 0, 1 - v), top = 0.3 * sm(0.06, 0, v), side = 0.4 * sm(0.05, 0, Math.min(u, 1 - u));
+      let corner = 0; for (const [cx, cy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) corner = Math.max(corner, sm(0.26, 0, Math.hypot(u - cx, (v - cy) * 0.9)));
       return Math.max(bot, corner, top, side);
     };
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -128,8 +129,8 @@ export function frostTextures(size = 512) {
     }
     // many tiny six-armed crystals, dropped where the field is strong
     const stamp = (cx, cy, r, k) => { for (let a = 0; a < 3; a++) { const an = rnd() * Math.PI; for (let i = -r; i <= r; i += 0.7) { const px = Math.round(cx + Math.cos(an) * i), py = Math.round(cy + Math.sin(an) * i); if (px < 0 || py < 0 || px >= w || py >= h) continue; const j = py * w + px; cov[j] = Math.min(1, cov[j] + k * (1 - Math.abs(i) / (r + 1))); } } };
-    const N = Math.round(w * h / 28);
-    for (let i = 0; i < N; i++) { const x = rnd() * w, y = rnd() * h, f = field(x, y); if (rnd() > f * f * 1.1) continue; stamp(x, y, 1.5 + rnd() * 3.2, 0.25 + rnd() * 0.3); }
+    const N = Math.round(w * h / 40);
+    for (let i = 0; i < N; i++) { const x = rnd() * w, y = rnd() * h, f = field(x, y); if (rnd() > f * f * 1.1) continue; stamp(x, y, 1.5 + rnd() * 3.2, 0.2 + rnd() * 0.25); }
     // peak normalisation: the densest spot reaches FROST_PEAK
     let mx = 0; for (let i = 0; i < cov.length; i++) mx = Math.max(mx, cov[i]); for (let i = 0; i < cov.length; i++) cov[i] = cov[i] / (mx || 1) * FROST_PEAK;
   };
@@ -152,7 +153,7 @@ export function frostTextures(size = 512) {
 export function frostGlass(mat) {   // mat: MeshStandardMaterial that is transparent
   const f = frostTextures(); mat.userData.frostStats = f.stats;
   // the alpha map's green channel scales opacity: centre 0.82 (as before), frosted edges ~1
-  mat.alphaMap = f.alpha; mat.opacity = 1; mat.emissiveMap = f.emissive; mat.emissive = new THREE.Color(0xffffff); mat.emissiveIntensity = 1.0; mat.needsUpdate = true; return mat;
+  mat.alphaMap = f.alpha; mat.opacity = 1; mat.emissiveMap = f.emissive; mat.emissive = new THREE.Color(0xffffff); mat.emissiveIntensity = 0.75; mat.needsUpdate = true; return mat;
 }
 
 // ---------- falling flakes (two depth layers) + breath puffs ----------
