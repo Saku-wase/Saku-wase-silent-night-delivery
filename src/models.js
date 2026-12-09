@@ -140,10 +140,46 @@ function foldNormal() {
     const nx = -dx * 4.5, ny = -dy * 4.5, l = Math.hypot(nx, ny, 1), o = (y * S + x) * 4; id.data[o] = (nx / l * 0.5 + 0.5) * 255; id.data[o + 1] = (ny / l * 0.5 + 0.5) * 255; id.data[o + 2] = (1 / l * 0.5 + 0.5) * 255; id.data[o + 3] = 255; }
   g.putImageData(id, 0, 0); foldN = new THREE.CanvasTexture(c); foldN.wrapS = foldN.wrapT = THREE.RepeatWrapping; return foldN;
 }
+// real folds for the dining cloth's skirt: the normal map alone read as mild, so the hanging part
+// of the damask mesh is pushed in and out along its sides (two sine wavelengths, max 2.4 cm,
+// growing with the hang). Existing vertices only: no new triangles, no new draw calls.
+function clothFolds(g) {
+  g.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(g.matrixWorld).invert();
+  const v = new THREE.Vector3();
+  g.traverse(o => {
+    if (!o.isMesh || !o.material || o.material.name !== 'damask') return;
+    const toG = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld);   // mesh local -> placed-group space (metres)
+    const toL = new THREE.Matrix4().copy(toG).invert();
+    const geo = o.geometry.clone(), pos = geo.attributes.position, n = pos.count;
+    const pts = new Float32Array(n * 3); let top = -Infinity, bot = Infinity;
+    for (let i = 0; i < n; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(toG); pts[i * 3] = v.x; pts[i * 3 + 1] = v.y; pts[i * 3 + 2] = v.z; if (v.y > top) top = v.y; if (v.y < bot) bot = v.y; }
+    // centre and half extents of the flat top, so each vertex knows which side it hangs from
+    let cx = 0, cz = 0, hx = 0, hz = 0, m = 0;
+    for (let i = 0; i < n; i++) if (pts[i * 3 + 1] > top - 0.02) { cx += pts[i * 3]; cz += pts[i * 3 + 2]; m++; }
+    if (!m) return;
+    cx /= m; cz /= m;
+    for (let i = 0; i < n; i++) if (pts[i * 3 + 1] > top - 0.02) { hx = Math.max(hx, Math.abs(pts[i * 3] - cx)); hz = Math.max(hz, Math.abs(pts[i * 3 + 2] - cz)); }
+    const edge = top - 0.055, depth = Math.max(0.05, edge - bot);
+    const wave = t => Math.sin(t * (Math.PI * 2 / 0.37)) * 0.65 + Math.sin(t * (Math.PI * 2 / 0.22) + 1.7) * 0.35;
+    for (let i = 0; i < n; i++) {
+      const x = pts[i * 3], y = pts[i * 3 + 1], z = pts[i * 3 + 2];
+      if (y >= edge) continue;
+      const t = Math.min(1, (edge - y) / depth), amp = 0.024 * Math.min(1, t * 2.2) * (0.3 + 0.7 * t);   // folds deepen as the cloth hangs
+      const nx = (x - cx) / (hx || 1), nz = (z - cz) / (hz || 1);
+      const ax = Math.pow(Math.abs(nx), 3), az = Math.pow(Math.abs(nz), 3), sum = ax + az || 1;   // blend at the corners, so they gather diagonally
+      v.set(x + Math.sign(nx) * (ax / sum) * wave(z - cz) * amp, y, z + Math.sign(nz) * (az / sum) * wave(x - cx) * amp).applyMatrix4(toL);
+      pos.setXYZ(i, v.x, v.y, v.z);
+    }
+    geo.computeVertexNormals();
+    o.geometry = geo;
+  });
+}
 // R4 per-model repairs, applied to the placed group before it is merged
 function fixup(n, g, scene, level) {
   if (n === 'diningtable') {   // linen was blown out by the candles: darker, rougher cloth so the folds read
-    g.traverse(o => { if (o.isMesh && o.material && o.material.name === 'damask') { o.material = o.material.clone(); o.material.color.setScalar(0.6); o.material.roughness = 1; o.material.normalMap = foldNormal(); o.material.normalScale = new THREE.Vector2(3.4, 3.4); o.material.needsUpdate = true; } });
+    clothFolds(g);
+    g.traverse(o => { if (o.isMesh && o.material && o.material.name === 'damask') { o.material = o.material.clone(); o.material.color.setScalar(0.6); o.material.roughness = 1; o.material.normalMap = foldNormal(); o.material.normalScale = new THREE.Vector2(4.4, 4.4); o.material.needsUpdate = true; } });
   } else if (n === 'sideboard') {   // 'knob' is a big oval boss that reads as a slab; hide it and the pale mirror slab (material colour ~ 0x6a7a82)
     const kill = [];
     g.traverse(o => { if (o.isMesh && (o.name === 'mirror' || o.name === 'knob' || (!Array.isArray(o.material) && o.material.color && Math.abs(o.material.color.getHex() - 0x6a7a82) < 0x101010))) kill.push(o); });
