@@ -25,6 +25,7 @@ import { buildStage, TUT_START } from './stage.js';
 import { createFlythrough } from './flythrough.js';
 import { createDread } from './dread.js';
 import { createOpening } from './opening.js';
+import { createArchTrain } from './archtrain.js';
 import { createCityscape, cityFogDensity, cityK, CITY_FOG } from './cityscape.js';
 import { roofSnow } from './roofsnow.js';
 import { createSleigh, OPENING_START, PADS as PADS_ } from './sleigh.js';
@@ -269,6 +270,7 @@ const G = {
 const fly = createFlythrough(camera);
 const dread = createDread({ scene, post, reduced: () => matchMedia('(prefers-reduced-motion: reduce)').matches });
 const opening = createOpening({ camera, scene, post, dread, hud, sleigh, reduced: () => matchMedia('(prefers-reduced-motion: reduce)').matches });
+const archTrain = createArchTrain(scene);   // the train that crosses the viaduct over the player's head when they walk through the Stage A arch (src/archtrain.js)
 const radioQueue = []; let radioBusy = 0;
 function radio(text, ms = 3600) { radioQueue.push([text, ms]); }
 function radioNow(...lines) { radioQueue.unshift(...lines.map(([t, ms]) => [t, ms])); }   // jumps the queue: a hint about the screen the player is looking at right now
@@ -1103,6 +1105,7 @@ function frame(now) {
   autoTune(dt, G.state === 'play');
   post.uniforms.time.value = t; puddles.update(t, scene.fog);
   if (G.state === 'opening' && opening.active && !opening.reduced) { city.opT = opening.t; city.opS = opening.prog.trainS(opening.t); } else { city.opT = city.opS = null; }   // the express on the viaduct is a function of the opening time (src/opentrain.js)
+  archTrain.update(dt, player, G.state === 'play' && G.phase === 'street');
   updateZones(); city.update(camera, t, _lift, post.uniforms.exposure.value);
   updateSleighVis();
   if (G.state === 'title') dread.afterZones();

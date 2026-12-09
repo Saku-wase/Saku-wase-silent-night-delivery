@@ -348,6 +348,8 @@ export function createOpening({ camera, scene, post, dread, hud, sleigh, reduced
         sleigh.park(o.key); o.sleighOn = true; o.hand = 0; o.exposure = o.lift = 0; overlay(t); return;
       }
       P.poseAt(t, pose); camera.position.copy(pose.p); camera.quaternion.copy(pose.q);
+      { const shT = t - (P.tp - PASS.loco), shA = 0.05 * Math.exp(-shT * shT / 2.4);   // a faint tremor as the express goes by, a hand's breadth at the closest second (runtime only: the pose table stays pure)
+        if (shA > 0.002) { camera.position.x += Math.sin(t * 43.7) * shA; camera.position.y += Math.sin(t * 57.3 + 1.7) * shA * 0.7; camera.position.z += Math.cos(t * 38.9 + 0.6) * shA; } }
       if (Math.abs(camera.fov - pose.fov) > 1e-5) { camera.fov = pose.fov; camera.updateProjectionMatrix(); }
       camera.updateMatrixWorld(true);
       o.sleighOn = t >= 17 + SH;
@@ -372,6 +374,7 @@ export function createOpening({ camera, scene, post, dread, hud, sleigh, reduced
         const once = (k, tt, fn) => { if (!o.snd[k] && t > tt) { o.snd[k] = true; try { fn(); } catch (e) { /* silent */ } } };
         once('bell', 1.2, () => A.openingBell(1)); once('hoof', o.prog.tTD.front, () => A.hooves()); once('scrape', o.prog.tTD.sleigh, () => A.scrape());
         once('s1', SH + 42.9, () => A.step('walk', 0.8)); once('s2', SH + 43.6, () => A.step('walk', 0.8)); once('whistle', o.prog.tp - PASS.loco - 1.2, () => A.whistle());
+        once('train', o.prog.tp - PASS.loco - 2.6, () => A.trainPass(9.5, 2.6));   // the express's rumble, peaking as the engine draws abeam
         try { A.windLevel(t < 27 ? 0.05 + 0.02 * smooth((t - 4.5) / 22.5) : t < 41 ? 0.07 + 0.05 * smooth((t - 27) / 14) : 0.12 - 0.06 * smooth((t - 44) / 5), 0.5); } catch (e) { /* silent */ }
       }
       if (t >= o.maxT && !o.paused) o.finish(false);

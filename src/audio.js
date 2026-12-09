@@ -175,6 +175,22 @@ export function whistle() {
   [440, 554].forEach(f => tone(t, f, 2.2, 'sawtooth', 0.012, sfxBus, 0.3));
   noise(t, 2.4, 'bandpass', 1500, 2, 0.02, sfxBus, 0.4);
 }
+// a steam train passing close by: a low rumble that swells to its peak at peakAt seconds (the moment the engine is overhead / abeam),
+// rail-joint clicks under it, a breath of steam. Used by the opening's express pass and by the arch pass in Stage A (src/archtrain.js).
+export function trainPass(dur = 9, peakAt = 3, vol = 1) {
+  if (!ctx) return; const t = now();
+  const shape = (g, peak) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(peak, 0.0002), t + peakAt); g.gain.exponentialRampToValueAtTime(Math.max(peak * 0.32, 0.0002), t + peakAt + (dur - peakAt) * 0.35); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); };
+  const mk = (type, freq, q, peak) => { const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true; const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q; const g = ctx.createGain(); shape(g, peak); s.connect(f); f.connect(g); g.connect(sfxBus); s.start(t, Math.random()); s.stop(t + dur + 0.05); };
+  mk('lowpass', 110, 0.6, 0.5 * vol);      // the rumble body
+  mk('lowpass', 340, 0.8, 0.15 * vol);     // wheels and rods
+  mk('highpass', 2600, 0.7, 0.045 * vol);  // steam breath
+  for (let rt = 0.3; rt < dur - 0.3; rt += 0.62) {   // rail joints: a soft double knock per bogie pair, swelling with the same envelope
+    const u = rt < peakAt ? rt / peakAt : 1 - (rt - peakAt) / Math.max(1, dur - peakAt) * 0.75, p = 0.09 * vol * u * u;
+    if (p < 0.004) continue;
+    noise(t + rt, 0.05, 'bandpass', 750, 5, p); tone(t + rt, 58, 0.09, 'sine', p * 0.9);
+    noise(t + rt + 0.15, 0.05, 'bandpass', 700, 5, p * 0.7);
+  }
+}
 export function scrape() {
   if (!ctx) return; const t = now();
   const f = noise(t, 1.8, 'bandpass', 1200, 2, 0.25, sfxBus, 0.05); f.frequency.exponentialRampToValueAtTime(220, t + 1.8);

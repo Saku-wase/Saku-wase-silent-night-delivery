@@ -10,7 +10,8 @@ export function viaAt(s) {   // { x, z, ux, uz } (u = direction of increasing s)
 }
 // the pass: the camera keeps circling (the same angle program) but its radius and height change so that it runs PASS.lat metres north of the track at y PASS.y.
 // The express (front of the engine) is abeam the camera at t = tp - PASS.loco and runs PASS.vTrain, a little faster than the camera, so it overtakes slowly.
-export const PASS = { vTrain: 24, lat: 20, y: 23, loco: 1.5, front: 5.3 };
+// PASS.lat / PASS.y were tightened (20 m / 23 m -> 11 m / 19 m) so the express fills the frame as it goes by: about 12 m from the camera at the abeam moment, close enough to startle.
+export const PASS = { vTrain: 24, lat: 11, y: 19, loco: 1.5, front: 5.3 };
 // nearest point of the viaduct to (x, z): { s, d } with d the signed distance (> 0 on the north side)
 export function nearVia(x, z) {
   let best = null;
