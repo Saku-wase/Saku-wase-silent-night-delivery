@@ -45,6 +45,7 @@ const POSES = {
   // world-anchored two-arm climb: wrist neutral (the arm is aimed at the rung), fingers open -> closed round the rung
   wOpen: pose({ f: [[8, 10, 8], [10, 12, 8], [12, 14, 10], [14, 16, 10]], th: [2, 2, 2, 2] }),
   wShut: pose({ f: GRIP, th: [24, 26, 22, 14] }),
+  ladG: pose({ f: GRIP, th: [24, 26, 22, 14], w: [28, 0, 0] }),   // two-handed ladder carry: fist closed, wrist cocked up so the knuckles show over the rail
   cPull: pose({ pos: [0.0, -0.1, -0.1], rot: [6, 0, 0], w: [4, 0, 0], f: GRIP, th: [24, 26, 22, 14] }),
 };
 // timelines: [u, pose, easing?]
@@ -133,7 +134,7 @@ export function createViewmodel(camera, present) {
   const climbArms = [], gripRig = new THREE.Vector3(), C = { on: false, lad: null, a: 0, hp: null, rel: -1, st: newState() };
   vm.climbRoot = new THREE.Group();      // add to the scene: holds the world-anchored climbing arms
   // two-handed ladder carry: the ladder (a camera child owned by main.js) is posed here and both gloves are aimed at its near rail
-  const L = { mode: 'none', t: 0, lk: 0, mid: null, fired: false }, LB = { x: 0, y: -0.31, z: -1.15, yaw: 12 * D }, LGL = new THREE.Vector3(-0.30, 0, 0.22), LGR = new THREE.Vector3(0.28, 0, 0.22), LSH = new THREE.Vector3(0.34, -0.66, 0.12);
+  const L = { mode: 'none', t: 0, lk: 0, mid: null, fired: false }, LB = { x: 0, y: -0.40, z: -1.25, yaw: 7 * D }, LGL = new THREE.Vector3(-0.20, 0, 0.17), LGR = new THREE.Vector3(0.20, 0, 0.17), LSH = new THREE.Vector3(0.30, -0.9, 0.3);
   const lq = new THREE.Quaternion(), lp = new THREE.Vector3(), gA = new THREE.Vector3(), gB = new THREE.Vector3(), aPos = new THREE.Vector3(), aQ = new THREE.Quaternion(), lArm = { wrap: null, rig: null, bones: null };
   vm.ladderMesh = null; let lOver = false;
   let t = 0, bobPh = 0, kLoco = 0, crouchK = 0, prevY = null, vy = 0, prevVy = 0, dipPos = 0, dipVel = 0, hasMoved = false;
@@ -354,14 +355,14 @@ export function createViewmodel(camera, present) {
       lk = L.lk;
       if (L.mode !== 'none') {
         const m = vm.ladderMesh, w = kLoco, sw = Math.sin(bobPh), bb = Math.abs(Math.sin(bobPh * 2));
-        lp.set(LB.x + sw * 0.014 * w - 0.01 * crouchK, LB.y - low * 0.5 + push * 0.22 - bb * 0.012 * w + br * 0.003 - 0.055 * crouchK, LB.z - push * 0.8 + 0.03 * crouchK);
+        lp.set(LB.x + sw * 0.014 * w - 0.01 * crouchK, LB.y - low * 0.7 + push * 0.22 - bb * 0.012 * w + br * 0.003 - 0.055 * crouchK, LB.z - push * 0.8 + 0.03 * crouchK);
         _e.set(sw * 0.02 * w + br * 0.004 + low * -0.3, LB.yaw * (1 - push * 0.5), push * 0.9 + Math.sin(bobPh * 2) * 0.01 * w + 0.04 * crouchK, 'YXZ'); lq.setFromEuler(_e);
         if (m) { m.position.copy(lp); m.quaternion.copy(lq); m.visible = !(L.mode === 'lean' && L.fired); }
         gA.copy(LGR).applyQuaternion(lq).add(lp); gB.copy(LGL).applyQuaternion(lq).add(lp); gB.x = -gB.x;   // gB: the left grip point in the mirrored (right-hand) frame
       }
     }
-    const rs = CARRY.scale + (1.1 - CARRY.scale) * lk; rig.scale.setScalar(rs);
-    if ((lk > 0.001) !== lOver) { lOver = lk > 0.001; for (const m of gloveSk) m.renderOrder = lOver ? 1000 : 0; lArm.rig.traverse(o => { if (o.isMesh) o.renderOrder = lOver ? 1000 : 0; }); }   // the ladder ignores depth and is drawn late: the gloves must come after it
+    const rs = CARRY.scale + (1.3 - CARRY.scale) * lk; rig.scale.setScalar(rs);
+    if ((lk > 0.001) !== lOver) { lOver = lk > 0.001; for (const m of gloveSk) { m.renderOrder = lOver ? 1000 : 0; } lArm.rig.traverse(o => { if (o.isMesh) o.renderOrder = lOver ? 1000 : 0; }); }   // the ladder ignores depth and is drawn late: the gloves must come after it
     if (lk > 0.001) {
       aimArm(gA, rs); rig.position.lerp(aPos, lk); rig.quaternion.slerp(aQ, lk);
       if (lArm.wrap) { aimArm(gB, rs); lArm.rig.scale.setScalar(rs); lArm.rig.position.copy(aPos); lArm.rig.position.y -= (1 - lk) * 0.45; lArm.rig.quaternion.copy(aQ); }
@@ -371,7 +372,7 @@ export function createViewmodel(camera, present) {
     const breathe = (br * 0.5 + 0.5) * 2.5 + crouchK * 8;
     for (const n of BONES) {
       if (n === 'forearm') continue;
-      const q = S.b[n]; if (lk > 0.001) q.slerp(BAKED.wShut.b[n], lk);
+      const q = S.b[n]; if (lk > 0.001) q.slerp(BAKED.ladG.b[n], lk);
       _q2.copy(restW[n]).invert().multiply(q);
       _q2.multiply(restW[n]);
       bones[n].quaternion.copy(rest[n]).multiply(_q2); if (lArm.bones) lArm.bones[n].quaternion.copy(bones[n].quaternion);

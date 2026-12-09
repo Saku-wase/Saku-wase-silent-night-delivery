@@ -597,10 +597,10 @@ function takeKey() {
 // G.ladder: 'none' (still in the lane) | 'carry' | 'placed'. It only resets on a new game (a reset inside the house never touches it).
 const carryLadder = new THREE.Group(); carryLadder.name = 'carryLadder';
 { const parts = [], len = 3.4, x0 = -1.2;   // rails run along local x (z = +-0.22, the near rail is +z); the carry pose lives in viewmodel.js
-  [-0.22, 0.22].forEach(dz => parts.push(new THREE.CylinderGeometry(0.04, 0.04, len, 6).rotateZ(Math.PI / 2).translate(x0 + len / 2, 0, dz)));
-  for (let x = x0 + 0.3; x < x0 + len; x += 0.3) parts.push(new THREE.CylinderGeometry(0.014, 0.014, 0.44, 8).rotateX(Math.PI / 2).translate(x, 0, 0));
-  const m = new THREE.Mesh(mergeGeometries(parts), new THREE.MeshLambertMaterial({ color: 0x6a5038, depthTest: false })); m.renderOrder = 999; m.frustumCulled = false;
-  carryLadder.add(m); carryLadder.position.set(0, -0.31, -1.15); carryLadder.rotation.set(0, 12 * Math.PI / 180, 0); camera.add(carryLadder); carryLadder.visible = false; vm.ladderMesh = carryLadder; }
+  [-0.22, 0.22].forEach(dz => parts.push(new THREE.CylinderGeometry(0.04, 0.04, len, 6).rotateZ(Math.PI / 2).translate(x0 + len / 2, 0, dz * 0.77)));
+  for (let x = x0 + 0.3; x < x0 + len; x += 0.3) parts.push(new THREE.CylinderGeometry(0.014, 0.014, 0.34, 8).rotateX(Math.PI / 2).translate(x, 0, 0));
+  const m = new THREE.Mesh(mergeGeometries(parts), new THREE.MeshLambertMaterial({ color: 0x6a5038, depthTest: false, transparent: true, opacity: 1 })); m.renderOrder = 999; m.frustumCulled = false;
+  carryLadder.add(m); carryLadder.position.set(0, -0.40, -1.25); carryLadder.rotation.set(0, 7 * Math.PI / 180, 0); camera.add(carryLadder); carryLadder.visible = false; vm.ladderMesh = carryLadder; }
 const setLadder = (st) => { G.ladder = st; player.carry = st === 'carry'; if (!vm.ready) carryLadder.visible = st === 'carry'; if (st === 'carry') vm.setLadderHold(true); else if (st === 'none' || vm.ladderState() !== 'lean') vm.setLadderHold(false); ext.ladder.group.userData.want = ext.ladder.group.visible = st === 'placed'; ext.stash.userData.ladder.visible = st === 'none'; const i = level.interact.indexOf(ext.stash.userData.take); if (st === 'none') { if (i < 0) level.interact.push(ext.stash.userData.take); } else if (i >= 0) level.interact.splice(i, 1); objectives(); };
 // ---- textures on every flat colour (src/texlib.js): the street, the house and the tutorial props now; the GLB props again once they have loaded. ?notex keeps the old flat look (for before/after).
 const NOTEX = /[?&]notex/.test(location.search);
@@ -1083,7 +1083,7 @@ function frame(now) {
   if (G.hide || G.state !== 'play') vm.setDrive(null, 0);
   vm.update(dt, { speed: G.state === 'play' ? player.speed : 0, crouch: player.crouch, y: player.pos.y });
   vm.root.visible = vm.ready && !vm.climbing() && G.state !== 'title' && G.state !== 'opening' && G.state !== 'epilogue' && !avatar.visible;
-  if (!vm.ready) { carryLadder.visible = G.ladder === 'carry'; carryLadder.position.set(0, -0.31, -1.15); carryLadder.rotation.set(0, 12 * Math.PI / 180, 0); }   // fallback hand: the ladder just sits at waist height
+  if (!vm.ready) { carryLadder.visible = G.ladder === 'carry'; carryLadder.position.set(0, -0.40, -1.25); carryLadder.rotation.set(0, 7 * Math.PI / 180, 0); }   // fallback hand: the ladder just sits at waist height
   hand.visible = !vm.ready && !['title', 'opening', 'roof', 'climb', 'descend', 'epilogue'].includes(G.state) && !avatar.visible;
   if (G.state === 'opening') {   // the first-person hand rises into view during the landing
     const k = opening.hand; vm.root.visible = vm.ready && k > 0.01; vm.root.position.y = -(1 - k) * 0.5; hand.visible = !vm.ready && k > 0.01; hand.position.y = -0.30 - (1 - k) * 0.5;

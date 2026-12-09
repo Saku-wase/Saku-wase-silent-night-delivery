@@ -42,3 +42,10 @@
    Console errors: 0.
 4. Screenshots (960x540): `shots/lad_carry.png`, `shots/lad_lift.png`. Both gloves grip the near rail and the ladder is horizontal. The ladder band is about 35 % of the screen at the far rail's top edge (the near rail and hands sit below it), slightly over the 30 % target.
 5. `detail_loop/markers_test.cjs`: fails 0 (all PASS).
+
+## Fix pass
+- The ladder material is now `transparent: true, opacity: 1` (still `depthTest:false`, renderOrder 999), so it draws after the shop glass. Programs stay at 556. Making the gloves transparent as well added 2 programs (558), so they stay opaque with renderOrder 1000.
+- Grip: hands at x +-0.20, wrist cocked up (`ladG`, w pitch +28), scale 1.3, steeper forearm. Fingers now wrap over the rail.
+- Ladder: narrower (rails +-0.17), yaw 7 degrees, y -0.40, z -1.25, so the band is about 30 % of the screen.
+- Lift: the ladder starts 0.7 m lower (mostly below the frame). Lift screenshot taken at 0.35 s.
+- Re-checked: programs 556 in all states, calls outside 264/267/264, inside 318/396; lock/present sequence unchanged.
