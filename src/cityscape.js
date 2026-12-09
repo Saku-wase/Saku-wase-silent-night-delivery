@@ -880,7 +880,7 @@ export function createCityscape({ scene, moon, skyFill, boxes, resY }) {   // bo
     }
   }
   // the lit train (x = the direction of travel, origin = the middle of the engine): a tank-less 4-4-0 style engine (boiler with bands, smokebox, chimney with a flared cap, domes, cab with a roof and glowing windows,
-  // tender with coal, three driving wheels a side with rods, buffer beam) and four carriages (roof + clerestory, underframe, bogies, doors, a strip of six lit panes a side). Seen from 20 m in the opening's train pass.
+  // tender with coal, three driving wheels a side with rods, buffer beam) and four carriages (roof + clerestory, underframe, bogies, doors, a strip of six lit panes a side). Seen from about 12 m in the opening's train pass.
   const TRAIN = new Merge();
   { const bl = 0x2a2624, bl2 = 0x1c1a18, br = 0x7a5e2c, cr = 0x4a2a26, V = { fog: .3 };
     const matR = (x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0) => { _e.set(rx, ry, rz, 'YXZ'); _q.setFromEuler(_e); return _m.compose(_p.set(x, y, z), _q, _s.set(sx, sy, sz)).clone(); };
