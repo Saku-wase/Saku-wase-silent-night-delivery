@@ -44,8 +44,8 @@
 5. `detail_loop/markers_test.cjs`: fails 0 (all PASS).
 
 ## Fix pass
-- The ladder material is now `transparent: true, opacity: 1` (still `depthTest:false`, renderOrder 999), so it draws after the shop glass. Programs stay at 556. Making the gloves transparent as well added 2 programs (558), so they stay opaque with renderOrder 1000.
+- The ladder material is now `transparent: true, opacity: 1` (still `depthTest:false`, renderOrder 999), so it draws after the shop glass. Programs stay at 556. The glove materials are now always `transparent: true` (opacity 1) with renderOrder 1000 while carrying, so the gloves draw after the ladder (a toggle at carry time had added 2 programs). Programs: 556 at title, ready, start, before and after the first carry, lean, placed and inside; the carry compiles nothing.
 - Grip: hands at x +-0.20, wrist cocked up (`ladG`, w pitch +28), scale 1.3, steeper forearm. Fingers now wrap over the rail.
 - Ladder: narrower (rails +-0.17), yaw 7 degrees, y -0.40, z -1.25, so the band is about 30 % of the screen.
 - Lift: the ladder starts 0.7 m lower (mostly below the frame). Lift screenshot taken at 0.35 s.
-- Re-checked: programs 556 in all states, calls outside 264/267/264, inside 318/396; lock/present sequence unchanged.
+- Sleeves come in from the bottom corners at an angle (shoulder anchor at x 0.75). Re-checked: programs 556 in all states, calls outside 265/267/265, inside 318/396; lock/present sequence unchanged.

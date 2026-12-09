@@ -134,7 +134,7 @@ export function createViewmodel(camera, present) {
   const climbArms = [], gripRig = new THREE.Vector3(), C = { on: false, lad: null, a: 0, hp: null, rel: -1, st: newState() };
   vm.climbRoot = new THREE.Group();      // add to the scene: holds the world-anchored climbing arms
   // two-handed ladder carry: the ladder (a camera child owned by main.js) is posed here and both gloves are aimed at its near rail
-  const L = { mode: 'none', t: 0, lk: 0, mid: null, fired: false }, LB = { x: 0, y: -0.40, z: -1.25, yaw: 7 * D }, LGL = new THREE.Vector3(-0.20, 0, 0.17), LGR = new THREE.Vector3(0.20, 0, 0.17), LSH = new THREE.Vector3(0.30, -0.9, 0.3);
+  const L = { mode: 'none', t: 0, lk: 0, mid: null, fired: false }, LB = { x: 0, y: -0.40, z: -1.25, yaw: 7 * D }, LGL = new THREE.Vector3(-0.20, 0, 0.17), LGR = new THREE.Vector3(0.20, 0, 0.17), LSH = new THREE.Vector3(0.75, -0.9, 0.3);
   const lq = new THREE.Quaternion(), lp = new THREE.Vector3(), gA = new THREE.Vector3(), gB = new THREE.Vector3(), aPos = new THREE.Vector3(), aQ = new THREE.Quaternion(), lArm = { wrap: null, rig: null, bones: null };
   vm.ladderMesh = null; let lOver = false;
   let t = 0, bobPh = 0, kLoco = 0, crouchK = 0, prevY = null, vy = 0, prevVy = 0, dipPos = 0, dipVel = 0, hasMoved = false;
@@ -148,7 +148,8 @@ export function createViewmodel(camera, present) {
       if (o.isSkinnedMesh) {
         o.userData.glove = (Array.isArray(o.material) ? o.material : [o.material]).some(m => m.name === 'glove_knit');
         o.frustumCulled = false; o.castShadow = o.receiveShadow = false;
-        const ms = (Array.isArray(o.material) ? o.material : [o.material]).map(m => { const n = new THREE.MeshLambertMaterial({ map: m.map, color: TINT[m.name] ? new THREE.Color(TINT[m.name]) : m.color }); if (m.map) { n.emissive = new THREE.Color(0xffffff); n.emissiveMap = m.map; n.emissiveIntensity = 0.07; } return n; });
+        // glove materials are always transparent (opacity 1): one fixed program, and the ladder carry can order the gloves after the ladder and the shop glass
+    const ms = (Array.isArray(o.material) ? o.material : [o.material]).map(m => { const n = new THREE.MeshLambertMaterial({ map: m.map, color: TINT[m.name] ? new THREE.Color(TINT[m.name]) : m.color, transparent: true }); if (m.map) { n.emissive = new THREE.Color(0xffffff); n.emissiveMap = m.map; n.emissiveIntensity = 0.07; } return n; });
         o.material = Array.isArray(o.material) ? ms : ms[0];
       }
     });
