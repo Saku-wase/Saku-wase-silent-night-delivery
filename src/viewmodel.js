@@ -132,6 +132,10 @@ export function createViewmodel(camera, present) {
   let kind = 'place', presentShown = true, presentHide = 0;
   const climbArms = [], gripRig = new THREE.Vector3(), C = { on: false, lad: null, a: 0, hp: null, rel: -1, st: newState() };
   vm.climbRoot = new THREE.Group();      // add to the scene: holds the world-anchored climbing arms
+  // two-handed ladder carry: the ladder (a camera child owned by main.js) is posed here and both gloves are aimed at its near rail
+  const L = { mode: 'none', t: 0, lk: 0, mid: null, fired: false }, LB = { x: 0, y: -0.31, z: -1.15, yaw: 12 * D }, LGL = new THREE.Vector3(-0.30, 0, 0.22), LGR = new THREE.Vector3(0.28, 0, 0.22), LSH = new THREE.Vector3(0.34, -0.66, 0.12);
+  const lq = new THREE.Quaternion(), lp = new THREE.Vector3(), gA = new THREE.Vector3(), gB = new THREE.Vector3(), aPos = new THREE.Vector3(), aQ = new THREE.Quaternion(), lArm = { wrap: null, rig: null, bones: null };
+  vm.ladderMesh = null; let lOver = false;
   let t = 0, bobPh = 0, kLoco = 0, crouchK = 0, prevY = null, vy = 0, prevVy = 0, dipPos = 0, dipVel = 0, hasMoved = false;
 
   vm.load = async () => {
@@ -162,6 +166,8 @@ export function createViewmodel(camera, present) {
       r.scale.setScalar(CLIMB_SC); r.add(cr); wrap.add(r); wrap.scale.x = a ? -1 : 1; wrap.visible = false;
       vm.climbRoot.add(wrap); climbArms.push({ wrap, rig: r, bones: cb, g: 1 });
     }
+    { const wrap = new THREE.Group(), r = new THREE.Group(), cr = skClone(root), cb = {};   // the left hand: a mirrored clone of the right, a camera child
+      cr.traverse(o => { if (o.isBone) cb[o.name] = o; }); r.add(cr); wrap.add(r); wrap.scale.x = -1; wrap.visible = false; vm.root.add(wrap); lArm.wrap = wrap; lArm.rig = r; lArm.bones = cb; }
     gloveSk.length = 0; root.traverse(o => { if (o.isSkinnedMesh) gloveSk.push(o); });
     // D4: pull glove skin near the cuff ring in x0.9 toward the wrist axis (no green poking through the sleeve), cuff off-white
     {   // G3: the mesh axis is z. Clamp every glove vertex inside the fur cuff's length (+0.02) to 0.85 x the cuff's inner radius at that z, so no knit pokes through the fur
@@ -228,6 +234,11 @@ export function createViewmodel(camera, present) {
     anim = { tl: TL[k === 'tree' ? 'withdrawT' : 'withdrawS'], t: 0, dur: DUR.withdrawT, loop: false, lock: false, flip: 1, name: 'withdraw', done: () => { if (vm.carry) { mode = 'draw'; presentShown = true; anim = { tl: TL.draw, t: 0, dur: DUR.draw, loop: false, lock: false, flip: 1, name: 'draw', done: () => { mode = 'hold'; anim = null; } }; } else { mode = 'hold'; anim = null; } } };
     vm.placeP = 0;
   };
+  vm.ladderState = () => L.mode;
+  vm.setLadderHold = (on) => { L.mode = on ? 'hold' : 'none'; L.t = 0; L.lk = on ? 1 : 0; L.mid = null; if (!on && vm.ladderMesh) vm.ladderMesh.visible = false; if (!on && lArm.wrap) lArm.wrap.visible = false; };
+  vm.liftLadder = () => { L.mode = 'lift'; L.t = 0; L.lk = 0; };     // about 0.6 s: both hands lift it to waist height
+  vm.leanLadder = (mid) => { L.mode = 'lean'; L.t = 0; L.mid = mid; L.fired = false; };   // push it forward and away, then the hands return
+  const startDraw = () => { mode = 'draw'; presentShown = true; anim = { tl: TL.draw, t: 0, dur: DUR.draw, loop: false, lock: false, flip: 1, name: 'draw', done: () => { mode = 'hold'; anim = null; } }; };
   vm.reset = (carry) => { C.on = false; for (const A of climbArms) A.wrap.visible = false; mode = 'hold'; anim = null; vm.placeP = 0; vm.drive = null; vm.carry = carry; presentShown = carry; presentHide = 0; };
 
   const tlOf = (k) => TL[k === 'tree' ? 'place' : 'stock'];
@@ -275,6 +286,11 @@ export function createViewmodel(camera, present) {
     }
     if (C.rel >= 1) for (const A of climbArms) A.wrap.visible = false;
   }
+  function aimArm(g, sc) {   // rig pose (aPos, aQ) that puts the fist at camera-space point g, forearm running back to the shoulder, palm down over the rail
+    _z.copy(LSH).sub(g).normalize(); _y.copy(_up).addScaledVector(_z, -_up.dot(_z)).normalize(); _x.crossVectors(_y, _z);
+    _m.makeBasis(_x, _y, _z); aQ.setFromRotationMatrix(_m);
+    aPos.copy(g).addScaledVector(_x, -gripRig.x * sc).addScaledVector(_y, -gripRig.y * sc).addScaledVector(_z, -gripRig.z * sc);
+  }
   vm.update = (dt, c) => {
     if (!vm.ready) return;
     t += dt;
@@ -300,7 +316,7 @@ export function createViewmodel(camera, present) {
       else if (tt >= 1) { const d = anim.done; anim = null; if (d) d(); u = 1; }
     }
     presentHide = anim && anim.hide ? 1 : 0;
-    vm.locked = !!(anim && anim.lock);
+    vm.locked = !!(anim && anim.lock) || L.mode === 'lift' || L.mode === 'lean';
     if (cur) evalTL(S, cur, u); else evalTL(S, TL.place, 0);
     const flip = anim && (anim.loop || anim.manual) ? anim.flip : 1;
     // 2. locomotion layers (additive)
@@ -324,21 +340,48 @@ export function createViewmodel(camera, present) {
     _q.setFromEuler(_e);
     rig.quaternion.copy(S.rot).multiply(baseQ).multiply(_q);
     if (flip < 0) rig.quaternion.premultiply(_q2.setFromAxisAngle(AX.y, 0.18));
+    // 2b. the ladder carry: pose the ladder (walk bob / sway / crouch), aim both hands at its near rail, blend them with the normal carry pose by lk
+    let lk = 0;
+    if (L.mode !== 'none') {
+      let low = 0, push = 0;
+      if (L.mode !== 'hold') L.t += dt;
+      if (L.mode === 'lift') { const tt = clamp01(L.t / 0.6); low = 1 - ease(tt); L.lk = ease(clamp01(tt / 0.4)); if (tt >= 1) { L.mode = 'hold'; L.lk = 1; } }
+      else if (L.mode === 'lean') {
+        push = ease(clamp01(L.t / 0.5)); L.lk = L.t < 0.5 ? 1 : 1 - ease(clamp01((L.t - 0.5) / 0.45));
+        if (L.t >= 0.5 && !L.fired) { L.fired = true; if (L.mid) L.mid(); }
+        if (L.t >= 0.95) { L.mode = 'none'; L.lk = 0; if (vm.ladderMesh) vm.ladderMesh.visible = false; if (vm.carry) startDraw(); }
+      } else L.lk = 1;
+      lk = L.lk;
+      if (L.mode !== 'none') {
+        const m = vm.ladderMesh, w = kLoco, sw = Math.sin(bobPh), bb = Math.abs(Math.sin(bobPh * 2));
+        lp.set(LB.x + sw * 0.014 * w - 0.01 * crouchK, LB.y - low * 0.5 + push * 0.22 - bb * 0.012 * w + br * 0.003 - 0.055 * crouchK, LB.z - push * 0.8 + 0.03 * crouchK);
+        _e.set(sw * 0.02 * w + br * 0.004 + low * -0.3, LB.yaw * (1 - push * 0.5), push * 0.9 + Math.sin(bobPh * 2) * 0.01 * w + 0.04 * crouchK, 'YXZ'); lq.setFromEuler(_e);
+        if (m) { m.position.copy(lp); m.quaternion.copy(lq); m.visible = !(L.mode === 'lean' && L.fired); }
+        gA.copy(LGR).applyQuaternion(lq).add(lp); gB.copy(LGL).applyQuaternion(lq).add(lp); gB.x = -gB.x;   // gB: the left grip point in the mirrored (right-hand) frame
+      }
+    }
+    const rs = CARRY.scale + (1.1 - CARRY.scale) * lk; rig.scale.setScalar(rs);
+    if ((lk > 0.001) !== lOver) { lOver = lk > 0.001; for (const m of gloveSk) m.renderOrder = lOver ? 1000 : 0; lArm.rig.traverse(o => { if (o.isMesh) o.renderOrder = lOver ? 1000 : 0; }); }   // the ladder ignores depth and is drawn late: the gloves must come after it
+    if (lk > 0.001) {
+      aimArm(gA, rs); rig.position.lerp(aPos, lk); rig.quaternion.slerp(aQ, lk);
+      if (lArm.wrap) { aimArm(gB, rs); lArm.rig.scale.setScalar(rs); lArm.rig.position.copy(aPos); lArm.rig.position.y -= (1 - lk) * 0.45; lArm.rig.quaternion.copy(aQ); }
+    }
+    if (lArm.wrap) lArm.wrap.visible = lk > 0.001;
     // 3. bones
     const breathe = (br * 0.5 + 0.5) * 2.5 + crouchK * 8;
     for (const n of BONES) {
       if (n === 'forearm') continue;
-      const q = S.b[n];
+      const q = S.b[n]; if (lk > 0.001) q.slerp(BAKED.wShut.b[n], lk);
       _q2.copy(restW[n]).invert().multiply(q);
       _q2.multiply(restW[n]);
-      bones[n].quaternion.copy(rest[n]).multiply(_q2);
+      bones[n].quaternion.copy(rest[n]).multiply(_q2); if (lArm.bones) lArm.bones[n].quaternion.copy(bones[n].quaternion);
     }
     // breathing curl on the first joints, applied through the same frame trick
-    for (const f of FINGERS) { _q.setFromAxisAngle(AX.x, -breathe * D); _q2.copy(restW[f + '1']).invert().multiply(_q).multiply(restW[f + '1']); bones[f + '1'].quaternion.multiply(_q2); }
+    for (const f of FINGERS) { _q.setFromAxisAngle(AX.x, -breathe * D); _q2.copy(restW[f + '1']).invert().multiply(_q).multiply(restW[f + '1']); bones[f + '1'].quaternion.multiply(_q2); if (lArm.bones) lArm.bones[f + '1'].quaternion.copy(bones[f + '1'].quaternion); }
     // 4. present
-    present.visible = mode !== 'withdraw' && vm.carry && presentShown && !presentHide;
+    present.visible = mode !== 'withdraw' && vm.carry && presentShown && !presentHide && L.mode === 'none';
     if (mode === 'draw' && anim) {                                       // drawn up from the bag below the view
-      const k2 = ease(clamp01((anim.t / anim.dur - 0.25) / 0.75)); present.visible = vm.carry && k2 > 0.001;
+      const k2 = ease(clamp01((anim.t / anim.dur - 0.25) / 0.75)); present.visible = vm.carry && k2 > 0.001 && L.mode === 'none';
       holder.position.copy(holder.userData.base); const cq = palm.getWorldQuaternion(new THREE.Quaternion()), cc = camera.getWorldQuaternion(new THREE.Quaternion());
       const off = new THREE.Vector3(0, -(1 - k2) * 0.4, 0).applyQuaternion(cq.invert().multiply(cc)); holder.position.add(off.divideScalar(CARRY.scale));
     } else if (holder.userData.base) holder.position.copy(holder.userData.base);
