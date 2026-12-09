@@ -57,3 +57,6 @@ The ladder is now held upright with one glove on each side rail (the earlier hor
 - Lift: the ladder rises from 1.7 m lower (0.6 s). Lean: pushed 0.9 m forward and tipped 0.9 rad away over 0.5 s, then the hands return and the present is drawn back (lock and present logic unchanged).
 - Walk bob and roll sway (about 1.7 degrees) and crouch lowering still use `kLoco`, `bobPh`, `crouchK`.
 - Checks: programs 556 at title / ready / start / before and after the first carry / lift / lean / placed / inside; calls outside 265 / 267 / 265, inside 319 / 397; lock and present sequence unchanged; screenshots show an upright ladder, both hands on the rails and the street visible between the rungs.
+
+## Outside grip
+Each glove now grips its rail from the outside: grip points at local x +-0.27 (rails at +-0.2), palm facing inward, forearm coming from the bottom corner outside the rails, ladder centred at x 0.04. Programs 556 in every state, unchanged at the first carry; calls 265/267/265 outside, 319/397 inside; lock/present checks unchanged.

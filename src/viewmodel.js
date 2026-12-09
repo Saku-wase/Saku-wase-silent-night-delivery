@@ -134,7 +134,7 @@ export function createViewmodel(camera, present) {
   const climbArms = [], gripRig = new THREE.Vector3(), C = { on: false, lad: null, a: 0, hp: null, rel: -1, st: newState() };
   vm.climbRoot = new THREE.Group();      // add to the scene: holds the world-anchored climbing arms
   // two-handed ladder carry: the ladder (a camera child owned by main.js) is posed here and both gloves are aimed at its near rail
-  const L = { mode: 'none', t: 0, lk: 0, mid: null, fired: false }, LB = { x: 0.1, y: -0.16, z: -0.8 }, LGL = new THREE.Vector3(-0.20, 0, 0), LGR = new THREE.Vector3(0.20, 0, 0), LSH = new THREE.Vector3(0.62, -0.75, 0.3), LPALM = new THREE.Vector3(-1, 0, 0);
+  const L = { mode: 'none', t: 0, lk: 0, mid: null, fired: false }, LB = { x: 0.04, y: -0.16, z: -0.8 }, LGL = new THREE.Vector3(-0.27, 0, 0), LGR = new THREE.Vector3(0.27, 0, 0), LSH = new THREE.Vector3(0.62, -0.75, 0.3), LPALM = new THREE.Vector3(-1, 0, 0);
   const lq = new THREE.Quaternion(), lp = new THREE.Vector3(), gA = new THREE.Vector3(), gB = new THREE.Vector3(), aPos = new THREE.Vector3(), aQ = new THREE.Quaternion(), lArm = { wrap: null, rig: null, bones: null };
   vm.ladderMesh = null; let lOver = false;
   let t = 0, bobPh = 0, kLoco = 0, crouchK = 0, prevY = null, vy = 0, prevVy = 0, dipPos = 0, dipVel = 0, hasMoved = false;

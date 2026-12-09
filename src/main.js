@@ -600,7 +600,7 @@ const carryLadder = new THREE.Group(); carryLadder.name = 'carryLadder';
   [-0.2, 0.2].forEach(dx => parts.push(new THREE.CylinderGeometry(0.04, 0.04, len, 6).translate(dx, y0 + len / 2, 0)));
   for (let y = y0 + 0.3; y < y0 + len; y += 0.3) parts.push(new THREE.CylinderGeometry(0.014, 0.014, 0.4, 8).rotateZ(Math.PI / 2).translate(0, y, 0));
   const m = new THREE.Mesh(mergeGeometries(parts), new THREE.MeshLambertMaterial({ color: 0x6a5038, depthTest: false, transparent: true, opacity: 1 })); m.renderOrder = 999; m.frustumCulled = false;
-  carryLadder.add(m); carryLadder.position.set(0.1, -0.16, -0.8); carryLadder.rotation.set(-0.06, 0, 0); camera.add(carryLadder); carryLadder.visible = false; vm.ladderMesh = carryLadder; }
+  carryLadder.add(m); carryLadder.position.set(0.04, -0.16, -0.8); carryLadder.rotation.set(-0.06, 0, 0); camera.add(carryLadder); carryLadder.visible = false; vm.ladderMesh = carryLadder; }
 const setLadder = (st) => { G.ladder = st; player.carry = st === 'carry'; if (!vm.ready) carryLadder.visible = st === 'carry'; if (st === 'carry') vm.setLadderHold(true); else if (st === 'none' || vm.ladderState() !== 'lean') vm.setLadderHold(false); ext.ladder.group.userData.want = ext.ladder.group.visible = st === 'placed'; ext.stash.userData.ladder.visible = st === 'none'; const i = level.interact.indexOf(ext.stash.userData.take); if (st === 'none') { if (i < 0) level.interact.push(ext.stash.userData.take); } else if (i >= 0) level.interact.splice(i, 1); objectives(); };
 // ---- textures on every flat colour (src/texlib.js): the street, the house and the tutorial props now; the GLB props again once they have loaded. ?notex keeps the old flat look (for before/after).
 const NOTEX = /[?&]notex/.test(location.search);
@@ -1083,7 +1083,7 @@ function frame(now) {
   if (G.hide || G.state !== 'play') vm.setDrive(null, 0);
   vm.update(dt, { speed: G.state === 'play' ? player.speed : 0, crouch: player.crouch, y: player.pos.y });
   vm.root.visible = vm.ready && !vm.climbing() && G.state !== 'title' && G.state !== 'opening' && G.state !== 'epilogue' && !avatar.visible;
-  if (!vm.ready) { carryLadder.visible = G.ladder === 'carry'; carryLadder.position.set(0.1, -0.16, -0.8); carryLadder.rotation.set(-0.06, 0, 0); }   // fallback hand: the ladder just sits at waist height
+  if (!vm.ready) { carryLadder.visible = G.ladder === 'carry'; carryLadder.position.set(0.04, -0.16, -0.8); carryLadder.rotation.set(-0.06, 0, 0); }   // fallback hand: the ladder just sits at waist height
   hand.visible = !vm.ready && !['title', 'opening', 'roof', 'climb', 'descend', 'epilogue'].includes(G.state) && !avatar.visible;
   if (G.state === 'opening') {   // the first-person hand rises into view during the landing
     const k = opening.hand; vm.root.visible = vm.ready && k > 0.01; vm.root.position.y = -(1 - k) * 0.5; hand.visible = !vm.ready && k > 0.01; hand.position.y = -0.30 - (1 - k) * 0.5;
