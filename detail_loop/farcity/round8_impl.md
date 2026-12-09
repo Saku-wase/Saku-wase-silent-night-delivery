@@ -34,7 +34,7 @@ The L>110 box metric is dominated by gable-end walls and bright lamp glow (the r
 - Programs 556 at low / medium / high in every state.
 - Opening peak: medium 439 calls / 454.3k tris, low 430, high 439 (limits 450 / 500k). Inside kitchen 393 (high 394) / 446k (limit 400). No runtime light changes.
 - Skip == natural end: 0 mismatches (lane and tutorial pads).
-- `drunk_test.mjs`: ALL PASS. `markers_test.cjs`: see the commit message / handback for the result.
+- `drunk_test.mjs`: ALL PASS. `markers_test.cjs`: fails 0.
 - Street check not re-run (no street code changed).
 
 ## Not done
