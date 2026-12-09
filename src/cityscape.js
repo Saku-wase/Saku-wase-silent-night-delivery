@@ -136,8 +136,9 @@ void main(){
     else if (st < .70) { pc = vec3(1., .35, .15); pe = .6; }
     else if (st < .73) { pc = vec3(.45, .6, 1.); pe = .5; }
     float e = mix(lit * cov * pe, vInst.y * .19, avg);
-    float fl = .87 + .2 * ((vn(vec2(uTime * 1.1, hc * 40.)) * .65 + vn(vec2(uTime * 2.3, hc * 17.)) * .35) * 2. - 1.);   // R6 M2: two-octave noise, .5-2 Hz, a gas flame
-    { float per = 12. + 8. * hc, tl = mod(uTime + hc * 37., per); e *= 1. - .75 * step(h21(cell * 5.3 + hs * 7.), .2) * smoothstep(0., .3, tl) * (1. - smoothstep(1.1, 1.5, tl)); }   // R6 M2: a lamp carried past / a curtain drawn, 1.5 s every 12-20 s in 10 % of the lit cells
+    float fl = .86 + .36 * ((vn(vec2(uTime * 1.3, hc * 40.)) * .6 + vn(vec2(uTime * 3.1, hc * 17.)) * .4) * 2. - 1.);   // R6 M2: two-octave noise, .5-2 Hz, a gas flame
+    { float ts = uTime * .45 + hc * 13., tf = floor(ts), tq = fract(ts);   // R8: a hashed event per 2.2 s slot (a lamp carried past, a curtain drawn, the flame guttering): no period
+      e *= 1. - .55 * step(h21(vec2(tf * 1.7 + hc * 9., cell.x * 3.1 + cell.y * 7.7 + hs * 11.)), .16) * smoothstep(0., .22, tq) * (1. - smoothstep(.5, .8, tq)); }   // R6 M2: a lamp carried past / a curtain drawn, 1.5 s every 12-20 s in 10 % of the lit cells
     em = pc * e * fl * 1.5;
     if (kind < .5 && vWall.y < 3.3 && h21(vec2(hs * 77., 5.)) < .2) alb = vec3(.15, .135, .105) * (.8 + .4 * vn(vWall.xy * vec2(1.2, 2.)));   // 20% have a stucco ground floor
     float soot = (1. - avg) * (1. - cov) * step(.26, f.x) * step(f.x, .76) * (1. - smoothstep(0., .3, f.y)) * (.35 + .65 * vn(vec2(cell.x * 7. + hs * 30., f.y * 5.)));
@@ -200,9 +201,7 @@ void main(){
       float flatR = vSh.x > 3.5 ? 1. : 0., rh = h21(vec2(hs * 29., 3.));
       float tile = step(.6, rh) * step(rh, .85);                                           // R6 B2: red-brown tile 25 %, lead / flat 15 % of the flat roofs (a hash of the house, no new attribute)
       float lead = flatR * step(h21(vec2(hs * 31., 5.)), .4);
-      float cov = clamp(vInst.z + .25 + flatR * .1, 0., 1.) * (1. - .3 * (1. - smoothstep(.15, .35, nsHF)) * rf) * (1. - lead * .6) * smoothstep(.45, .7, N.y);
-      float rid = 1. - smoothstep(0., .1, abs(vRf.y));
-      cov *= 1. - rid * (1. - step(.35, vn(vec2(vWall.x * .3 + hs * 40., hs * 9.)))) * rf;
+      float cov = clamp(vInst.z + .3 + flatR * .1, 0., 1.) * (1. - lead * .6) * smoothstep(.2, .42, N.y);   // R8 S2: smooth cover on every roof plane (the .45-.7 ramp left the 35-45 degree slopes bare slate; the noise step is gone)
       float vly = abs(vSh.x - 2.) < .5 ? (1. - smoothstep(.15, .35, abs(vRf.y) * vRf.w)) * rf : 0.;
       cov *= 1. - vly;
       float rl = 1. - smoothstep(.25, .43, fwidth(vW.x));                                  // a .3 m line under .7 px is dropped
@@ -211,12 +210,13 @@ void main(){
       float sx = min(abs(vRf.x + .29), abs(vRf.x - .25)) * vRf.z, sdn = abs(vRf.y) * vRf.w;
       float rg = (1. - smoothstep(.5, 1.6, sx)) * (1. - smoothstep(0., 1.8, sdn)) * .45 * step(.5, h21(vec2(hs * 7., 1.))) * ((vRf.y > 0.) == (h21(vec2(hs * 7., 2.)) > .5) ? 1. : 0.);
       float ex = min(ev + rd + rg, .6) * rl;
-      vec3 sn = vec3(.34, .39, .5) * (.82 + .3 * ns);
+      vec3 sn = vec3(.42, .47, .6) * (.9 + .2 * ns);
       sn = mix(sn, sn * vec3(.97, .9, .86), tile) * (1. - .1 * rd * (1. - rl));
       sn += vec3(.05, .01, 0.) * tile * ev * (1. - rl) * 2.;                               // mid and far tile roofs: a red 1 px eave line
       vec3 slt = mix(vec3(.05, .055, .07), vec3(.075, .04, .03), tile);
       alb = mix(vec3(.03, .034, .045) * (.8 + .5 * mix(.5, vn(vW.xz * 2.5), fz(2.5, vW.xz))), sn, cov);
       alb = mix(alb, slt, ex);
+      em += sn * cov * (1. - ex) * vec3(.17, .19, .25);   // R8 S2: a cold sky fill on the snow so a slope facing away from the moon stays snow, not slate
       alb = mix(alb, vec3(.035, .03, .028), min(rg * rl / .45, 1.) * .6 * cov);          // soot ring
       alb = mix(alb, vec3(.012, .013, .016), vly * .9);
     }
@@ -256,6 +256,7 @@ void main(){   // vLm = (fog scale: < 1 keeps a landmark's contrast at a distanc
     vec2 g = vec2(an / 2.7, (vW.y + .3) / 3.05), cl = floor(g), f = fract(g), fw = fwidth(g);
     float lit = step(h21(cl * 1.3 + 7.), .04) * step(.3, f.x) * step(f.x, .7) * step(.3, f.y) * step(f.y, .78) * step(N.y, .3);
     em += vec3(1.05, .6, .24) * mix(lit, .008, smoothstep(.4, 1., max(fw.x, fw.y))) * 1.4;
+    col *= 1. - .62 * step(.3, f.x) * step(f.x, .7) * step(.3, f.y) * step(f.y, .78) * step(N.y, .3) * (1. - smoothstep(.4, 1., max(fw.x, fw.y)));   // R8: dark panes: the school reads as a windowed brick block, not a tan slab
   }
   if (vLm.z > 6.5) { float pu = mod(vP.x + 13.5, 10.) / 9. * 6., pf = fract(pu), pane = smoothstep(.1, .2, pf) * (1. - smoothstep(.8, .9, pf)); em *= mix(pane, .7, smoothstep(.4, 1., fwidth(pu))); }   // mode 7: a carriage's window strip, six panes with dark frames, a uniform average when small
   col = mix(col, fogC(vW), fg) + em * mix(1., .5, fg);
@@ -270,13 +271,13 @@ varying vec3 vW;
 ${COMMON}
 float rzv(float x){ return 585. + 55. * sin(x / 310. + .6) + 28. * sin(x / 127. + 2.); }
 float rhw(float x){ return 95. + 18. * sin(x / 190. + 1.); }
-float streak(vec2 F, vec2 P, float k, float H){   // R6 T2: the broken reflection of a lamp at height H, from its foot toward the eye for the mirrored length D*H/(e+H); 1.5 m wide growing to 3 m, never under 1.5 px; broken into segments at least 2.5 px long that shimmer
-  vec2 d = cameraPosition.xz - P; float dl = length(d); vec2 a = d / max(dl, 1.), r = F - P; float al = dot(r, a);
-  float Lg = max(dl * H / (max(cameraPosition.y, 3.) + H), 12.);
-  float w = max(1.5 + 1.5 * clamp(al / Lg, 0., 1.), 1.5 * fwidth(vW.x));
-  float seg = max(1.5, 2.5 * fwidth(al));
-  float br = step(.5, h21(vec2(floor(al / seg), floor(uTime * .3 + h21(floor(P)) * 9.))));
-  float s = (1. - smoothstep(0., w, length(r - a * al))) * smoothstep(0., 2., al) * (1. - smoothstep(.55 * Lg, Lg, al));
+float streak(vec2 F, vec2 P, float k, float H){   // R8 S3: a lamp's reflection hangs straight down the screen from the lamp's foot to its mirror image (a vertical column, min 44 px, 6-9 segments, 1.3 px wide), not along the ground
+  vec3 v0 = (viewMatrix * vec4(P.x, vW.y, P.y, 1.)).xyz, v1 = (viewMatrix * vec4(P.x, vW.y - H, P.y, 1.)).xyz, vf = (viewMatrix * vec4(vW, 1.)).xyz;   // view space: x / -z, y / -z is the screen position up to the focal scale, which the per-pixel step (fwidth) cancels
+  if (v0.z > -.5 || v1.z > -.5) return 0.;
+  vec2 n0 = v0.xy / -v0.z, n1 = v1.xy / -v1.z, nf = vf.xy / -vf.z, pp = vec2(fwidth(nf.x), fwidth(nf.y)) + 1e-7;
+  float dxp = abs(nf.x - n0.x) / pp.x, dyp = (n0.y - nf.y) / pp.y, len = clamp((n0.y - n1.y) / pp.y * 4., 44., 120.), sg = len / 6.;
+  float s = (1. - smoothstep(.3, .85, dxp)) * smoothstep(0., 1., dyp) * (1. - smoothstep(.6 * len, len, dyp));
+  float br = step(.2, h21(vec2(floor(dyp / sg), floor(uTime * .3 + h21(floor(P)) * 9.))));
   return s * br * k;
 }
 
@@ -285,13 +286,22 @@ void main(){
   float n = vn(vW.xz * .08) * .5 + vn(vW.xz * .33) * .3 + mix(.5, vn(vW.xz * 1.6), fz(1.6, vW.xz)) * .2;
   vec3 snow = vec3(.24, .28, .37) * (.72 + .4 * n);
   float dcm = length(vW.xz - cameraPosition.xz);
-  vec3 road = mix(snow * .42 * vec3(.95, .93, .9), vec3(.075, .07, .08) * (.8 + .4 * n), smoothstep(120., 420., dcm));   // near streets are grey trodden snow, far ones stay dark so the network still reads from the opening
+  vec2 pq = vW.xz - vec2(-85., -290.);
+  float pm = (1. - smoothstep(75., 100., abs(pq.x))) * (1. - smoothstep(70., 90., abs(pq.y)));   // R8 S1: the opening plaza (x -170..0, z -210..-370)
+  vec3 road = mix(snow * mix(.42, .3, pm) * vec3(.95, .93, .9), vec3(.075, .07, .08) * (.8 + .4 * n), smoothstep(120., 420., dcm) * (1. - pm));   // near streets are grey trodden snow, far ones stay dark so the network still reads from the opening
   vec3 alb = mix(snow, road, clamp(m.r * 1.2, 0., .85));
   { float rdm = clamp(m.r * 1.4, 0., 1.) * (1. - smoothstep(.62, .8, m.r) * .0);   // R6 F2: trodden roads: mottled slush and cart ruts along both street axes (the open bright snow of the plaza is road and lamp pool, not ground to build on)
     float tr = max(vn(vec2(vW.x * 2.2, vW.z * .12)), vn(vec2(vW.x * .12, vW.z * 2.2)));
     alb *= mix(1., .72 + .5 * mix(.5, vn(vW.xz * .45), fz(.45, vW.xz)), rdm) * (1. - (.28 + .12 * (1. - smoothstep(380., 420., dcm))) * smoothstep(.62, .72, tr) * rdm * fz(2.2, vW.xz)); }
   float yk = smoothstep(.08, .3, m.r) * (1. - smoothstep(.62, .8, m.r)) * (1. - smoothstep(150., 420., dcm));   // R5 Y1: a walled yard / alley is trodden grey-brown snow, a third darker than the open snow, lighter in the corners
   alb = mix(alb, snow * .55 * vec3(.92, .88, .84) * (.85 + .35 * vn(vW.xz * .45)), yk * (1. - .5 * smoothstep(.45, .6, m.r)));
+  alb = mix(alb, snow * .3 * vec3(.95, .93, .9), pm * .85);   // R8 S1: trodden plaza snow, about .3
+  if (pm > .01) {   // R8 S1: wide dark cart ruts and foot tracks round the market on the main road (4-9 m wide: 8-20 px from the t=26 camera)
+    float rxm = -29. + 6. * sin(vW.z / 150.), dX = vW.x - rxm;
+    float mud = 1. - smoothstep(5.5, 9., abs(dX)), rut = 1. - smoothstep(1.1, 2.4, abs(abs(dX) - 3.3));
+    float ft = max(1. - smoothstep(1.2, 2.6, abs(vW.z + 297. - 9. * sin(vW.x / 21.))), max(1. - smoothstep(1.2, 2.6, abs(vW.z + 276. - 7. * sin(vW.x / 17. + 2.))), 1. - smoothstep(1.2, 2.6, abs(vW.z + 318. - 8. * sin(vW.x / 19. + 4.))))) * (1. - smoothstep(30., 70., abs(dX)));
+    float trk = max(max(rut * .95, mud * .55), ft * .8) * (.75 + .25 * vn(vW.xz * .8));
+    alb = mix(alb, vec3(.03, .026, .022) * (.8 + .4 * n), trk * pm * .9); }
   vec3 up = vec3(0., 1., 0.);
   vec3 col = alb * irr(up);
   col += alb * vec3(1., .56, .24) * m.g * .8;                    // gas-lamp pools on the snow
@@ -307,7 +317,7 @@ void main(){
     col = mix(col, water, smoothstep(.02, .5, m.b));
   }
   float fg = fogF(vW, uFogK);
-  gl_FragColor = vec4(outC(mix(col, fogC(vW), fg) + vec3(1., .62, .3) * .35 * min(rsO, 1.) * (1. - .5 * fg)), 1.);
+  gl_FragColor = vec4(outC(mix(col, fogC(vW), fg) + vec3(1., .62, .3) * 2.2 * min(rsO, 1.) * (1. - .4 * fg)), 1.);
 }`;
 
 const DOME_VS = /* glsl */`varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * viewMatrix * (modelMatrix * vec4(position, 1.)); }`;
@@ -347,11 +357,13 @@ void main(){
   if (sp > 0.) { p += aV / sp * (fract(uTime * sp / aSpan + fract(position.x * .0131 + position.z * .0071)) - .5) * aSpan; if (aSpan < 30.) p.y += .12 * abs(sin(uTime * 5.5 + position.x * 3.1 + position.z * 1.7)); }   // R5 L1: a walker's lantern bobs   // a cab / coster's lantern rolling along its street
   float kk = position.x * .9 + position.z * .7, aS2 = aS;
   if (aSpan > 0. && sp == 0. && aS < 2.5) { p.x += .25 * sin(uTime * 3.1 + kk); p.z += .25 * cos(uTime * 2.9 + kk); }   // R6 M2: a hung lantern sways (cart and figure lanterns)
-  if (aSpan >= 0.) aS2 = aS * (1. + .15 * .5 * (sin(uTime * 1.7 + kk * 2.3) + sin(uTime * 3.9 + kk)));   // gas flame size +-6 %
+  float fkr = 1.;
+  if (aSpan >= 0.) { float fj = fract(sin(dot(vec2(floor(uTime * 7. + kk), kk), vec2(12.9898, 78.233))) * 43758.5453), fj2 = fract(sin(dot(vec2(floor(uTime * 2.3 + kk * .37), kk), vec2(39.3468, 11.135))) * 24634.6345);
+    fkr = 1. + (aS > 10. ? .06 : .2) * (.45 * (sin(uTime * 1.7 + kk * 2.3) + sin(uTime * 3.9 + kk * 1.3) + sin(uTime * 8.3 + kk * .7)) / 3. + (fj - .5) + .8 * (fj2 - .5)); aS2 = aS * fkr; }   // R8: a gas flame: hashed jitter at 7 Hz and 2.3 Hz over three unrelated sines, +-20 % (non-periodic)
   vec4 mv = viewMatrix * vec4(p, 1.); float d = max(-mv.z, .5);
   aS2 *= 1. - .35 * smoothstep(80., 120., d) * step(aS, 10.);   // R7 S4: the halo shrinks 35 % beyond 80 m: the far lamps stop reading as balls on bare snow
   float px = aS2 * uPx / d, ps = clamp(px, 2.4, aS > 10. ? 240. : 26.);
-  vA = min(1., (px / ps) * (px / ps)) ; vW = p; vC = aC;
+  vA = min(1., (px / ps) * (px / ps)) * (aS > 10. ? 1. : clamp(fkr, .6, 1.4)); vW = p; vC = aC;
   gl_PointSize = ps; gl_Position = projectionMatrix * mv;
 }`;
 const LAMP_FS = /* glsl */`
@@ -386,7 +398,7 @@ void main(){
   } else if (trn) {
     bool t2 = aP.w > .5; vec3 tp = t2 ? uTrainP2 : uTrainP, td = t2 ? uTrainD2 : uTrainD;
     c = tp - td * ph * 34. + vec3(0., ph * 12., 0.) + vec3(sin(ph * 6. + aP.y * 20.), 0., cos(ph * 5. + aP.y * 20.)) * ph * 1.6;
-    sz = aP.x * 110. * (.55 + 1.5 * ph); al = sin(ph * 3.14159) * .8; ty = 1.; hp = ph;
+    sz = aP.x * 55. * (.55 + 1.5 * ph); al = sin(ph * 3.14159) * .38 * smoothstep(8., 40., length(c - cameraPosition)); ty = 1.; hp = ph;   // R8 S3: half the size, under half the alpha, gone within 8-40 m of the eye (it was a 100 px white disc)
   } else if (hz) {                                                                          // the haze band: a wide soft brown strip, fixed in the world, camera-facing
     c = aC; s2 = vec2(aP.x * 400., aP.x * 40.) ; al = aP.z; ty = 4.; hp = 10.; ph = .5;
   } else {
@@ -417,12 +429,13 @@ void main(){
   float a = smoothstep(1., .3, r + (n - .5) * (vK.x > 1.5 || vK.x < .5 ? .3 : .55)) * vA;                                          // noise-eroded, soft-edged
   vec3 col; float above = 0.;
   if (vK.x > .5 && vK.x < 1.5) {                                                                  // a steam plume: paler than coal smoke, lit from below by the firebox
-    col = vec3(.12, .115, .105) + vec3(.32, .15, .05) * max(1. - vK.z * 1.6, 0.);
-    col = mix(col, fogC(vW), fg * .5);
+    a = exp(-r * r * 3.2) * (1. - smoothstep(.7, 1., r)) * (.65 + .7 * n) * vA;   // R8: a gaussian falloff, soft edge
+    col = vec3(.075, .072, .068) + vec3(.2, .09, .03) * max(1. - vK.z * 1.6, 0.);
+    col = mix(col, fogC(vW), fg * .3);
   } else if (vK.x > 2.5) {                                                                         // R6 S2: a near plume: a soft grey-brown a little LIGHTER than the sky behind it (lit by the town's glow), warm only over the pot
     above = smoothstep(.03, .09, dir.y);
     vec3 sk = skyFogCol(dir);
-    col = max(sg * 1.15, sk * 1.25 + vec3(.004)) + vec3(.05, .03, .015) * (1. - smoothstep(0., 4., vK.y));
+    col = max(sg * .95, sk * 1.0 + vec3(.002)) + vec3(.05, .03, .015) * (1. - smoothstep(0., 4., vK.y));
     col = mix(col, fogC(vW), fg * .6);
     a *= 1. - .45 * above;
     gl_FragColor = vec4(col * uComp, a * (1. - .3 * fg)); return;
@@ -763,7 +776,7 @@ export function createCityscape({ scene, moon, skyFill, boxes, resY }) {   // bo
     addLamp(x - 26, 3.4, z - 8, 2.2, 2.4, 1.3, .55); addLamp(x - 26, 3.4, z + 8, 2.2, 2.4, 1.3, .55);
   }
   // board schools (1870 Act, a London School Board "three-decker"): 42 x 16 m block to 20 m eaves in pale yellow stock brick, three Queen Anne gables, a steep snowy slate roof, a bell turret and tall stair windows. They face the ridge (north).
-  { const brick = 0x5b4f42, slate = 0x35373d, trim = 0x6f685c;   // R7 S4: soot-darkened yellow stock (was a pale tan that read as a cardboard warehouse from altitude)
+  { const brick = 0x372e27, slate = 0x2c2e33, trim = 0x4c453c;   // R7 S4: soot-darkened yellow stock (was a pale tan that read as a cardboard warehouse from altitude)
     const prism = (len, wid, ht) => { const sh = new THREE.Shape(); sh.moveTo(-wid / 2, 0); sh.lineTo(wid / 2, 0); sh.lineTo(0, ht); const g = new THREE.ExtrudeGeometry(sh, { depth: len, bevelEnabled: false }); g.translate(0, 0, -len / 2); return g; };   // along z
     for (const sc of SCHOOLS) {
       LM.add(BOX, mat(sc.x, 0, sc.z, 42, 20, 16), brick, { fog: .6, mode: 4 }); LM.add(prism(42, 16.4, 7).rotateY(-Math.PI / 2), mat(sc.x, 20, sc.z, 1, 1, 1), slate, { fog: .6 });
@@ -773,19 +786,21 @@ export function createCityscape({ scene, moon, skyFill, boxes, resY }) {   // bo
       for (let k = -3; k <= 3; k++) for (const fy of [3.5, 8.5, 13.5]) if (rnd3() < .3) LM.add(BOX, mat(sc.x + k * 5.4, fy, sc.z - 8.1, 1.6, 3.2, .3), 0xffb660, { fog: .8, em: .6 });   // a few lit class-room windows (the caretaker's fire)
     }
   }
-  // R7 S4: the market in the opening plaza (x -170..0, z -210..-370; not walkable): 8 stalls (box, two-colour awning prisms, one lamp box), 4 handcarts with a lantern speck. Into the existing LM merge: 0 calls.
+  // R8 S1: the market on the main road in the opening plaza, built to read from the t=26 camera (~150 m): 10 stalls at 2x the R7 size (3.2 m deep, 5.6 m long, 3.4 m to the eaves) in two rows either side of the carriageway over 40 m, a self-lit awning, a glowing counter strip, two lantern boxes (em 3) and a lantern Point each (its pool is baked into the ground map), 5 handcarts down the middle and one 44 m ground-glow Point. 0 calls: the existing LM merge and lamp Points.
   { const pri = (len, wid, ht) => { const sh = new THREE.Shape(); sh.moveTo(-wid / 2, 0); sh.lineTo(wid / 2, 0); sh.lineTo(0, ht); const g = new THREE.ExtrudeGeometry(sh, { depth: len, bevelEnabled: false }); g.translate(0, 0, -len / 2); return g.rotateY(-Math.PI / 2); };
-    const AW = pri(3, 2.4, .7), AWs = [0x6a2e24, 0xb8a888, 0x2e4a3a, 0x7a5a2a];
-    for (let i = 0; i < 8; i++) {
-      const x = -150 + (i % 4) * 36 + (i >> 2) * 10, z = -262 - (i >> 2) * 52, yw = ((i * 37) % 5 - 2) * .06;
-      LM.add(BOX, mat(x, 0, z, 3, 2, 2, yw), 0x4a3b2e, { fog: .3 });
-      LM.add(AW, mat(x, 2, z, 1, 1, 1, yw), AWs[i % 4], { fog: .3 }); LM.add(AW, mat(x, 2.02, z - .5, 1, .9, .5, yw), AWs[(i + 1) % 4], { fog: .3 });
-      LM.add(BOX, mat(x + 1.2, 2.2, z + 1.05, .35, .35, .35, yw), 0xffb660, { fog: .3, em: 3 });
+    const AW = pri(5.6, 4.6, 1.3), AW2 = pri(5.8, 2.6, .9), AWs = [0x7a3a2a, 0xc8b898, 0x2e5a44, 0x8a6a30], rx = (z) => -29 + 6 * Math.sin(z / 150), MZ = -292, Y90 = Math.PI / 2;
+    for (let i = 0; i < 10; i++) {
+      const sd = i < 5 ? 1 : -1, k = i % 5, z = MZ - 16 + k * 8 + sd * 1.5, x = rx(z) + sd * 5.6, yw = Y90 + ((i * 37) % 5 - 2) * .03;
+      LM.add(BOX, mat(x, 0, z, 5.6, 3.4, 3.2, yw), 0x4a3b2e, { fog: .3, em: .06 });
+      LM.add(AW, mat(x, 3.4, z, 1, 1, 1, yw), AWs[i % 4], { fog: .3, em: .5 }); LM.add(AW2, mat(x - sd * .6, 3.6, z, 1, 1, 1, yw), AWs[(i + 1) % 4], { fog: .3, em: .5 });
+      LM.add(BOX, mat(x - sd * 1.65, .9, z, .15, .6, 4.8), 0xffb660, { fog: .3, em: 1.8 });
+      for (const dz of [-2.3, 2.3]) LM.add(BOX, mat(x - sd * 1.9, 2.7, z + dz, .6, .6, .6), 0xffb660, { fog: .3, em: 3 });
+      addLamp(x - sd * 1.9, 3.3, z, 5, 2.4, 1.3, .6);
     }
-    for (let i = 0; i < 4; i++) { const x = -132 + i * 30, z = -296 + (i % 2) * 6;
-      LM.add(BOX, mat(x, .7, z, 1.8, .6, 1, i * .5), 0x3a2e24, { fog: .3 }); LM.add(CYL(8), mat(x, .45, z + .6, .45, .12, .45, 0, Math.PI / 2), 0x1a1714, { fog: .3 });
-      LM.add(BOX, mat(x - .8, 1.4, z, .22, .22, .22), 0xffb660, { fog: .3, em: 3 });
-    }
+    for (let i = 0; i < 5; i++) { const z = MZ - 16 + i * 8 + 4, x = rx(z) + (i % 2 ? 1.4 : -1.4);
+      LM.add(BOX, mat(x, .8, z, 1.6, 1.1, 3.2), 0x3a2e24, { fog: .3 }); LM.add(CYL(8), mat(x, .5, z, 1.8, .14, .14, 0, Math.PI / 2), 0x1a1714, { fog: .3 });
+      LM.add(BOX, mat(x, 1.9, z - 1.4, .5, .5, .5), 0xffb660, { fog: .3, em: 3 }); addLamp(x, 2.4, z - 1.4, 3, 2.4, 1.3, .6); }
+    addLamp(rx(MZ), 5, MZ, 44, .22, .11, .035);
   }
   // Tower Bridge under construction (1886-94). R5 T1: a squat lattice (22 m wide on 48 m of height) standing on a timber staging on a wide stone pier with cutwaters, a derrick with a raking jib over the river,
   // eight lamp points a tower. No scaffold poles, no steam cranes (they made the pylon noise).

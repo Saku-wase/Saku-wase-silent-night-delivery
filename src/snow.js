@@ -71,7 +71,9 @@ function place(g, x, y, z, o = {}) {
 // thin dusting on a ledge: len along x, depth front-to-back (centred at x,y,z; 'front' = +z, rotate with ry), h = thickness
 export function slab(len, d, x, y, z, o = {}) {
   const h = (o.h || 0.012) * 1.5;
-  place(ridge(len, o.pad ? [[-d / 2, 0], [-d * 0.4, h], [d * 0.4, h], [d / 2, 0]] : [[-d / 2, 0], [-d / 2, h * 1.1], [d / 2 - 0.008, h * 0.5], [d / 2, 0]], o), x, y, z, o);
+  const rg = ridge(len, o.pad ? [[-d / 2, 0], [-d * 0.4, h], [d * 0.4, h], [d / 2, 0]] : [[-d / 2, 0], [-d / 2, h * 1.1], [d / 2 - 0.008, h * 0.5], [d / 2, 0]], o);
+  if (o.none) return;   // R8: the ridge band is dropped but ridge() still drew its rnd()
+  place(rg, x, y, z, o);
 }
 // small drift against a wall at z (wall side), growing toward +z (rotate with ry for the other side)
 export function drift(len, d, h, x, y, z, o = {}) {

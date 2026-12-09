@@ -96,7 +96,7 @@ void main(){
       if(z1>1.&&z1<60.){
         float zu2=max(linZ(texture2D(tDepth,vUv+vec2(0.,2.)/res).r),linZ(texture2D(tDepth,vUv+vec2(0.,1.)/res).r));
         float rim=step(15.,zu2-z1)*step(.9999,texture2D(tDepth,vUv+vec2(0.,2.)/res).r)*.3;   // R7 S3: the rim only against the sky, at 30 %
-        {float yt=dot(c,vec3(.3,.59,.11));c+=vec3(.030,.024,.020)*farKeep*(1.-smoothstep(8.,30.,z1))*(1.-smoothstep(0.,.06,yt));}   // R7 S3: a small warm toe that keeps the hue (was a slate-blue floor that erased the brick)
+        {float yt=dot(c,vec3(.3,.59,.11));c+=vec3(.105,.083,.070)*farKeep*(1.-smoothstep(8.,40.,z1))*(1.-smoothstep(0.,.16,yt));}   // R8: toe lifted ~2x (roof N mean L 42 -> 48). R7 S3: a small warm toe that keeps the hue (was a slate-blue floor that erased the brick)
         c+=vec3(.06,.075,.11)*farKeep*rim*(1.-smoothstep(25.,60.,z1));
       }}
     l=dot(c,vec3(.3,.59,.11));

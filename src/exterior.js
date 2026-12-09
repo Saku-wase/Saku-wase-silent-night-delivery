@@ -395,7 +395,7 @@ float rvn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh2(
     const bk = new THREE.Mesh(metricBox(XL, 0.12, len), slateM); bk.position.set(XC, (ROOF_Y + RIDGE_Y) / 2, RIDGE_Z * 1.5); bk.rotation.x = ang; scene.add(bk);
     const sg = new THREE.PlaneGeometry(XL, len * 0.4).rotateX(-Math.PI / 2);
     const snowR = new THREE.Mesh(sg, new THREE.MeshLambertMaterial({ map: snowRoofTex, alphaTest: 0.5, color: 0xd0d6dc })); snowR.position.set(0, 0.07, -len / 2 + len * 0.2); front.add(snowR);
-    SN.slab(XL, 0.2, XC, RIDGE_Y + 0.13, RIDGE_Z, { pad: true, h: 0.022, step: 0.25, ry: 0, lodAlt: { gaps: 0.5, gapF: 1.4, hard: true } });
+    SN.slab(XL, 0.2, XC, RIDGE_Y + 0.13, RIDGE_Z, { none: true, pad: true, h: 0.022, step: 0.25, ry: 0, lodAlt: { gaps: 0.5, gapF: 1.4, hard: true } });
     const rt = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.075, 0.075, 0.45, 6).rotateZ(Math.PI / 2), L({ color: 0x2a2c30 }), 120), m4 = new THREE.Matrix4();
     for (let k = 0; k < 120; k++) { m4.makeTranslation(X0 + 0.2 + k * 0.4585, RIDGE_Y + 0.05, RIDGE_Z); rt.setMatrixAt(k, m4); } scene.add(rt);
     // stacks (oversailing courses + cap) and instanced lathe pots with a soot gradient
