@@ -60,3 +60,5 @@ The ladder is now held upright with one glove on each side rail (the earlier hor
 
 ## Outside grip
 Each glove now grips its rail from the outside: grip points at local x +-0.27 (rails at +-0.2), palm facing inward, forearm coming from the bottom corner outside the rails, ladder centred at x 0.04. Programs 556 in every state, unchanged at the first carry; calls 265/267/265 outside, 319/397 inside; lock/present checks unchanged.
+
+Grip tightened: grip points at local x +-0.185. Projected (960x540): rails at x 390 / 615; left glove bones span 377-419, right 585-631, so each fist extends about 29 px past its rail on the inner side (glove width about 45 px).
