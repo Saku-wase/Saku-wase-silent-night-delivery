@@ -1,11 +1,11 @@
-// The street tutorial (phase 'street', before the ladder): the night walk from the station. crouch (market ruin) -> hide (alley) -> run (main road) -> inspect (No. 28).
+// The street tutorial (phase 'street', before the ladder): the night walk from the station. crouch (market ruin) -> hide (alley) -> run (main road, the train over the viaduct) -> inspect (No. 28).
 // A drunk and a constable are scripted along the lane; "being seen" is a plain view-cone / distance / crouch / cover test. A failure is gentle:
 // a line, a fade, and the player is put back at the start of that step. The tutorial is skipped once finished (localStorage) and can be forced with
 // ?tutorial / ?notutorial. All meshes exist from the start (so the shader prewarm covers them) and are only shown while the tutorial runs.
 import * as THREE from 'three';
 import { drunkSees as dvSees, susStep, SUS } from './drunkview.js';
 import { makeMaterials, buildDrunk, buildDrunkLamp, buildConstable, animateWalk, buildBeam, buildBarrow, buildBarrel, nameplateTex, BEAM } from './streetnpc.js';
-import { TUT_START, MARKET_COVERS, DRUNK_POST, DRUNK_WANDER, BARROW as BARROW_P, BARREL as BARREL_P, MOUTH, WATCH, ARCH_X, ALLEY_X, DRAY } from './stage.js';
+import { TUT_START, MARKET_COVERS, DRUNK_POST, DRUNK_WANDER, BARROW as BARROW_P, BARREL as BARREL_P, MOUTH, ARCH_X, ALLEY_X, DRAY } from './stage.js';
 
 const FLAG = 'snd_tutorial_done';
 export function tutorialWanted() {
@@ -27,8 +27,6 @@ const SPOT = {
 };
 const LOOP = DRUNK_WANDER.pts;   // the drunk's slow loop through the middle of the square
 const ALLEY_IN_Z = -49.2;      // step 1 is done once the player is this far into the alley
-const WINDOW = 4.6;            // seconds the watchman keeps his back turned
-const WATCH_R = 15;            // reach of his lantern (the first constable's is BEAM.R)
 const dAng = (a, b) => { let d = a - b; d = Math.atan2(Math.sin(d), Math.cos(d)); return d; };
 
 let drayHinted = false;   // the dray radio hint: once per page load
@@ -166,17 +164,6 @@ export function createTutorial(c) {
     if (C.moving) stepSound(C, 1.15, dt, 0.5);
     return false;
   }
-  // step 3: the watchman on the main road. Faces north (lantern sweeping up the road), then turns his back for a few seconds
-  function updateWatch(dt) {
-    C.t += dt; C.clock += dt; C.moving = false;
-    const goal = C.facing === 'away' ? 0.15 : Math.PI - 0.2;   // facing north, a little toward the arch side
-    C.h += dAng(goal, C.h) * Math.min(1, dt * 4.5);
-    C.amp = C.facing === 'away' ? 0.3 : 0.6;
-    C.x = WATCH.x; C.z = WATCH.z;
-    C.ph += dt * 1.2;
-    lanternFrame();
-  }
-  const spawnWatch = () => { Object.assign(C, { x: WATCH.x, z: WATCH.z, h: Math.PI, by: Math.PI, mode: 'watch', t: 0, ph: 0, said: {}, stride: 0, clock: 0, R: WATCH_R, amp: 0.42, moving: false, facing: 'north' }); cons.root.visible = true; lanternFrame(); };
   const spawnPatrol = () => { Object.assign(C, { x: ALLEY_X, z: -14.2, h: Math.PI, by: Math.PI, mode: 'scan0', t: 0, ph: 0, said: {}, stride: 0, clock: 0, R: BEAM.R, amp: 0.8, pauseT: 2.2, moving: false }); cons.root.visible = true; lanternFrame(); };
   function spawnDrunk() {
     Object.assign(D, { sus: 0, mode: 'wander', x: DRUNK_WANDER.pts[0][0], z: DRUNK_WANDER.pts[0][1], t: 0, ph: 0, said: {}, pauseT: 1.0, stride: 0, wp: 1, move: 0, alert: 0, travel: undefined, talkT: 3, lineI: 0 }); drunk.root.visible = true; updateDrunk(0);
@@ -188,7 +175,7 @@ export function createTutorial(c) {
   function objectives() {
     const s = T.step;
     return [{ text: '屋台の陰でしゃがみ、市場の南の路地へ（C）', done: s > 1 }, { text: '巡査から、路地の樽に隠れる（E）', done: s > 2 },
-      { text: '巡査が背を向けたら、高架まで走る（Shift）', done: s > 3 }, { text: '28番地の表札と郵便受けを調べる（E）', done: false }];
+      { text: '高架まで走る（Shift）', done: s > 3 }, { text: '28番地の表札と郵便受けを調べる（E）', done: false }];
   }
   function setStep(n) { T.step = n; T.t = 0; T.seen = 0; T.sub = ''; c.objectives(); }
   function begin() {
@@ -209,12 +196,10 @@ export function createTutorial(c) {
     T.sub = 'cons'; spawnPatrol(); key('<kbd>E</kbd> 樽に隠れる ― しゃがむだけでは見つかる');
     mentor('巡査だ。しゃがむだけじゃ見つかる。そこの樽に隠れろ（E）');
   }
-  function startStep3(retry) {
-    setStep(3); T.sub = retry ? 'wait' : 'walk'; T.t3 = 0; T.said3 = !!retry; key(null); hideActors();
-    if (retry) { leaveHideSilently(); player.place(SPOT[3].x, SPOT[3].z, SPOT[3].yaw); player.crouch = false; player.eye = 1.55; }
-    spawnWatch();
-    if (retry) { key('<kbd>Shift</kbd> 走る ― 向きを変えた隙に、高架のアーチまで'); mentor('……もう一度だ。向きを変えた隙に、一気に走れ。', 3600); }
-    else mentor('路地の出口まで進め。……大通りに、もう一人いる。', 3600);
+  // step 3: no watchman any more -- just the run along the main road to the viaduct; the train comes over the arch on approach (src/archtrain.js)
+  function startStep3() {
+    setStep(3); T.sub = 'walk'; key(null); hideActors();
+    mentor('路地の出口まで進め。大通りの先、高架のアーチをくぐれば抜けられる。', 3600);
   }
   function startStep4() {
     setStep(4); T.sub = 'inspect'; hideActors(); setHits([plateHit, boxHit], true); frontBits.forEach(o => { o.visible = true; });
@@ -259,7 +244,6 @@ export function createTutorial(c) {
     leaveHideSilently(); player.crouch = false; player.eye = 1.55; player.keys = {}; hud.prompt(null);
     if (T.step === 1) { T.fails1 = (T.fails1 || 0) + 1; hideActors(); player.place(SPOT[1].x, SPOT[1].z, SPOT[1].yaw); T.t = 0; T.sub = 'wait'; T.seen = 0; T.cue1 = 6.5; }
     else if (T.step === 2) { hideActors(); player.place(SPOT[2].x, SPOT[2].z, SPOT[2].yaw); T.t = 0; T.sub = 'pre'; T.seen = 0; }
-    else if (T.step === 3) { startStep3(true); return; }
     c.radio(T.step === 1 ? (T.fails1 >= 2 ? '屋台の陰をしゃがんで進め（C）。' : '見つかったか。……もう一度だ。屋台や荷車の陰で、しゃがめ（C）。') : '落ち着け。もう一度だ。しゃがむだけでは足りない。樽に隠れろ（E）。', 3800);
   }
 
@@ -289,12 +273,7 @@ export function createTutorial(c) {
       }
     } else if (s === 3) {
       if (px >= ARCH_X && Math.abs(pz + 2.3) < 2.4) { startStep4(); return; }
-      updateWatch(dt);
-      if (constableSees()) T.seen += dt; else T.seen = Math.max(0, T.seen - dt * 1.5);
-      if (T.seen > 0.35) { fail('cons'); return; }
-      if (T.sub === 'walk' && px >= -37.2 && pz > -16) { T.sub = 'wait'; T.t3 = 0; C.facing = 'north'; mentor('見ろ。ランタンの光が、通りを掃いている。あの男が背を向けたら、高架のアーチまで走れ。', 4600); key('<kbd>Shift</kbd> 走る ― 向きを変えた隙に、高架のアーチまで'); }
-      else if (T.sub === 'wait') { T.t3 += dt; if (T.t3 >= (T.said3 ? 3.5 : 5.5)) { T.sub = 'go'; T.t3 = 0; C.facing = 'away'; T.said3 = true; mentor('今だ、走れ（Shift）！', 2400); } }
-      else if (T.sub === 'go') { T.t3 += dt; if (T.t3 >= WINDOW) { T.sub = 'wait'; T.t3 = 0; C.facing = 'north'; } }
+      if (T.sub === 'walk' && px >= -37.2 && pz > -16) { T.sub = 'run'; mentor('大通りだ。高架のアーチまで走れ（Shift）。……上を見ろ、列車が来る。音に紛れろ。', 4600); key('<kbd>Shift</kbd> 走る ― 高架のアーチまで'); }
     }
   }
 
@@ -310,6 +289,6 @@ export function createTutorial(c) {
     T, M, D, C, covers, barrelHide, props, begin, barrelInside, update, failFrame, objectives, inspect, skipAll, fail, key, setStep, startStep2, startStep3, startStep4, cueStep1, cueStep2, drunkSees, constableSees, placeProps,
     get on() { return T.on; }, get step() { return T.step; },
     stats() { return { drunk: drunk.tris, cons: cons.tris, barrow: barrow.tris, barrel: barrel.tris }; },
-    zone: ARCH_X, window: WINDOW, spots: SPOT, BARROW, BARREL, LOOP, MOUTH, WATCH,
+    zone: ARCH_X, spots: SPOT, BARROW, BARREL, LOOP, MOUTH,
   };
 }
