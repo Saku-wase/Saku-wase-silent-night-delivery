@@ -15,6 +15,11 @@ const ZONE = { x0: -22.6, x1: -15.6, z0: -5.2, z1: 0.6 };   // the passage and i
 const SPEED = 17;              // m/s along the viaduct, south to north
 const S0 = 46, S_END = -136;   // the engine's origin z at the trigger / when the pass is over (the train is ~57 m long, the viaduct z 25..-81)
 const COOLDOWN = 75;           // seconds after a pass before the next can be armed
+// Tutorial (src/tutorial.js step 3: the run to the viaduct): the train starts on APPROACH, once per tutorial run, timed so the engine is over the arch
+// when the player is under it at a running pace (RUN m/s, = SPEED.run in player.js). Lead time = distance to the arch centre / RUN; the engine starts that far back.
+const APPROACH = 18;           // m from the arch centre (main-road side) at which the tutorial train is released (the step-3 spawn is 14 m out: released at once)
+const RUN = 4.0;
+const LEAD_MIN = 1.5, S0_MAX = 110;   // never less than this lead (a teleport under the arch); never start further back than this (the viaduct runs on south past the fog)
 
 const _m = new THREE.Matrix4(), _e = new THREE.Euler(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _c = new THREE.Color();
 function part(geo, hex, x, y, z, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0) {
@@ -80,18 +85,33 @@ function buildTrain() {
 export function createArchTrain(scene) {
   const grp = buildTrain(); scene.add(grp);
   let lamp = null, lampBase = 0;
-  const st = { passing: false, s: S0, cool: 0, armed: false, t: 0 };
+  const st = { passing: false, s: S0, cool: 0, armed: false, t: 0, tutDone: false, lead: 0, fired: 0, tut: false };
+  function launch(s0, peakAt) {
+    st.passing = true; st.armed = false; st.s = s0; grp.visible = true; grp.position.set(ARCH_X, DECK_Y, s0); st.fired++;
+    try { A.trainPass(peakAt + 7, peakAt, 0.9); } catch (e) { /* silent */ }   // the rumble peaks as the engine draws over the arch
+    if (!lamp) { lamp = scene.getObjectByName('archLamp'); if (lamp) lampBase = lamp.intensity; }
+  }
   return {
-    group: grp,
-    update(dt, player, live) {
+    group: grp, state: st,
+    // tutStep: the tutorial step while it runs (0 = not running). While it runs only the approach trigger applies, so the train comes exactly once per run.
+    update(dt, player, live, tutStep = 0) {
       st.t += dt; if (st.cool > 0) st.cool -= dt;
+      if (tutStep === 1) st.tutDone = false;   // a new tutorial run (first start, or a reset back to step 1) re-arms the one-off
+      st.tut = tutStep > 0;
+      if (tutStep > 0) {
+        if (!st.passing && live && !st.tutDone && tutStep >= 3) {
+          const d = Math.hypot(player.pos.x - ARCH_X, player.pos.z - ARCH_Z);
+          if (d <= APPROACH) {
+            st.tutDone = true; st.lead = Math.max(LEAD_MIN, d / RUN);
+            launch(Math.min(S0_MAX, ARCH_Z + SPEED * st.lead), st.lead);
+          }
+        }
+      }
       const p = player.pos, inZone = p.x > ZONE.x0 && p.x < ZONE.x1 && p.z > ZONE.z0 && p.z < ZONE.z1 && p.y < 2.5;
       if (!inZone) st.armed = true;   // re-arm only once the player has been outside the passage
       if (!st.passing) {
-        if (live && st.armed && inZone && st.cool <= 0) {
-          st.passing = true; st.armed = false; st.s = S0; grp.visible = true; grp.position.set(ARCH_X, DECK_Y, S0);
-          try { A.trainPass(10, 3.2, 0.9); } catch (e) { /* silent */ }   // the rumble peaks as the engine draws over the arch (t = (S0 - ARCH_Z) / SPEED = 2.84 s)
-          if (!lamp) { lamp = scene.getObjectByName('archLamp'); if (lamp) lampBase = lamp.intensity; }
+        if (tutStep === 0 && live && st.armed && inZone && st.cool <= 0) {
+          launch(S0, 3.2);   // (t = (S0 - ARCH_Z) / SPEED = 2.84 s to the arch)
         }
         return;
       }

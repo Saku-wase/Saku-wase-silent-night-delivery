@@ -1107,7 +1107,7 @@ function frame(now) {
   autoTune(dt, G.state === 'play');
   post.uniforms.time.value = t; puddles.update(t, scene.fog);
   if (G.state === 'opening' && opening.active && !opening.reduced) { city.opT = opening.t; city.opS = opening.prog.trainS(opening.t); } else { city.opT = city.opS = null; }   // the express on the viaduct is a function of the opening time (src/opentrain.js)
-  archTrain.update(dt, player, G.state === 'play' && G.phase === 'street');
+  archTrain.update(dt, player, G.state === 'play' && G.phase === 'street', tutOn() ? tut.step : 0);
   updateZones(); city.update(camera, t, _lift, post.uniforms.exposure.value);
   updateSleighVis();
   if (G.state === 'title') dread.afterZones();
@@ -1170,6 +1170,6 @@ if (DEBUG) { window.__snd = {   // scripts wait for __snd.ready (set once everyt
     tp(x, z, yaw = 0, y) { player.place(x, z, yaw, y ?? (player.pos.y)); },
     caught, finish, startRoof, startClimb, enterHide, hides: level.hides, inside() { G.state = 'descend'; G.descT = 2.1; },
     reset(cp) { resetWorld(!!cp); }, readClue, chooseGift, openLedger, closeLedger, CLUES, startEpilogue, epilogueFrame,
-    THREE, stage, tut, ext, handPresent, setLadder, takeLadder, placeLadder, vm, G, camera, tx: { exclusion, classify, texturize }, sim(sec, dt = 0.05) { for (let t = 0; t < sec; t += dt) { if (G.state === 'play') { vm.update(dt, { speed: player.speed, crouch: player.crouch, y: player.pos.y }); player.locked = vm.locked; if (G.openLock) { lockTick(dt); radioBusy -= dt; if (radioBusy <= 0 && radioQueue.length) { const [txt, ms] = radioQueue.shift(); hud.say('先輩', txt, ms); radioBusy = ms / 1000 + 0.3; } } player.update(dt, true); if (G.hide) hideView(dt); if (G.phase === 'street' && tut.on && !G.openLock) tut.update(dt); } else if (G.state === 'tutfail') { player.update(dt, false); tut.failFrame(dt); } } },
+    archTrain, THREE, stage, tut, ext, handPresent, setLadder, takeLadder, placeLadder, vm, G, camera, tx: { exclusion, classify, texturize }, sim(sec, dt = 0.05) { for (let t = 0; t < sec; t += dt) { archTrain.update(dt, player, G.state === 'play' && G.phase === 'street', tutOn() ? tut.step : 0); if (G.state === 'play') { vm.update(dt, { speed: player.speed, crouch: player.crouch, y: player.pos.y }); player.locked = vm.locked; if (G.openLock) { lockTick(dt); radioBusy -= dt; if (radioBusy <= 0 && radioQueue.length) { const [txt, ms] = radioQueue.shift(); hud.say('先輩', txt, ms); radioBusy = ms / 1000 + 0.3; } } player.update(dt, true); if (G.hide) hideView(dt); if (G.phase === 'street' && tut.on && !G.openLock) tut.update(dt); } else if (G.state === 'tutfail') { player.update(dt, false); tut.failFrame(dt); } } },
     done() { G.tree = G.stocking = G.letterRead = true; refs.presentTree.visible = refs.stockingPresent.visible = true; objectives(); },
   }; prewarmed.then(() => { window.__snd.ready = true; }); }
