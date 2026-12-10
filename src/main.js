@@ -596,12 +596,12 @@ function takeKey() {
 // ---------- the ladder: found at the dead end of the lane, carried over the shoulder, leaned on No. 28 ----------
 // G.ladder: 'none' (still in the lane) | 'carry' | 'placed'. It only resets on a new game (a reset inside the house never touches it).
 const carryLadder = new THREE.Group(); carryLadder.name = 'carryLadder';
-{ const parts = [], len = 3.4;
-  [-0.22, 0.22].forEach(dx => parts.push(new THREE.CylinderGeometry(0.035, 0.035, len, 4).rotateY(Math.PI / 4).translate(dx, len / 2, 0)));
-  for (let y = 0.3; y < len; y += 0.3) parts.push(new THREE.CylinderGeometry(0.014, 0.014, 0.44, 8).rotateZ(Math.PI / 2).translate(0, y, 0));
-  const m = new THREE.Mesh(mergeGeometries(parts), new THREE.MeshLambertMaterial({ color: 0x6a5038, depthTest: false })); m.renderOrder = 999; m.frustumCulled = false;
-  carryLadder.add(m); carryLadder.position.set(-0.42, -0.62, -0.2); carryLadder.rotation.set(-1.18, 0.0, 0.42); camera.add(carryLadder); carryLadder.visible = false; }
-const setLadder = (st) => { G.ladder = st; player.carry = st === 'carry'; carryLadder.visible = st === 'carry'; ext.ladder.group.userData.want = ext.ladder.group.visible = st === 'placed'; ext.stash.userData.ladder.visible = st === 'none'; const i = level.interact.indexOf(ext.stash.userData.take); if (st === 'none') { if (i < 0) level.interact.push(ext.stash.userData.take); } else if (i >= 0) level.interact.splice(i, 1); objectives(); };
+{ const parts = [], len = 3.4, y0 = -1.0;   // upright: rails run along local y (x = +-0.2), rungs along x; local origin = the grip height. The carry pose lives in viewmodel.js
+  [-0.2, 0.2].forEach(dx => parts.push(new THREE.CylinderGeometry(0.04, 0.04, len, 6).translate(dx, y0 + len / 2, 0)));
+  for (let y = y0 + 0.3; y < y0 + len; y += 0.3) parts.push(new THREE.CylinderGeometry(0.014, 0.014, 0.4, 8).rotateZ(Math.PI / 2).translate(0, y, 0));
+  const m = new THREE.Mesh(mergeGeometries(parts), new THREE.MeshLambertMaterial({ color: 0x6a5038, depthTest: false, transparent: true, opacity: 1 })); m.renderOrder = 999; m.frustumCulled = false;
+  carryLadder.add(m); carryLadder.position.set(0.04, -0.16, -0.8); carryLadder.rotation.set(-0.06, 0, 0); camera.add(carryLadder); carryLadder.visible = false; vm.ladderMesh = carryLadder; }
+const setLadder = (st) => { G.ladder = st; player.carry = st === 'carry'; if (!vm.ready) carryLadder.visible = st === 'carry'; if (st === 'carry') vm.setLadderHold(true); else if (st === 'none' || vm.ladderState() !== 'lean') vm.setLadderHold(false); ext.ladder.group.userData.want = ext.ladder.group.visible = st === 'placed'; ext.stash.userData.ladder.visible = st === 'none'; const i = level.interact.indexOf(ext.stash.userData.take); if (st === 'none') { if (i < 0) level.interact.push(ext.stash.userData.take); } else if (i >= 0) level.interact.splice(i, 1); objectives(); };
 // ---- textures on every flat colour (src/texlib.js): the street, the house and the tutorial props now; the GLB props again once they have loaded. ?notex keeps the old flat look (for before/after).
 const NOTEX = /[?&]notex/.test(location.search);
 const texSkip = (o) => { for (let n = o; n; n = n.parent) { if (n === carryLadder) return false; if (n === camera) return true; } return false; };   // the viewmodel / fallback glove are camera children (left as they are); the shouldered ladder is not
@@ -612,10 +612,11 @@ function noEntryHint() {
   radio('入口はなし、か……。通りの奥に、使えそうな梯子でもないか探してみろ。', 4200);
 }
 function takeLadder() {
-  G.ladderHint = true; setLadder('carry'); A.creak(0.3);
+  G.ladderHint = true; setLadder('carry'); vm.liftLadder(); A.creak(0.3);
   radioNow(['……重いぞ。走るなよ。', 2600], ['煙突掃除屋の梯子か。ありがたく借りていこう。', 3600]);
 }
-function placeLadder() { setLadder('placed'); A.creak(0.35); radio('よし。これで屋根にのぼれる。', 2800); }
+const ladderPlaced = () => { setLadder('placed'); A.creak(0.35); radio('よし。これで屋根にのぼれる。', 2800); };
+function placeLadder() { if (vm.ready) vm.leanLadder(ladderPlaced); else ladderPlaced(); }   // lean motion first; the ladder is "placed" at the push's end
 let mkFocus = null;
 function interact(dt) {
   ray.setFromCamera(_c0, camera);
@@ -632,7 +633,7 @@ function interact(dt) {
   else if (a === 'ladder_take') {
     if (G.ladder === 'none') { prompt = '<kbd>E</kbd>梯子を肩にかつぐ'; if (press) takeLadder(); }
   } else if (a === 'ladder') {
-    if (G.ladder === 'carry') { prompt = '<kbd>E</kbd>梯子を立てかける'; if (press) placeLadder(); }
+    if (G.ladder === 'carry') { prompt = '<kbd>E</kbd>梯子を立てかける'; if (press && !vm.locked) placeLadder(); }
     else if (G.ladder === 'placed' && !tut.on) { prompt = '<kbd>E</kbd>梯子をのぼって屋根へ'; if (press) startClimb(); }
   } else if (a === 'hide_barrel') { prompt = '<kbd>E</kbd>樽に隠れる'; if (press) enterHide(tut.barrelHide); }
   else if (a === 'inspect_plate') { prompt = '<kbd>E</kbd>表札を調べる'; if (press) tut.inspect('plate'); }
@@ -677,7 +678,7 @@ function interact(dt) {
     }
   } else { G.holdT = 0; hud.ring(0); }
   vm.setDrive(hold && G.eHeld ? hold : null, G.holdT / 1.2); vm.carry = !(G.tree && G.stocking);
-  if (!vm.ready) handPresent.visible = !(G.tree && G.stocking);
+  if (!vm.ready) handPresent.visible = !(G.tree && G.stocking) && G.ladder !== 'carry';
 }
 
 // ---------- light where the player stands ----------
@@ -1082,6 +1083,7 @@ function frame(now) {
   if (G.hide || G.state !== 'play') vm.setDrive(null, 0);
   vm.update(dt, { speed: G.state === 'play' ? player.speed : 0, crouch: player.crouch, y: player.pos.y });
   vm.root.visible = vm.ready && !vm.climbing() && G.state !== 'title' && G.state !== 'opening' && G.state !== 'epilogue' && !avatar.visible;
+  if (!vm.ready) { carryLadder.visible = G.ladder === 'carry'; carryLadder.position.set(0.04, -0.16, -0.8); carryLadder.rotation.set(-0.06, 0, 0); }   // fallback hand: the ladder just sits at waist height
   hand.visible = !vm.ready && !['title', 'opening', 'roof', 'climb', 'descend', 'epilogue'].includes(G.state) && !avatar.visible;
   if (G.state === 'opening') {   // the first-person hand rises into view during the landing
     const k = opening.hand; vm.root.visible = vm.ready && k > 0.01; vm.root.position.y = -(1 - k) * 0.5; hand.visible = !vm.ready && k > 0.01; hand.position.y = -0.30 - (1 - k) * 0.5;
@@ -1168,6 +1170,6 @@ if (DEBUG) { window.__snd = {   // scripts wait for __snd.ready (set once everyt
     tp(x, z, yaw = 0, y) { player.place(x, z, yaw, y ?? (player.pos.y)); },
     caught, finish, startRoof, startClimb, enterHide, hides: level.hides, inside() { G.state = 'descend'; G.descT = 2.1; },
     reset(cp) { resetWorld(!!cp); }, readClue, chooseGift, openLedger, closeLedger, CLUES, startEpilogue, epilogueFrame,
-    THREE, stage, tut, ext, setLadder, tx: { exclusion, classify, texturize }, sim(sec, dt = 0.05) { for (let t = 0; t < sec; t += dt) { if (G.state === 'play') { vm.update(dt, { speed: player.speed, crouch: player.crouch, y: player.pos.y }); player.locked = vm.locked; if (G.openLock) { lockTick(dt); radioBusy -= dt; if (radioBusy <= 0 && radioQueue.length) { const [txt, ms] = radioQueue.shift(); hud.say('先輩', txt, ms); radioBusy = ms / 1000 + 0.3; } } player.update(dt, true); if (G.hide) hideView(dt); if (G.phase === 'street' && tut.on && !G.openLock) tut.update(dt); } else if (G.state === 'tutfail') { player.update(dt, false); tut.failFrame(dt); } } },
+    THREE, stage, tut, ext, handPresent, setLadder, takeLadder, placeLadder, vm, G, camera, tx: { exclusion, classify, texturize }, sim(sec, dt = 0.05) { for (let t = 0; t < sec; t += dt) { if (G.state === 'play') { vm.update(dt, { speed: player.speed, crouch: player.crouch, y: player.pos.y }); player.locked = vm.locked; if (G.openLock) { lockTick(dt); radioBusy -= dt; if (radioBusy <= 0 && radioQueue.length) { const [txt, ms] = radioQueue.shift(); hud.say('先輩', txt, ms); radioBusy = ms / 1000 + 0.3; } } player.update(dt, true); if (G.hide) hideView(dt); if (G.phase === 'street' && tut.on && !G.openLock) tut.update(dt); } else if (G.state === 'tutfail') { player.update(dt, false); tut.failFrame(dt); } } },
     done() { G.tree = G.stocking = G.letterRead = true; refs.presentTree.visible = refs.stockingPresent.visible = true; objectives(); },
   }; prewarmed.then(() => { window.__snd.ready = true; }); }
