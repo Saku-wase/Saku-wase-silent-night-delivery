@@ -7,6 +7,7 @@ import * as D from './stagedeco.js';
 import { VIEW } from './drunkview.js';
 
 export const TUT_START = { x: -30, z: -79, yaw: 3 * Math.PI / 4 };           // under the station canopy, looking south-west
+export const VIA_H = 6.4, VIA_DECK = 6.9;   // the viaduct's brick top and deck (rail) height; one source for stage.js, lane.js and archtrain.js (was 9.0 / 9.76)
 export const ROAD = { w0: -34.5, w1: -32.4, e0: -25.6, e1: -21.3, z0: -81, z1: 25, cx: -29 };
 export const BARROW = { x: -40, z: -72, hx: 0.75, hz: 0.5, h: 1.2 };         // tutorial prop (moved here from the lane)
 export const BARREL = { x: -56.0, z: -30.5, r: 0.52 };                        // alley hide spot
@@ -62,10 +63,10 @@ export function buildStage(scene, colliders, interact) {
   }
   // ---- the viaduct's west face between z0 and z1: soot-black brick, blind arches, girders on top ----
   function viaduct(c, z0, z1) {
-    const x = -21.3, H = 9.0, key = 'dkbrick';
+    const x = -21.3, H = VIA_H, key = 'dkbrick';   // brick top 6.4 (was 9.0): 1.0 m over the blind-arch crowns (5.4), 2.1 m over the real passage's (lane.js, 4.3)
     c.box(key, x, 0, z0, x + 4.4, H, z1, 0, { tone: 0.8 });
     const F = Frame(c, x, z0, -1, 0);                                   // faces west, u runs south
-    c.box('vc', x - 0.2, 8.84, z0, x + 4.6, 9.76, z1, 0x17171a);
+    c.box('vc', x - 0.2, H - 0.16, z0, x + 4.6, VIA_DECK, z1, 0x17171a);   // girder band, 0.66 thick; its top is the deck the train rides on
     F.box('stone', 0, z1 - z0, H - 0.5, H - 0.3, 0, 0.14, 0);
     for (let k = Math.floor((z0 + 81) / 6); k * 6 - 81 < z1; k++) {
       const a = k * 6 - 81 + 1.0, b = k * 6 - 81 + 5.0;                  // arch opening [a,b]; piers in between
@@ -75,7 +76,7 @@ export function buildStage(scene, colliders, interact) {
       arch(R + 0.28, 0.02, 0x8a8070, 'vc'); arch(R, 0.05, 0x14100c, 'vc');
       F.box('vc', u0 + 0.2, u1 - 0.2, 0, 0.5, 0.05, 0.09, 0x1c1814);
     }
-    for (let z = z0 + 1.5; z < z1 - 0.6; z += 3) F.box('vc', z - z0 - 0.04, z - z0 + 0.04, 8.2, 8.84, 0, 0.1, 0x2a2a2c);
+    for (let z = z0 + 1.5; z < z1 - 0.6; z += 3) F.box('vc', z - z0 - 0.04, z - z0 + 0.04, H - 0.8, H - 0.16, 0, 0.1, 0x2a2a2c);
   }
   // tutorial-prop positions the facades must leave free are handled by layout; here are the lamps / props of each zone
   const AX = ALLEY_X;

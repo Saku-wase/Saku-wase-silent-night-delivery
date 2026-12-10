@@ -10,6 +10,7 @@ import { pbr, metricBox, metricUV, soot } from './pbr.js';
 import { buildClutter } from './clutter.js';
 import * as SN from './snow.js';
 import { FONT, fitFont } from './fonts.js';
+import { VIA_H, VIA_DECK } from './stage.js';
 
 export const LANE_Z = -4.6;   // property line of the far side
 
@@ -465,11 +466,11 @@ export function buildLane(scene, colliders) {
   { const vp = vg.attributes.position, a = new Float32Array(vp.count * 3); for (let k = 0; k < vp.count; k++) a.fill(1 - 0.22 * Math.min(1, Math.abs(vp.getX(k)) / R), k * 3, k * 3 + 3); vg.setAttribute('color', new THREE.BufferAttribute(a, 3)); }   // soot: light at the springing, dark at the crown
   put(tileM, vg, 0, SPR, 0, 0, 0, Math.PI / 2);
   for (const sz of [-1, 1]) { const w = new THREE.BoxGeometry(LEN, SPR, 0.2), u = w.attributes.uv; for (let k = 0; k < u.count; k++) u.setXY(k, u.getX(k) * LEN, u.getY(k) * SPR); { const wp = w.attributes.position, a = new Float32Array(wp.count * 3); for (let k = 0; k < wp.count; k++) a.fill(0.75 + 0.25 * (wp.getY(k) + SPR / 2) / SPR, k * 3, k * 3 + 3); w.setAttribute('color', new THREE.BufferAttribute(a, 3)); } put(tileM, w, 0, SPR / 2, sz * (HALF + 0.1)); }
-  const shape = new THREE.Shape(); shape.moveTo(-8, 0); shape.lineTo(8, 0); shape.lineTo(8, 9); shape.lineTo(-8, 9); shape.lineTo(-8, 0);
+  const shape = new THREE.Shape(); shape.moveTo(-8, 0); shape.lineTo(8, 0); shape.lineTo(8, VIA_H); shape.lineTo(-8, VIA_H); shape.lineTo(-8, 0);
   const hole = new THREE.Path(); hole.moveTo(-HALF, 0); hole.lineTo(-HALF, SPR); hole.absarc(0, SPR, R, Math.PI, 0, true); hole.lineTo(HALF, 0); hole.lineTo(-HALF, 0); shape.holes.push(hole);
   const faceGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.4, bevelEnabled: false, curveSegments: 20 }); triUV(faceGeo);
   [-LEN / 2 - 0.2, LEN / 2 - 0.2].forEach((px) => put(brick, soot(faceGeo.clone(), { bottom: 1.5, top: 1.0, strength: 0.6 }), px + 0.2, 0, 0, 0, Math.PI / 2, 0));
-  put(brick, soot(metricBox(LEN, 9 - SPR - R, 16), { bottom: 0.1, top: 0.1 }), 0, SPR + R + (9 - SPR - R) / 2, 0);
+  put(brick, soot(metricBox(LEN, VIA_H - SPR - R, 16), { bottom: 0.1, top: 0.1 }), 0, SPR + R + (VIA_H - SPR - R) / 2, 0);
   // header-course voussoir rings on both faces
   for (const [face, ry] of [[-LEN / 2 - 0.1, -Math.PI / 2], [LEN / 2 + 0.6, Math.PI / 2]]) for (let ring = 0; ring < 3; ring++) for (let k = 0; k < 18; k++) {
     const off = ring % 2 ? 0.5 : 0, a0 = Math.PI * (k + off) / 18 + 0.01, a1 = Math.PI * (k + off + 1) / 18 - 0.01, r0 = R + ring * 0.22 + 0.01, r1 = r0 + 0.2;
@@ -478,16 +479,17 @@ export function buildLane(scene, colliders) {
     put(brick, eg, face, SPR, 0, 0, ry, 0);
   }
   // riveted I-beam: flanges + web plate + instanced rivets on both ends
-  put(iron, new THREE.BoxGeometry(LEN + 0.6, 0.8, 16), 0, 9.3, 0);
+  const GB = VIA_DECK - VIA_H, GC = VIA_H + GB / 2;   // girder band 0.5 thick on top of the brick (was 0.8 at 9.3)
+  put(iron, new THREE.BoxGeometry(LEN + 0.6, GB, 16), 0, GC, 0);
   const girderM = L({ color: 0x18181a });
-  for (const sx of [-1, 1]) { bx(girderM, 0.12, 0.12, 14, sx * (LEN / 2 + 0.34), 9.7, 0); bx(girderM, 0.12, 0.12, 14, sx * (LEN / 2 + 0.34), 8.9, 0); bx(girderM, 0.06, 0.7, 14, sx * (LEN / 2 + 0.32), 9.3, 0); }
+  for (const sx of [-1, 1]) { bx(girderM, 0.12, 0.12, 14, sx * (LEN / 2 + 0.34), VIA_DECK - 0.06, 0); bx(girderM, 0.12, 0.12, 14, sx * (LEN / 2 + 0.34), VIA_H + 0.06, 0); bx(girderM, 0.06, GB - 0.12, 14, sx * (LEN / 2 + 0.32), GC, 0); }
 
-  const riv = []; for (const sx of [-1, 1]) for (let zz = -6.5; zz <= 3.5; zz += 0.18) for (const yy of [8.97, 9.63]) riv.push([sx * (LEN / 2 + 0.38), yy, zz]);
+  const riv = []; for (const sx of [-1, 1]) for (let zz = -6.5; zz <= 3.5; zz += 0.18) for (const yy of [VIA_H + 0.1, VIA_DECK - 0.1]) riv.push([sx * (LEN / 2 + 0.38), yy, zz]);
   const rivM = new THREE.InstancedMesh(new THREE.SphereGeometry(0.03, 5, 4), L({ color: 0x2a2a2c }), riv.length); const tmp = new THREE.Matrix4();
   riv.forEach(([a, b, c], k) => { tmp.makeTranslation(a, b, c).premultiply(archG.matrix); rivM.setMatrixAt(k, tmp); }); rivM.frustumCulled = false; scene.add(rivM);
   // water stains running down from the girder over the brick faces
   const stM = L({ map: stainTex(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  [[-LEN / 2 - 0.12, -Math.PI / 2], [LEN / 2 + 0.62, Math.PI / 2]].forEach(([px, ry]) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 5.2), stM); m.rotation.y = ry; m.position.set(px, 6.8, 0); archG.add(m); });
+  [[-LEN / 2 - 0.12, -Math.PI / 2], [LEN / 2 + 0.62, Math.PI / 2]].forEach(([px, ry]) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(4.2, VIA_H - SPR - R), stM); m.rotation.y = ry; m.position.set(px, (VIA_H + SPR + R) / 2, 0); archG.add(m); });
   colliders.push({ x0: -21.4, x1: -16.8, z0: -14, z1: zf - 0.0, y0: 0, y1: 20 });   // the viaduct solid either side of the arch (stage.js adds the rest of it, z -81..-14 and 10..25)
   colliders.push({ x0: -21.4, x1: -16.8, z0: 0.0, z1: 10, y0: 0, y1: 20 });
   [[-0.2, -HALF + 0.012], [1.0, HALF - 0.012]].forEach(([dx, dz], k) => { const p = new THREE.Mesh(noticePlane(), noticeM); p.rotation.y = k ? Math.PI : 0; add(p, dx, 1.55, dz, archG); });
