@@ -161,7 +161,7 @@ export function createViewmodel(camera, present) {
       restW[n] = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().multiplyMatrices(rootInv, bones[n].matrixWorld));
     }
     // climb arms: two skinned clones of the same rig (the left is the right one mirrored by a parent with scale.x = -1)
-    gripRig.set(-0.008, -0.03, -0.045);                    // centre of the closed fist (rig frame): where the rung passes
+    gripRig.set(-0.008, -0.03, -0.045);                    // centre of the closed fist (rig frame): where the rung (or, rolled 90 deg, the rail) passes
     for (let a = 0; a < 2; a++) {
       const wrap = new THREE.Group(), r = new THREE.Group(), cr = skClone(root), cb = {};
       cr.traverse(o => { if (o.isBone) cb[o.name] = o; });
@@ -245,7 +245,7 @@ export function createViewmodel(camera, present) {
 
   const tlOf = (k) => TL[k === 'tree' ? 'place' : 'stock'];
   // ------------------------------------------------------------ frame
-  const RS = 0.3, _m = new THREE.Matrix4(), _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3(), _gp = new THREE.Vector3(), _sh = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
+  const RS = 0.3, RAIL_ROLL = Math.PI / 2, _m = new THREE.Matrix4(), _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3(), _gp = new THREE.Vector3(), _sh = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
   const ladPt = (o, a, nOff, xOff, drop) => o.set(xOff, a * C.lad.ax[0] + C.lad.n[0] * nOff - drop, C.lad.z0 + a * C.lad.ax[1] + C.lad.n[1] * nOff);
   function updateClimb(dt) {
     const lad = C.lad, h = C.a / RS;
@@ -266,15 +266,19 @@ export function createViewmodel(camera, present) {
       } else ra = RS * (i + 1);
       if (C.rel >= 0) g = Math.min(g, 1 - clamp01(C.rel * 4));
       A.g += (clamp01(g) - A.g) * Math.min(1, dt * 30);
-      const xl = -0.085;                                                  // arm-local frame (the left arm is mirrored by its parent)
+      const xl = -0.22;                                                   // grip the RAIL (stile), not the rung: the rails sit at x = ±0.22 in the ladder frame (arm-local; the left arm is mirrored by its parent)
       A.wrap.position.set(lad.x, 0, 0);
-      const gw = ladPt(_gp, ra, nOff, 0, drop); gw.x = xl;              // grip point on the rung (x relative to the ladder centre)
+      const gw = ladPt(_gp, ra, nOff, 0, drop); gw.x = xl;              // grip point on the rail (x relative to the ladder centre)
       // shoulder anchor: 0.2 m under the camera, 0.18 m to the side -- follows the climb height only, never the look direction
       const shoulder = ladPt(_sh, C.a - 0.2, 0.38, 0, drop * 0.5); shoulder.x = -0.18;
       shoulder.x -= 0.16; shoulder.y -= 0.22;                            // the elbow hangs out and down from the shoulder anchor: aim the forearm from there
       _z.copy(shoulder).sub(gw).normalize();                              // rig +z points back towards the shoulder (fingers point -z)
       _y.copy(_up).addScaledVector(_z, -_up.dot(_z)).normalize();         // palm (-y) faces down onto the rung
       _x.crossVectors(_y, _z);
+      // roll the fist 90 deg about the arm axis (_z): the closed fist's channel, which ran across the rung, now runs UP the rail,
+      // so the fingers wrap round the rail and the palm faces the ladder centre instead of floating inside the stiles
+      { const c = Math.cos(RAIL_ROLL), s = Math.sin(RAIL_ROLL);
+        _v.copy(_x).multiplyScalar(c).addScaledVector(_y, s); _y.multiplyScalar(c).addScaledVector(_x, -s); _x.copy(_v); }
       _m.makeBasis(_x, _y, _z); A.rig.quaternion.setFromRotationMatrix(_m);
       A.rig.position.copy(gw).addScaledVector(_x, -gripRig.x * CLIMB_SC).addScaledVector(_y, -gripRig.y * CLIMB_SC).addScaledVector(_z, -gripRig.z * CLIMB_SC);
       const o = BAKED.wOpen, c = BAKED.wShut, st = C.st;
