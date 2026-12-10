@@ -29,4 +29,5 @@ export function lineZ(x) {
   return VIA_PTS[1][1] - h - PASS.lat * Math.sqrt(1 + dh * dh);
 }
 // s of the train's origin (the local x = 0; the front buffer is PASS.front ahead = smaller s): sAbeam = the camera's along-track position at t = tp - PASS.loco
-export const trainS = (t, tp, sAbeam) => sAbeam - PASS.vTrain * (t - (tp - PASS.loco)) + PASS.front;
+// v4: the express speed is per pad (opening_v4_design.md 4.1: lane 32 m/s, tutorial 24 m/s, the camera flies 22 / 15 m/s alongside it and is overtaken at about 10 m/s)
+export const trainS = (t, tp, sAbeam, v = PASS.vTrain) => sAbeam - v * (t - (tp - PASS.loco)) + PASS.front;
