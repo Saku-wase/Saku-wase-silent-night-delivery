@@ -46,5 +46,52 @@
       "path",
       "building"
     ]
+  },
+  "lane": {
+    "blend": "stage/lane.blend",
+    "json": "src/stage/lane.json",
+    "kit": "lane",
+    "version": 2,
+    "bounds": {
+      "x0": -23,
+      "x1": 31,
+      "z0": -4.6,
+      "z1": 0
+    },
+    "rules": {
+      "noColBands": [
+        {
+          "z0": -99,
+          "z1": -3.85
+        },
+        {
+          "z0": -0.35,
+          "z1": 99
+        }
+      ]
+    },
+    "required": [
+      "npc.stranger",
+      "path.passerby",
+      "anchor.stash"
+    ],
+    "minCount": {
+      "lbarrel": 1,
+      "lcrate": 1,
+      "lantern": 1,
+      "litterLane": 1
+    },
+    "litLanterns": 5,
+    "types": [
+      "lbarrel",
+      "lcrate",
+      "handcart",
+      "litterLane",
+      "lantern",
+      "washLine",
+      "stranger",
+      "passerby",
+      "stash"
+    ]
   }
 }

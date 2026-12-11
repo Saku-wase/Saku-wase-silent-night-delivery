@@ -1,12 +1,17 @@
 #!/usr/bin/env bash
-# Round trip (design 7.6): move a stall ~3 m and the barrow in a COPY of the .blend, export over src/stage/market.json, run the browser check, then restore.
-# usage: tools/stage_roundtrip_test.sh PORT [shotdir]   (a dev server for this worktree must run on PORT)
+# Round trip (design 7.6 / areas 4.1): move props in a COPY of the .blend, export over src/stage/<area>.json, run the browser check, then restore the JSON.
+# usage: tools/stage_roundtrip_test.sh AREA PORT [shotdir]   (a dev server for this worktree must run on PORT; AREA = market | lane)
 set -euo pipefail
 cd "$(dirname "$0")/.."
-PORT="${1:-5381}"; SHOTS="${2:-/tmp}"; RT="$(mktemp -d)/rt.blend"
-bash tools/stage_run.sh tools/stage_move.py --blend stage/market.blend --name prop.stall.p02 --dy -3 --name2 tut.barrow --dx2 2 --out "$RT"
-trap 'git checkout -- src/stage/market.json; echo restored' EXIT
-bash tools/stage_run.sh tools/stage_export.py --blend "$RT" --out src/stage/market.json
-git diff --stat src/stage/market.json
+AREA="${1:-market}"; PORT="${2:-5381}"; SHOTS="${3:-/tmp}"; RT="$(mktemp -d)/rt.blend"; BAK="$(mktemp)"
+JSON="src/stage/$AREA.json"; cp "$JSON" "$BAK"
+trap 'cp "$BAK" "$JSON"; echo restored' EXIT
+case "$AREA" in
+  market) bash tools/stage_run.sh tools/stage_move.py --blend stage/market.blend --name prop.stall.p02 --dy -3 --name2 tut.barrow --dx2 2 --out "$RT"; CJS=detail_loop/stage_roundtrip.cjs ;;
+  lane)   bash tools/stage_run.sh tools/stage_move.py --area lane --moves "prop.lbarrel.b08:2.1:2.0;prop.lantern.l3:1:0;npc.stranger:-1.6:0" --out "$RT"; CJS=detail_loop/stage_roundtrip_lane.cjs ;;
+  *) echo "no round trip for $AREA"; exit 2 ;;
+esac
+bash tools/stage_run.sh tools/stage_export.py --area "$AREA" --blend "$RT" --out "$JSON"
+diff "$BAK" "$JSON" | head -20 || true
 sleep 3
-PORT="$PORT" node detail_loop/stage_roundtrip.cjs "$PORT" "$SHOTS"
+PORT="$PORT" node "$CJS" "$PORT" "$SHOTS"

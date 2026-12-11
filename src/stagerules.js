@@ -14,7 +14,8 @@ export function worldBox(x, z, ry, b) {
 export const DEFAULTS = {
   stall: { w: 2.4, broken: false, cloth: '#5a3a2a', lanterns: [], snowRing: false }, cart: { hex: '#5a4632', snowRing: false },
   crate: { s: 0.6, hex: '#6a5438' }, barrel: { h: 0.9, hex: '#4a3420', tilt: 0 }, sack: { hex: '#6a5a3a', s: 1 }, post: { h: 4.5, r: 0.05 },
-  lamp: { pool: 7, lit: true, h: 3.2 }, festoon: { n: 5, sag: 0.5 }, lanternString: { n: 8, sag: 1.4, bunting: false }, cluster: { kind: '' },
+  lamp: { pool: 7, lit: true, h: 3.2 },
+  lbarrel: { tilt: false }, lcrate: { up: false }, handcart: {}, litterLane: { kind: 'cluster', jit: false, dir: 1 }, lantern: { side: 1, lit: true }, festoon: { n: 5, sag: 0.5 }, lanternString: { n: 8, sag: 1.4, bunting: false }, cluster: { kind: '' },
 };
 const P_ = it => ({ ...(DEFAULTS[it.type] || {}), ...(it.p || {}) });
 // default local collider per type (null = none); p = params with defaults, it = the item
@@ -30,6 +31,11 @@ export const TYPES = {
   hay: () => [-0.5, 1.3, -0.4, 0.4, 0.8],
   planks: () => null,
   barrow: () => [-0.75, 0.75, -0.5, 0.5, 1.2],
+  // lane (v2) props: boxes are only used when a prop is moved into the street (the wall band gives the legacy ones none); litter and lanterns never collide
+  lbarrel: () => [-0.32, 0.32, -0.32, 0.32, 0.8],
+  lcrate: p => [-0.25, 0.25, -0.2, 0.2, p.up ? 0.8 : 0.4],
+  handcart: () => [-0.8, 1.8, -0.45, 0.45, 0.9],
+  litterLane: () => null, lantern: () => null,
   cluster: () => null,   // handled in colliderOf: the world union of the parts' own default boxes
 };
 const FRONT = { S: [0, 1], E: [1, 0], N: [0, -1], W: [-1, 0] };

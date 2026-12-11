@@ -1,6 +1,6 @@
 // Test R: src/stage/market.json + src/stagerules.js reproduce the legacy market-ruin constants (pure node, no browser). `npm run stage:test`
 import fs from 'node:fs';
-import { deriveMarket, colliderOf, R } from '../src/stagerules.js';
+import { deriveMarket, deriveArea, colliderOf, R } from '../src/stagerules.js';
 const J = JSON.parse(fs.readFileSync(new URL('../src/stage/market.json', import.meta.url)));
 const M = deriveMarket(J);
 let fails = 0; const T = 1e-6;
@@ -50,5 +50,33 @@ const legacyLan = []; [[-53.2, -78.7, 0], [-43, -78.8, 0], [-70.3, -60, Math.PI 
 legacyLan.forEach(([x, z], i) => ok(lan.some(q => Math.abs(q[0] - x) < 1e-4 && Math.abs(q[1] - z) < 1e-4), 'lantern ' + i));
 // strings: 4 festoons + 5 lantern strings
 ok(M.strings.filter(s => s.type === 'festoon').length === 4 && M.strings.filter(s => s.type === 'lanternString').length === 5, 'strings');
+// ---- lane (v2): legacy literals of src/clutter.js, exterior.js, lane.js at origin/main a235824
+{
+  const RULES = JSON.parse(fs.readFileSync(new URL('../src/stage/rules.json', import.meta.url)));
+  const LJ = JSON.parse(fs.readFileSync(new URL('../src/stage/lane.json', import.meta.url)));
+  const L = deriveArea(LJ, RULES.lane), by = t => L.byType(t);
+  ok(L.propColliders.length === 0 && L.covers.length === 0, 'lane: the 17 legacy props have no collider and no cover (wall band)');
+  const barrels = [[-12.1, -4.0], [-11.45, -3.97], [-11.8, -4.05, 1], [0.6, -4.0], [1.25, -3.98], [10.4, -4.0], [24.6, -4.0], [-0.1, -0.3], [19.5, -4.0]];
+  ok(by('lbarrel').length === 9, 'lane: 9 barrels'); barrels.forEach(([x, z, t], i) => { const b = by('lbarrel')[i]; near(b.x, x, 'barrel x'); near(b.z, z, 'barrel z'); ok(!!(b.p && b.p.tilt) === !!t, 'barrel tilt ' + i); });
+  const crates = [[-14.6, -4.0, 0], [-14.55, -4.0, 0.4, 1], [-14.2, -4.05, 0.1], [19.9, -4.0, 0.2], [26.0, -4.0, -0.15], [26.0, -4.02, 0.3, 1], [6.5, -3.95, 0.5]];
+  ok(by('lcrate').length === 7, 'lane: 7 crates'); crates.forEach(([x, z, r, up], i) => { const c = by('lcrate')[i]; near(c.x, x, 'crate x'); near(c.z, z, 'crate z'); ok(Math.abs(c.ry * Math.PI / 180 - r) < 1e-5, 'crate ry ' + i); ok(!!(c.p && c.p.up) === !!up, 'crate up ' + i); });
+  const hc = by('handcart')[0]; near(hc.x, 12, 'cart x'); near(hc.z, -4.05, 'cart z'); ok(Math.abs(hc.ry * Math.PI / 180 - 0.35) < 1e-5, 'cart ry');
+  const lan = [[-13.5, -1, 1], [-6, 1, 0], [2.9, -1, 1], [8.2, 1, 1], [17.5, -1, 0], [21.5, 1, 1], [26.2, -1, 1]];
+  ok(by('lantern').length === 7, 'lane: 7 lanterns'); lan.forEach(([x, side, lit], i) => { const l = by('lantern')[i]; near(l.x, x, 'lantern x'); ok(l.p.side === side, 'lantern side ' + i); ok((l.p.lit !== false) === !!lit, 'lantern lit ' + i); });
+  ok(by('lantern').filter(l => l.p.lit !== false).length === 5, 'lane: 5 lit lanterns');
+  const lit = by('litterLane'), k = t => lit.filter(q => (q.p.kind || 'cluster') === t);
+  ok(k('cluster').length === 18 && k('hard').length === 10 && k('heap').length === 1 && k('trail').length === 4, 'lane: litter counts 18/10/1/4');
+  ok(k('cluster').filter(q => q.p.jit).length === 11, 'lane: 11 jittered clusters (the xs row)');
+  near(k('heap')[0].x, 13.5, 'heap x'); near(k('heap')[0].z, -1.18, 'heap z');
+  [[-2.0, -12, 1], [-2.6, 20, -1], [-2.0, 1, 1], [-2.6, 9, -1]].forEach(([tz, tx, d], i) => { const t = k('trail')[i]; near(t.z, tz, 'trail z'); near(t.x, tx, 'trail x'); ok((t.p.dir || 1) === d, 'trail dir ' + i); });
+  const w = L.strings.filter(q => q.type === 'washLine'); ok(w.length === 2, 'lane: 2 washing lines');
+  near(w[0].a[0], 16.6, 'wash a'); near(w[1].b[0], -8.2, 'wash b'); near(w[1].p.phase, 2.1, 'wash phase');
+  near(L.npc.stranger.x, 25.6, 'stranger x'); near(L.npc.stranger.z, -2.6, 'stranger z'); near(L.npc.stranger.h * Math.PI / 180, -Math.PI / 2, 'stranger h');
+  ok(L.paths.passerby.pts.length === 2 && L.paths.passerby.pts[0][0] === 19.5 && L.paths.passerby.pts[0][1] === -4 && L.paths.passerby.pts[1][1] === -0.8, 'lane: passer-by path');
+  near(L.anchors.stash.x, 27.9, 'stash x'); near(L.anchors.stash.z, -4.6 + 1.35, 'stash z');
+  // a prop moved into the street gets its box (and one against the wall still has none)
+  const moved = deriveArea({ ...LJ, props: LJ.props.map(q => q.id === 'prop.lbarrel.b08' ? { ...q, x: 2.0, z: -2.3 } : q) }, RULES.lane);
+  ok(moved.propColliders.length === 1, 'lane: a barrel moved into the street gets a collider'); const mc = moved.propColliders[0]; near(mc.x0, 1.68, 'moved x0'); near(mc.z1, -1.98, 'moved z1'); near(mc.y1, 0.8, 'moved h');
+}
 console.log(fails ? `stage_rules_test: ${fails} FAIL` : 'stage_rules_test: all PASS');
 process.exit(fails ? 1 : 0);

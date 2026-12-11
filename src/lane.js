@@ -11,6 +11,7 @@ import { buildClutter } from './clutter.js';
 import * as SN from './snow.js';
 import { FONT, fitFont } from './fonts.js';
 import { VIA_H, VIA_DECK, LANE_Z } from './stageconst.js';
+import { LANE } from './stagedata.js';
 export { LANE_Z };
 
 function shopWindow(goods) {   // 512x320 painted goods, native resolution, no bars (bars are geometry)
@@ -565,8 +566,9 @@ export function buildLane(scene, colliders) {
     g.fillRect(48 + (f ? 7 : -7), 196, 11, 56); g.fillRect(70 + (f ? -7 : 7), 196, 11, 56);
     g.fillRect(92, 130, 26, 17); g.lineWidth = 3; g.strokeStyle = '#060506'; g.beginPath(); g.arc(105, 130, 10, Math.PI, 0); g.stroke(); g.restore(); } });
   walkTex.repeat.set(0.5, 1);
+  const PB = LANE.paths.passerby.pts;   // data: path.passerby (from, to); the timing stays here
   const walkG = new THREE.PlaneGeometry(0.55, 1.62); walkG.translate(0, 0.81, 0);
-  const walker = new THREE.Mesh(walkG, new THREE.MeshBasicMaterial({ map: walkTex, transparent: true, depthWrite: false })); walker.position.set(19.5, 0, -4.0); walker.name = 'passerby'; walker.visible = false; walker.frustumCulled = false;
+  const walker = new THREE.Mesh(walkG, new THREE.MeshBasicMaterial({ map: walkTex, transparent: true, depthWrite: false })); walker.position.set(PB[0][0], 0, PB[0][1]); walker.name = 'passerby'; walker.visible = false; walker.frustumCulled = false;
   walker.onBeforeRender = (r, sc, cam) => { walker.rotation.y = Math.atan2(cam.position.x - walker.position.x, cam.position.z - walker.position.z); walker.updateMatrixWorld(); };
   scene.add(walker);
   let tStart = -1;   // wall clock, counted from the moment play begins
@@ -575,13 +577,13 @@ export function buildLane(scene, colliders) {
     const tw = performance.now() / 1000; smokeMat.uniforms.uTime.value = tw;
     for (const sl of sils) sl.m.position.x = sl.x0 + 0.06 * Math.sin(tw * 2 * Math.PI / 9 + sl.ph);
     const u = (((playClock() - 4) % 41) + 41) % 41;   // crosses 0-7 s, pauses 7-9, returns 9-16, then waits 25 s
-    walker.visible = u < 16; if (u < 16) { walker.position.z = u < 7 ? -4.0 + 3.2 * u / 7 : u < 9 ? -0.8 : -0.8 - 3.2 * (u - 9) / 7; walkTex.offset.x = (u < 7 || u > 9) && Math.floor(tw / 0.45) % 2 ? 0.5 : 0; }
+    walker.visible = u < 16; if (u < 16) { const f = u < 7 ? u / 7 : u < 9 ? 1 : 1 - (u - 9) / 7; walker.position.x = PB[0][0] + (PB[1][0] - PB[0][0]) * f; walker.position.z = PB[0][1] + (PB[1][1] - PB[0][1]) * f; walkTex.offset.x = (u < 7 || u > 9) && Math.floor(tw / 0.45) % 2 ? 0.5 : 0; }
     requestAnimationFrame(tickLane);
   };
   requestAnimationFrame(tickLane);
 
   // ---------- the man at the end of the lane ----------
-  const stranger = new THREE.Group(); stranger.position.set(25.6, 0, -2.6); stranger.rotation.y = -Math.PI / 2; scene.add(stranger);
+  const stranger = new THREE.Group(); stranger.position.set(LANE.npc.stranger.x, 0, LANE.npc.stranger.z); stranger.rotation.y = LANE.npc.stranger.h * Math.PI / 180; scene.add(stranger);   // data: npc.stranger
   const coatM = L({ color: 0x070708 });
   const coat = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.42, 1.55, 8), coatM); coat.position.y = 0.78; stranger.add(coat);
   const cape = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.38, 0.5, 8), coatM); cape.position.y = 1.4; stranger.add(cape);

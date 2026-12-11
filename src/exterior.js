@@ -10,6 +10,7 @@ import * as SN from './snow.js';
 import { winAtlas, winUV, winCell, hearthFlicker } from './winatlas.js';
 import { buildLane, roundSign, policeNotice } from './lane.js';
 import { LANE_Z, FZ, START } from './stageconst.js';
+import { LANE } from './stagedata.js';
 export { START };   // one source: src/stageconst.js
 export const ROOF_Y = 6.4, RIDGE_Y = 8.4, RIDGE_Z = 5.5;
 export const roofY = (z) => z < RIDGE_Z ? ROOF_Y + z / RIDGE_Z * (RIDGE_Y - ROOF_Y) : RIDGE_Y - (z - RIDGE_Z) / (11 - RIDGE_Z) * (RIDGE_Y - ROOF_Y);
@@ -128,7 +129,9 @@ export function buildExterior(scene, colliders, interact) {
 
   // ---------- A1 ground ----------
   // lit lantern positions (x, z of the lamp head): warm pools are baked into road + flag colour
-  const lanterns = [[-13.5, -1, 1], [-6, 1, 0], [2.9, -1, 1], [8.2, 1, 1], [17.5, -1, 0], [21.5, 1, 1], [26.2, -1, 1]];
+  // data: stage/lane.blend (prop.lantern.*): [x, side, lit]; the wall of `side` fixes z. The count of LIT ones is the PointLight count (fixed at 5 by the exporter)
+  const lanterns = LANE.byType('lantern').map((it) => [it.x, it.p && it.p.side !== undefined ? it.p.side : 1, it.p && it.p.lit === false ? 0 : 1]);
+  const nLit = lanterns.filter((l) => l[2]).length;
   const lampXZ = lanterns.map(([x, side]) => [x, side > 0 ? Fz - 0.55 : LANE_Z + 0.75 + 0.55]);
   const litXZ = lampXZ.filter((_, i) => lanterns[i][2]);
   const pool = (x, z) => { let g = 0; for (const [lx, lz] of litXZ) { const d2 = (x - lx) ** 2 + (z - lz) ** 2; g += Math.exp(-d2 / 2.56); } return Math.min(g, 1.4); };
@@ -475,7 +478,8 @@ float rvn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh2(
   ladderHit.userData.action = 'ladder'; ladderHit.userData.label = '梯子'; interact.push(ladderHit);
   // the chimney-sweep's stash at the dead end of the lane (north wall, by the church gate): a ladder leaning on the wall, brushes, a sooty bucket, a sack
   const stash = new THREE.Group(); scene.add(stash);
-  { const sx = 27.9, sz = LANE_Z + 1.35, len = 4.4, top = { y: 4.1, z: LANE_Z + 0.12 };
+  LANE.propColliders.forEach((k) => colliders.push({ ...k }));   // lane props moved into the street (the wall band gives the legacy ones none)
+  { const sx = LANE.anchors.stash.x, sz = LANE.anchors.stash.z, len = 4.4, top = { y: 4.1, z: LANE_Z + 0.12 };
     const m = new THREE.Mesh(ladderGeo(len), L({ color: 0x6a5038 })); m.position.set(sx, 0, sz); m.rotation.x = Math.atan2(top.z - sz, top.y); m.rotation.z = 0.05; stash.add(m);
     const soot = L({ color: 0x1c1a18 }), wood = L({ color: 0x5a4430 });
     const bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.16, 0.34, 10), soot); bucket.position.set(sx + 0.9, 0.17, sz + 0.1); stash.add(bucket);
@@ -498,16 +502,16 @@ float rvn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh2(
     fr.push(new THREE.CylinderGeometry(0.03, 0.2, 0.1, 4).rotateY(Math.PI / 4).translate(0, 0.23, 0), new THREE.CylinderGeometry(0.12, 0.08, 0.04, 4).rotateY(Math.PI / 4).translate(0, -0.2, 0), new THREE.SphereGeometry(0.03, 6, 5).translate(0, 0.3, 0), new THREE.TorusGeometry(0.025, 0.006, 5, 8).translate(0, 0.35, 0), BG(0.12, 0.2, 0.03).translate(0, 0.1, -0.55));
     [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([sx, sz]) => fr.push(rod(V(sx * 0.113, 0.18, sz * 0.113), V(sx * 0.078, -0.18, sz * 0.078), 0.008, 4)));
     [[V(0, 0.05, -0.55), V(0, 0.2, -0.5), V(0, 0.4, -0.36), V(0, 0.46, -0.16), V(0, 0.4, -0.04), V(0, 0.35, 0)], [V(0, 0.0, -0.55), V(0, -0.12, -0.45), V(0, -0.1, -0.35), V(0, -0.04, -0.34)]].forEach(p => fr.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p), 16, 0.012, 5)));
-    const ironI = new THREE.InstancedMesh(mergeGeometries(fr.map(g => g.index ? g : g.toNonIndexed()).map(g => g.index ? g : (g.setIndex([...Array(g.attributes.position.count).keys()]), g))), L({ color: 0x0f0f0f }), 7);
-    const glI = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.15, 0.105, 0.34, 4).rotateY(Math.PI / 4), B({ color: 0xffd28a }), 7);
-    const maI = new THREE.InstancedMesh(new THREE.SphereGeometry(0.045, 6, 5), B({ color: 0xfff4d8 }), 7), m4 = new THREE.Matrix4();
-    const reflI = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.25, 1.6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: streak, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.35, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 5); let nRef = 0;
+    const ironI = new THREE.InstancedMesh(mergeGeometries(fr.map(g => g.index ? g : g.toNonIndexed()).map(g => g.index ? g : (g.setIndex([...Array(g.attributes.position.count).keys()]), g))), L({ color: 0x0f0f0f }), lanterns.length);
+    const glI = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.15, 0.105, 0.34, 4).rotateY(Math.PI / 4), B({ color: 0xffd28a }), lanterns.length);
+    const maI = new THREE.InstancedMesh(new THREE.SphereGeometry(0.045, 6, 5), B({ color: 0xfff4d8 }), lanterns.length), m4 = new THREE.Matrix4();
+    const reflI = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.25, 1.6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: streak, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.35, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), Math.max(1, nLit)); let nRef = 0;
     // faint light cone in the fog under every lit lantern: one instanced open cone, additive, soft edges (fresnel) and a fade toward the ground and toward the eye
     const coneM = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false,
       uniforms: { uT: { value: 0 } },
       vertexShader: 'varying float vH;varying vec3 vN;varying vec3 vV;void main(){vH=-position.y/3.;vec4 wp=modelMatrix*instanceMatrix*vec4(position,1.);vN=normalize(mat3(modelMatrix)*mat3(instanceMatrix)*normal);vV=cameraPosition-wp.xyz;gl_Position=projectionMatrix*viewMatrix*wp;}',
       fragmentShader: 'uniform float uT;varying float vH;varying vec3 vN;varying vec3 vV;void main(){float dv=length(vV);float f=pow(abs(dot(normalize(vN),vV/dv)),1.6);float a=f*(1.-vH*.75)*smoothstep(.0,.12,vH)*smoothstep(.5,2.5,dv)*(1.-smoothstep(5.,14.,dv))*(.9+.1*sin(uT*7.+vH*3.));gl_FragColor=vec4(vec3(1.,.7,.36)*a*.075,1.);}' });
-    const coneI = new THREE.InstancedMesh(new THREE.ConeGeometry(2.1, 3.0, 20, 1, true).translate(0, -1.5, 0), coneM, 7); let nCone = 0;
+    const coneI = new THREE.InstancedMesh(new THREE.ConeGeometry(2.1, 3.0, 20, 1, true).translate(0, -1.5, 0), coneM, Math.max(1, nLit)); let nCone = 0;
     coneI.renderOrder = 3; coneI.onBeforeRender = () => { coneM.uniforms.uT.value = performance.now() / 1000; };
     lanterns.forEach(([x, side, light], i) => {
       const wz = side > 0 ? Fz : LANE_Z + 0.75, out = side > 0 ? -0.55 : 0.55, y = 3.1;

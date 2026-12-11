@@ -3,7 +3,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { pbr, metricBox } from './pbr.js';
-import { tex, rnd } from './textures.js';
+import { tex, rnd, rndRegion } from './textures.js';
+import { LANE } from './stagedata.js';
 import { FONT, fitFont } from './fonts.js';
 
 const L = (o) => new THREE.MeshLambertMaterial(o);
@@ -18,7 +19,12 @@ function instanced(geo, mat, mats, colors) {
   im.instanceMatrix.needsUpdate = true; im.frustumCulled = false; return im;
 }
 
-export function buildClutter(scene) {
+// The number of rnd() draws of the legacy layout (counted once under ?debug via window.__rndK.clutter): rndRegion() restores the global stream to "start + K" afterwards,
+// so editing the lane layout in Blender never shifts the textures and snow ridges built after it.
+const K_CLUTTER = 3941;
+export function buildClutter(scene) { return rndRegion('clutter', K_CLUTTER, () => buildClutterBody(scene)); }
+const D2R = Math.PI / 180, byType = (t) => LANE.byType(t), pp = (it, k, d) => (it.p && it.p[k] !== undefined ? it.p[k] : d);
+function buildClutterBody(scene) {
   const add = (o) => { scene.add(o); return o; };
   const planks = pbr('weathered_planks', { tile: 0.6, tint: 0x6a5a4a });
 
@@ -26,7 +32,7 @@ export function buildClutter(scene) {
   const prof = []; for (let i = 0; i <= 8; i++) { const t = i / 8; prof.push(new THREE.Vector2(0.27 + 0.045 * Math.sin(t * Math.PI), t * 0.8)); }
   const barrelG = new THREE.LatheGeometry(prof, 12);
   const barrelHoops = merge([0.08, 0.28, 0.52, 0.72].map((y) => { const r = 0.27 + 0.045 * Math.sin(y / 0.8 * Math.PI) + 0.008; const t = new THREE.TorusGeometry(r, 0.012, 4, 12); t.rotateX(Math.PI / 2); t.translate(0, y, 0); return t; }));
-  const barrelsAt = [[-12.1, -4.0], [-11.45, -3.97], [-11.8, -4.05, 1], [0.6, -4.0], [1.25, -3.98], [10.4, -4.0], [24.6, -4.0], [-0.1, -0.3], [19.5, -4.0]];
+  const barrelsAt = byType('lbarrel').map((it) => [it.x, it.z, pp(it, 'tilt', false)]);   // data: stage/lane.blend (prop.lbarrel.*)
   const bm = barrelsAt.map(([x, z, tilt]) => tilt ? M4(x, 0.27, z, Math.PI / 2, 0, rr(0, 3)) : M4(x, 0, z, 0, rr(0, 6)));
   add(instanced(barrelG, L({ color: 0x4a3420 }), bm)); add(instanced(barrelHoops, L({ color: 0x15130f }), bm));
 
@@ -37,8 +43,7 @@ export function buildClutter(scene) {
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) pl(0.04, 0.4, 0.04, sx * 0.23, 0.2, sz * 0.18);
   pl(0.46, 0.02, 0.36, 0, 0.01, 0);
   const crateG = merge(crateParts);
-  const cm = [[-14.6, -4.0, 0], [-14.55, -4.0, 0.4, 1], [-14.2, -4.05, 0.1], [19.9, -4.0, 0.2], [26.0, -4.0, -0.15], [26.0, -4.02, 0.3, 1], [6.5, -3.95, 0.5]]
-    .map(([x, z, r, up]) => M4(x, up ? 0.4 : 0, z, 0, r));
+  const cm = byType('lcrate').map((it) => M4(it.x, pp(it, 'up', false) ? 0.4 : 0, it.z, 0, (it.ry || 0) * D2R));
   add(instanced(crateG, planks, cm));
 
   // ---- handcart tipped against the stone wall ----
@@ -49,7 +54,8 @@ export function buildClutter(scene) {
   const wheelParts = [new THREE.TorusGeometry(0.2, 0.025, 5, 16)]; for (let k = 0; k < 8; k++) { const s = new THREE.BoxGeometry(0.02, 0.4, 0.02); s.rotateZ(k * Math.PI / 8); wheelParts.push(s); }
   const hub = new THREE.CylinderGeometry(0.04, 0.04, 0.06, 6); hub.rotateX(Math.PI / 2); wheelParts.push(hub);
   const wheelG = merge(wheelParts);
-  const cartGrp = new THREE.Group(); cartGrp.position.set(12.0, 0, -4.05); cartGrp.rotation.set(0, 0.35, 0.0);
+  const cart0 = byType('handcart')[0] || { x: 12.0, z: -4.05, ry: 0.35 / D2R };
+  const cartGrp = new THREE.Group(); cartGrp.position.set(cart0.x, 0, cart0.z); cartGrp.rotation.set(0, (cart0.ry || 0) * D2R, 0.0);
   const body = new THREE.Group(); body.rotation.z = 0.35; body.position.set(-0.5, 0.0, 0); // shafts down, tipped
   body.add(new THREE.Mesh(cartG, planks));
   for (const z of [-0.4, 0.4]) { const w = new THREE.Mesh(wheelG, L({ color: 0x2a1e14 })); w.position.set(0, 0.25, z); body.add(w); }
@@ -106,18 +112,16 @@ export function buildClutter(scene) {
     cm.onBeforeRender = () => { swing.rotation.x = 0.026 * Math.sin(performance.now() * 0.0011 + phase); };
     swing.add(cm);
   };
-  hangLine(new THREE.Vector3(16.6, 4.3, -0.4), new THREE.Vector3(17.2, 3.9, -3.2), 0);
-  hangLine(new THREE.Vector3(-8.8, 3.7, -0.4), new THREE.Vector3(-8.2, 3.3, -3.2), 2.1);
+  for (const w of LANE.strings.filter((q) => q.type === 'washLine')) hangLine(new THREE.Vector3(...w.a), new THREE.Vector3(...w.b), pp(w, 'phase', 0));
 
   // ---- litter in the camera lines: dung, straw, crumpled paper, glass, ash ----
-  const xs = [-14, -11, -7.5, -4, 0.5, 3, 6, 9.5, 13.4, 16, 20];
-  const clusters = []; xs.forEach((x, i) => { clusters.push([x + rr(-0.3, 0.3), i % 2 ? -1.2 : -3.45]); if (i % 3 === 0) clusters.push([x + 1.2, i % 2 ? -3.45 : -1.2]); });
-  clusters.push([-6.4, -1.2], [-5.0, -3.45], [-8.3, -3.45]);
+  const litter = byType('litterLane'), kindOf = (it) => pp(it, 'kind', 'cluster');
+  const clusters = litter.filter((it) => kindOf(it) === 'cluster').map((it) => [it.x + (pp(it, 'jit', false) ? rr(-0.3, 0.3) : 0), it.z]);   // jit: the legacy xs row keeps its +-0.3 m jitter draw
   const each = (fn) => clusters.forEach(([cx, cz], ci) => fn(cx, cz, ci));
   const dung = [], dungC = [];
   each((cx, cz) => { const n = 5 + Math.floor(rr(0, 5)); for (let i = 0; i < n; i++) { const x = cx + rr(-0.55, 0.55), z = cz + rr(-0.14, 0.14), sz = rr(0.035, 0.05); dung.push(M4(x, groundY(z) + sz * 0.3, z, 0, rr(0, 6), 0, sz, sz * 0.45, sz * rr(0.9, 1.3))); dungC.push(new THREE.Color().setHSL(0.08, 0.35, rr(0.07, 0.14), THREE.SRGBColorSpace)); } });
   // hard-placed litter in named camera frustums: [x, z(or null=road y), kind mix]
-  const hard = [[-3.0, -2.9], [-4.5, -3.6], [-2.0, -1.25], [-16.5, -2.6], [-15.5, -3.7], [-14.5, -1.9], [16.5, -3.7], [17.0, -1.3], [15.5, -2.7], [1.5, -1.2]];
+  const hard = litter.filter((it) => kindOf(it) === 'hard').map((it) => [it.x, it.z]);
   const hardPaper = [], hardStraw = [];
   hard.forEach(([hx, hz], hi) => {
     const gy = groundY(hz);
@@ -126,10 +130,11 @@ export function buildClutter(scene) {
     if (hi % 3 !== 2) hardStraw.push(M4(hx + rr(-0.2, 0.2), gy + 0.022, hz + rr(-0.1, 0.1), 0, rr(0, 6), 0, rr(0.6, 0.9), 1, rr(0.6, 0.9)));
   });
   // pub step heap
-  for (let i = 0; i < 9; i++) { const x = 13.5 + rr(-0.3, 0.3), z = -1.18 + rr(-0.1, 0.1), sz = rr(0.04, 0.06); dung.push(M4(x, groundY(z) + sz * 0.3 + (i > 5 ? 0.03 : 0), z, 0, rr(0, 6), 0, sz, sz * 0.5, sz)); dungC.push(new THREE.Color().setHSL(0.08, 0.35, rr(0.07, 0.14), THREE.SRGBColorSpace)); }
+  const heap = litter.find((it) => kindOf(it) === 'heap');
+  if (heap) for (let i = 0; i < 9; i++) { const x = heap.x + rr(-0.3, 0.3), z = heap.z + rr(-0.1, 0.1), sz = rr(0.04, 0.06); dung.push(M4(x, groundY(z) + sz * 0.3 + (i > 5 ? 0.03 : 0), z, 0, rr(0, 6), 0, sz, sz * 0.5, sz)); dungC.push(new THREE.Color().setHSL(0.08, 0.35, rr(0.07, 0.14), THREE.SRGBColorSpace)); }
   // C4: four dung trails along the wheel tracks, pats tapering out, with straw trodden in
   const trailStraw = [];
-  [[-2.0, -12, 1], [-2.6, 20, -1], [-2.0, 1, 1], [-2.6, 9, -1]].forEach(([tz, tx, dir]) => {
+  litter.filter((it) => kindOf(it) === 'trail').map((it) => [it.z, it.x, pp(it, 'dir', 1)]).forEach(([tz, tx, dir]) => {
     const n = 10 + Math.floor(rr(0, 8)); let x = tx;
     for (let i = 0; i < n; i++) {
       const f = 1 - i / n, base = 0.04 + 0.06 * f * rr(0.7, 1.1), z = tz + rr(-0.15, 0.15) * (1 + (1 - f)), sc = base * rr(0.6, 1.4);
@@ -148,10 +153,10 @@ export function buildClutter(scene) {
   add(instanced(new THREE.CircleGeometry(1, 8), L({ color: 0x2a2826 }), ash));
   const strawT = tex(64, 64, (g, w, h) => { g.strokeStyle = '#8a7038'; g.lineWidth = 1.5; for (let i = 0; i < 16; i++) { g.beginPath(); const x = rnd() * w, y = rnd() * h, an = rnd() * 6.3, l = 10 + rnd() * 14; g.moveTo(x, y); g.lineTo(x + Math.cos(an) * l, y + Math.sin(an) * l); g.stroke(); } });
   const straw = []; each((cx, cz) => { const n = 3 + Math.floor(rr(0, 3)); for (let i = 0; i < n; i++) { const z = cz + rr(-0.15, 0.15); straw.push(M4(cx + rr(-0.5, 0.5), groundY(z) + 0.02, z, 0, rr(0, 6), 0, rr(0.3, 0.45), 1, rr(0.3, 0.45))); } });
-  for (let i = 0; i < 4; i++) straw.push(M4(13.5 + rr(-0.4, 0.4), 0.145, -1.18 + rr(-0.1, 0.1), 0, rr(0, 6), 0, 0.45, 1, 0.45));
+  if (heap) for (let i = 0; i < 4; i++) straw.push(M4(heap.x + rr(-0.4, 0.4), 0.145, heap.z + rr(-0.1, 0.1), 0, rr(0, 6), 0, 0.45, 1, 0.45));
   const strawG = merge([new THREE.PlaneGeometry(1, 0.4).rotateX(-Math.PI / 2).rotateX(0.0), new THREE.PlaneGeometry(1, 0.4).rotateX(-Math.PI / 2).rotateZ(0.5).translate(0, 0.012, 0)]);
   add(instanced(strawG, L({ map: strawT, alphaTest: 0.4, side: THREE.DoubleSide }), [...straw, ...hardStraw, ...trailStraw]));
-  const glassM = []; [2, 6].forEach((ci) => { const [cx, cz] = clusters[ci]; for (let i = 0; i < 4; i++) { const z = cz + rr(-0.1, 0.1); glassM.push(M4(cx + rr(-0.3, 0.3), groundY(z) + 0.006, z, -Math.PI / 2 + rr(-0.2, 0.2), 0, rr(0, 6), 0.025, 0.025, 1)); } });
+  const glassM = []; [2, 6].forEach((ci) => { if (!clusters[ci]) return; const [cx, cz] = clusters[ci]; for (let i = 0; i < 4; i++) { const z = cz + rr(-0.1, 0.1); glassM.push(M4(cx + rr(-0.3, 0.3), groundY(z) + 0.006, z, -Math.PI / 2 + rr(-0.2, 0.2), 0, rr(0, 6), 0.025, 0.025, 1)); } });
   add(instanced(new THREE.CircleGeometry(1, 3), new THREE.MeshLambertMaterial({ color: 0x8aa0a0, emissive: 0x1a2428, side: THREE.DoubleSide }), glassM));
   const paperT = tex(64, 64, (g, w, h) => { g.fillStyle = '#8a8270'; g.fillRect(0, 0, w, h); g.fillStyle = '#2a2418'; for (let y = 6; y < h; y += 5) g.fillRect(6, y, w - 12 - (y % 3) * 9, 1.5); });
   const crumple = new THREE.PlaneGeometry(1, 1, 4, 4).rotateX(-Math.PI / 2); { const pp = crumple.attributes.position; for (let i = 0; i < pp.count; i++) pp.setY(i, (rnd() - 0.5) * 0.08); crumple.computeVertexNormals(); }

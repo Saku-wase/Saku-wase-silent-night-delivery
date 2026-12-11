@@ -1,12 +1,44 @@
-# stage/ : Blender で編集する市場跡（market ruin）のレイアウト
+# stage/ : Blender で編集するステージ（エリアごとの .blend）のレイアウト
 
-`stage/market.blend` が正（source of truth）です。ゲームが読むのは、そこから書き出した `src/stage/market.json` です。
+エリアごとに `stage/<エリア名>.blend` が1つあり、それが正（source of truth）です。ゲームが読むのは、そこから書き出した `src/stage/<エリア名>.json` です。
 当たり判定（collider）と隠れ判定（cover）は、物の位置から自動で作られます。
+
+## エリア一覧
+
+| ファイル | 場所 | 動かせるもの | 消してはいけない名前 |
+|---|---|---|---|
+| `stage/market.blend` | 市場跡（チュートリアルの1つ目） | 屋台、荷車、木箱、樽、ガス灯、紐、酔っぱらいと巡回路、手押し車、隠れ樽 | `tut.barrow` `tut.barrel` `npc.tut_start` `npc.drunk_post` `path.drunk_wander` |
+| `stage/lane.blend` | 路地（アーチから家の前の通りまで） | 樽、木箱、手押し車、ゴミ・藁・フンの山、壁のガス灯、洗濯紐、通りがかりの女性、黒ずくめの男、煙突掃除の梯子置き場 | `npc.stranger` `path.passerby` `anchor.stash` |
+
+- 両方を同時に開くことはできますが、**同じ `.blend` を二人で同時に編集することはできません**（下の「注意」を参照）。別々のエリアなら、同時に編集して大丈夫です。
+- どのエリアも書き出しの操作は同じです。`.blend` を開いて、Scripting タブの `stage_export_run.py` を実行するだけです（エリアはファイル名から自動で決まります）。
+
+## lane.blend の開き方（路地）
+
+1. Blender 4.5 LTS で `stage/lane.blend` を開きます（File > Open）。
+2. テンキーの `7` で真上から見ます。東（ゲームの奥）が右です。
+3. アウトライナーのコレクション：
+   - `20_props`：樽（`lbarrel`）、木箱（`lcrate`）、手押し車（`handcart`）。
+   - `22_litter`：ゴミ・藁・フンの山（`litterLane`）。`kind` で種類が決まります（cluster / hard / heap / trail）。
+   - `23_lamps`：壁のガス灯（`lantern`）。
+   - `30_strings`：洗濯紐（`washLine`）。`Tab` で両端の点を動かします。`phase` は揺れの位相です。
+   - `40_npc`：黒ずくめの男（`npc.stranger`）と、通りがかりの女性の道（`path.passerby`、2点だけ）。
+   - `45_anchors`：煙突掃除の梯子置き場（`anchor.stash`）。
+   - `90_reference`（灰色）：通り、車道、店の列、アーチ、スタート位置の目印。触れません。
+4. 動かし方は市場跡と同じです（`G` 移動、`R` `Z` 回転）。次のルールだけ覚えてください。
+   - **ガス灯は壁に付いています。** 通りの北側（奥）か南側（家側）のどちらの壁に近いかで側が決まり、壁の位置に自動で吸着します（0.3 m 以上離れていると警告が出ます）。`lit` を 0 にすると灯りが消えます。
+   - **灯りの数は5つのまま** です。点灯しているガス灯がちょうど5つでないと、書き出しがエラーになります（本物のライトの数が変わると、ゲーム全体の描画が重くなるためです）。増やしたいときは `lit = 0` の灯りを足してください。
+   - **壁際の物には当たり判定がありません**（もともと店の壁・家の壁に当たり判定があるため）。通りの真ん中へ動かすと、自動で当たり判定が付きます。ゴミ山やガス灯は、どこに置いても当たり判定はありません。
+   - 樽の向き・ゴミの向きはゲームがランダムに決めるので、回転は効きません。木箱と手押し車は回転が効きます。
+   - 樽、木箱、ガス灯、ゴミの山は、それぞれ最低1つは残してください（0個になると書き出しがエラーになります）。
+   - 通りがかりの女性 `path.passerby` は2点（出発点と折り返し点）です。男 `npc.stranger` は x が 18.5 以上の場所に置いてください（x 10.5 を過ぎると消える仕組みのため）。
+   - ゴミ山を足したり動かしたりすると、その山の細かい散らばり方（乱数）だけが変わります。ほかの場所の見た目は変わりません。
+5. 書き出しと push は下の「書き出しと push」と同じです（`git add stage/lane.blend src/stage/lane.json`）。
 
 ## 準備（最初の1回だけ）
 
 - **Blender 4.5 LTS** を入れます。バージョンは `tools/stage_bpy_version` に書いてあります（4.5.x）。違うバージョンで保存すると、エージェント側で開けなくなることがあります。
-- リポジトリを pull して、`stage/market.blend` を Blender で開きます（File > Open）。
+- リポジトリを pull して、編集したいエリアの `.blend`（`stage/market.blend` か `stage/lane.blend`）を Blender で開きます（File > Open）。
 
 ## 画面の見方
 
@@ -46,11 +78,11 @@
 
 ## 書き出しと push
 
-1. 上のタブの **Scripting** を開き、テキスト `stage_export_run.py` を選んで ▶（Run Script）を押します。これで保存と書き出しが一度に行われ、`src/stage/market.json` が更新されます。エラーがあると、下の Info 欄（またはシステムコンソール）に理由が出ます。
+1. 上のタブの **Scripting** を開き、テキスト `stage_export_run.py` を選んで ▶（Run Script）を押します。これで保存と書き出しが一度に行われ、`src/stage/<エリア名>.json` が更新されます。エラーがあると、下の Info 欄（またはシステムコンソール）に理由が出ます。
 2. ターミナル（または GitHub Desktop）で、次を実行します。
    ```
    git checkout -b claude/stage-<内容>
-   git add stage/market.blend src/stage/market.json
+   git add stage/<エリア名>.blend src/stage/<エリア名>.json
    git commit -m "Stage: <変えたこと>"
    git push -u origin HEAD
    ```
@@ -58,12 +90,17 @@
 
 ## 注意
 
-- `.blend` は同時に二人が編集すると統合できません。編集を始める前に、PR に `stage-blend` ラベルが付いた作業が残っていないか確認してください（Claude に聞けば確認します）。
+- `.blend` は同時に二人が編集すると統合できません。ロックはファイルごとです：PR に `stage-blend:<エリア名>`（例 `stage-blend:lane`）のラベルを付け、同じラベルの作業が残っていないか、編集を始める前に確認してください（Claude に聞けば確認します）。別のエリアなら同時に編集できます。
 - 書き出しを忘れて `.blend` だけを push すると、検査（`npm run stage:check`）で止まります。
-- 壊してしまったときは `git checkout -- stage/market.blend src/stage/market.json` で元に戻せます。
+- 壊してしまったときは `git checkout -- stage/<エリア名>.blend src/stage/<エリア名>.json` で元に戻せます。
 
 ## 開発者向けメモ（エージェント用）
 
-- Blender なしで検査：`npm run stage:check:fast`。bpy があれば `npm run stage:check`（.blend と JSON の完全一致まで見ます）。
+- エリアの一覧は `tools/stage_areas.json`（レジストリ）。`--area` で選びます。`npm run stage:export` は、JSON と食い違っている `.blend` だけを全エリアから探して書き出します。
+- 共通の定数（道幅、高架の高さ、アーチ位置、レーンの壁の位置、スタート位置）は `src/stageconst.js` の1か所です。Blender からは動かせません。`node tools/stage_refs.mjs` が、そこから `tools/stage_refs.json`（`90_reference` の元）と `src/stage/rules.json`（壁際は当たり判定なし、など）を作ります。
+- 乱数：`src/textures.js` の `rndRegion(名前, K, fn)` が、データ駆動の部分（ゴミなど）の乱数の消費数を K 回に固定します。レイアウトを変えても、その後に作られるテクスチャは変わりません（`?debug` で K と実際の回数をログに出します）。
+- 横断検査：`node tools/stage_lint.mjs`（スタート位置やアーチの通り道を当たり判定がふさいでいないか、など）。
+- ラウンドトリップ試験：`bash tools/stage_roundtrip_test.sh lane 5180`。
+- Blender なしで検査：`npm run stage:check:fast`。bpy があれば `npm run stage:check`（全エリアの .blend と JSON の完全一致まで見ます）。
 - bpy は `npm run stage:env`（uv で `bpy==4.5.17`、Python 3.11、約1 GB）。`BLENDER=/path/to/blender` を設定するとそのバイナリを使います。
-- 作り直し：`npm run stage:bootstrap`（JSON から .blend を生成）。`.blend` が衝突したら、手でマージせず JSON から作り直して書き出してください。
+- 作り直し：`npm run stage:bootstrap -- --area lane`（JSON から .blend を生成。市場跡は `--area market`）。`.blend` が衝突したら、手でマージせず JSON から作り直して書き出してください。

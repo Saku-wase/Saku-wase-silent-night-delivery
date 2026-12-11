@@ -40,7 +40,7 @@ def build(area, cfg, J, out):
         o = bpy.data.objects.new(it['id'], proxy_mesh(t, p))
         place(o, it['x'], it.get('y', 0), it['z'], it.get('ry', 0), coll)
         o.color = COLORS['unlit' if t == 'lantern' and p.get('lit', True) is False else t]
-        d = {'type': t, **p}
+        d = {'type': t, **{k: v for k, v in p.items() if not (t == 'lantern' and k == 'side')}}   # a lantern's side is derived from its z
         if t == 'litterLane':
             d['kind'] = p.get('kind', 'cluster')
         if 'col' in it:

@@ -5,7 +5,8 @@ import sys
 import numpy as np
 from PIL import Image
 d, a, b = sys.argv[1:4]
-for v in ['mk_south', 'mk_nw', 'mk_east', 'mk_north']:
+views = ['ln_west', 'ln_mid', 'ln_east', 'ln_end'] if len(sys.argv) > 4 and sys.argv[4] == 'lane' else ['mk_south', 'mk_nw', 'mk_east', 'mk_north']
+for v in views:
     A = np.asarray(Image.open(f'{d}/{a}_{v}.png').convert('RGB')).astype(int)
     B = np.asarray(Image.open(f'{d}/{b}_{v}.png').convert('RGB')).astype(int)
     print(f'{a} vs {b} {v} %.3f%%' % ((np.abs(A - B).max(axis=2) > 8).mean() * 100))
