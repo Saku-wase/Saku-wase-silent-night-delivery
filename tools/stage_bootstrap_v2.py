@@ -3,10 +3,11 @@ tools/stage_refs.json) and the embedded run script. Also the rebuild-from-JSON t
 import json, math, os, sys
 import bpy
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from mathutils import Matrix
 from stage_common import ROOT, to_bl, refs
 from stage_proxy import COLORS, proxy_mesh, M
 
-COLLS = ['20_props', '22_litter', '23_lamps', '30_strings', '40_npc', '45_anchors', '90_reference']
+COLLS = ['20_props', '22_litter', '23_lamps', '30_strings', '40_npc', '45_anchors', '50_tutorial', '90_reference']
 
 
 def build(area, cfg, J, out):
@@ -16,6 +17,8 @@ def build(area, cfg, J, out):
     root = bpy.data.collections.new(area); sc.collection.children.link(root)
     COLL = {}
     for n in COLLS:
+        if n == '50_tutorial' and not J.get('tutorial'):
+            continue   # lane has none
         c = bpy.data.collections.new(n); root.children.link(c); COLL[n] = c
 
     def setprops(o, d):
@@ -34,18 +37,44 @@ def build(area, cfg, J, out):
         COLL[coll].objects.link(o)
         return o
 
+    def pstr(v):   # JSON param -> custom prop value
+        return ' '.join(v) if isinstance(v, list) and v and isinstance(v[0], str) else v
+
     for it in J['props']:
         t, p = it['type'], it.get('p') or {}
-        coll = '22_litter' if t == 'litterLane' else '23_lamps' if t == 'lantern' else '20_props'
-        o = bpy.data.objects.new(it['id'], proxy_mesh(t, p))
+        coll = '22_litter' if t in ('litterLane', 'litter') else '23_lamps' if t == 'lantern' else '20_props'
+        if t == 'cluster':   # alley: a wire box (the collider) with the parts as children; moving the box moves the parts
+            col = it.get('col') or [min(q['x'] - it['x'] for q in it['parts']) - 0.3, max(q['x'] - it['x'] for q in it['parts']) + 0.3,
+                                    min(q['z'] - it['z'] for q in it['parts']) - 0.3, max(q['z'] - it['z'] for q in it['parts']) + 0.3, 1.0]
+            o = bpy.data.objects.new(it['id'], proxy_mesh('cluster', p, col=col, unique=it['id'])); o.display_type = 'WIRE'
+        else:
+            o = bpy.data.objects.new(it['id'], proxy_mesh(t, p))
         place(o, it['x'], it.get('y', 0), it['z'], it.get('ry', 0), coll)
         o.color = COLORS['unlit' if t == 'lantern' and p.get('lit', True) is False else t]
-        d = {'type': t, **{k: v for k, v in p.items() if not (t == 'lantern' and k == 'side')}}   # a lantern's side is derived from its z
+        d = {'type': t, **{k: pstr(v) for k, v in p.items() if not (t == 'lantern' and k == 'side')}}   # a lantern's side is derived from its z
         if t == 'litterLane':
             d['kind'] = p.get('kind', 'cluster')
         if 'col' in it:
             d['col'] = 0 if it['col'] is False else it['col']
         setprops(o, d)
+        if t == 'litter':
+            o.display_type = 'WIRE'
+        if t == 'cluster':
+            bpy.context.view_layer.update()
+            for k, q in enumerate(it['parts']):
+                qp = dict(q.get('p') or {})
+                if q['type'] == 'crate':
+                    qp.setdefault('s', 0.6)   # always explicit: the proxy shows the size
+                c = bpy.data.objects.new('%s.%s%d' % (it['id'], q['type'], k + 1), proxy_mesh(q['type'], qp))
+                COLL[coll].objects.link(c); c.color = COLORS[q['type']]
+                setprops(c, {'type': q['type'], **{kk: pstr(v) for kk, v in qp.items()}})
+                c.parent = o
+                c.matrix_world = Matrix.Translation(to_bl(q['x'], q.get('y', 0), q['z'])) @ Matrix.Rotation(math.radians(q.get('ry', 0)), 4, 'Z')
+
+    for l in J.get('lamps', []):   # alley street lamps (a post with a pool of light)
+        o = bpy.data.objects.new(l['id'], proxy_mesh('lamp', {}))
+        place(o, l['x'], 0, l['z'], 0, '23_lamps'); o.color = COLORS['lamp']
+        setprops(o, {'type': 'lamp', **(l.get('p') or {})})
 
     def curve(name, pts, coll, cyclic=False):
         cu = bpy.data.curves.new(name, 'CURVE'); cu.dimensions = '3D'
@@ -60,13 +89,19 @@ def build(area, cfg, J, out):
         o = curve(s['id'], [to_bl(*s['a']), to_bl(*s['b'])], '30_strings')
         setprops(o, {'type': s['type'], **(s.get('p') or {})})
 
-    for name, n in J.get('npc', {}).items():       # npc.<name> (stranger ...): x, z, h
+    snake = lambda n: ''.join('_' + ch.lower() if ch.isupper() else ch for ch in n)   # tutSpot2 -> tut_spot2 (the object names)
+    for name, n in J.get('npc', {}).items():       # npc.<name> (stranger, tut_spot2 ...): x, z, h (spot 2: yaw = rotation + 180, spot 3: x, z only)
         t = name
-        o = bpy.data.objects.new('npc.' + name, proxy_mesh(t, {})); place(o, n['x'], 0, n['z'], n.get('h', 0), '40_npc'); o.color = COLORS[t]
+        ry = n['yaw'] - 180 if 'yaw' in n else n.get('h', 0)
+        o = bpy.data.objects.new('npc.' + snake(name), proxy_mesh(t, {})); place(o, n['x'], 0, n['z'], ry, '40_npc'); o.color = COLORS[t]
         setprops(o, {'type': t})
     for name, pth in J.get('paths', {}).items():   # path.<name>: poly curve, y 0
-        o = curve('path.' + name, [to_bl(x, 0, z) for x, z in pth['pts']], '40_npc', cyclic=bool(pth.get('closed', False)))
+        o = curve('path.' + snake(name), [to_bl(x, 0, z) for x, z in pth['pts']], '40_npc', cyclic=bool(pth.get('closed', False)))
         setprops(o, {'type': name, **(pth.get('p') or {})})
+    br = (J.get('tutorial') or {}).get('barrel')   # tut.barrel (the hide barrel of tutorial step 2)
+    if br:
+        o = bpy.data.objects.new('tut.barrel', proxy_mesh('hideBarrel', {'r': br['r'], 'h': br['h']})); place(o, br['x'], 0, br['z'], 0, '50_tutorial'); o.color = COLORS['hideBarrel']
+        setprops(o, {'type': 'hideBarrel', 'r': br['r'], 'h': br['h']})
     for name, a in J.get('anchors', {}).items():   # anchor.<name>
         o = bpy.data.objects.new('anchor.' + name, proxy_mesh(name, {})); place(o, a['x'], 0, a['z'], a.get('ry', 0), '45_anchors'); o.color = COLORS[name]
         setprops(o, {'type': name})

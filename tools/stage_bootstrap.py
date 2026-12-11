@@ -163,8 +163,7 @@ setprops(o, {'type': 'path', 'speed': dw['speed'], 'pause': dw['pause']})
 T = J['tutorial']
 bw = T['barrow']
 o = mkobj('tut.barrow', proxy_mesh('barrow', {})); place(o, bw['x'], 0, bw['z'], bw.get('ry', 0), '50_tutorial'); color(o, 'barrow'); setprops(o, {'type': 'barrow', 'col': bw['col']})
-br = T['barrel']
-o = mkobj('tut.barrel', proxy_mesh('hideBarrel', {'r': br['r'], 'h': br['h']})); place(o, br['x'], 0, br['z'], 0, '50_tutorial'); color(o, 'hideBarrel'); setprops(o, {'type': 'hideBarrel', 'r': br['r'], 'h': br['h']})
+# (tut.barrel lives in stage/alley.blend since the alley step)
 
 
 # ---- reference (hide_select, ignored by the export)

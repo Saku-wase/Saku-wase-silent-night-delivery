@@ -38,7 +38,7 @@ def need_open(blend):
     bpy.ops.wm.open_mainfile(filepath=blend)
 
 
-PROXY_TYPES = set('stall cart crate barrel sack post chestnut hay planks cluster lamp hideBarrel lbarrel lcrate handcart litterLane lantern stranger stash'.split())
+PROXY_TYPES = set('stall cart crate barrel sack post chestnut hay planks cluster lamp hideBarrel lbarrel lcrate handcart litterLane lantern stranger stash litter'.split())
 
 
 def refresh_proxies():
@@ -241,13 +241,12 @@ def export():
             c = [float(a) for a in o['col']] if 'col' in o.keys() else [-0.75, 0.75, -0.5, 0.5, 1.2]
             J['tutorial']['barrow'] = {'id': o.name, 'x': x, 'z': z, 'ry': ry, 'col': c}
         elif t == 'hideBarrel':
-            check_keys(o, t); x, y, z, ry = pose(o)
-            J['tutorial']['barrel'] = {'id': o.name, 'x': x, 'z': z, 'r': val(o, 'r', 0.52), 'h': val(o, 'h', 1.5)}
+            err('%s: the hide barrel lives in stage/alley.blend now (tut.barrel)' % o.name)
         else:
             d = prop_of(o)
             if d:
                 J['props'].append(d)
-    for n, key in (('tut.barrow', 'barrow'), ('tut.barrel', 'barrel')):
+    for n, key in (('tut.barrow', 'barrow'),):
         if key not in J['tutorial'] and n in names:
             err('%s has the wrong type' % n)
     for k in ('tutStart', 'drunkPost', 'drunkWander'):
@@ -341,14 +340,42 @@ def prop_v2(o, t, cfg):
     return d
 
 
+def chunk_of(cfg, z):
+    """chunk of an item (kit chunk, several chunks): by z, the rectangles of the registry; the stage builds each chunk from its own items"""
+    ch = cfg.get('chunks')
+    if not ch or len(ch) < 2:
+        return None
+    for n, r in ch.items():
+        if r['z0'] <= z < r['z1']:
+            return n
+    return list(ch)[-1]
+
+
+def constable_ok(pts):
+    """the shape tutorial.js updatePatrol walks: 0 spawn, 1 north end (z less), 2 south end (z beyond the spawn), 3 end of the bend east (same z as 2)"""
+    if len(pts) != 4:
+        err('path.constable needs exactly 4 points (spawn, north end, south end, end of the bend); it has %d' % len(pts)); return
+    (x0, z0), (x1, z1), (x2, z2), (x3, z3) = [(q[0], q[2]) for q in pts]
+    if max(abs(x1 - x0), abs(x2 - x0)) > 0.01:
+        err('path.constable: points 1 and 2 must have the same x as point 0 (the constable walks straight up and down the alley)')
+    if not z0 > z1:
+        err('path.constable: point 1 (north end) must lie north (smaller z) of point 0 (the spawn)')
+    if not z2 > z0:
+        err('path.constable: point 2 (south end) must lie south (larger z) of point 0')
+    if abs(z3 - z2) > 0.01 or not x3 > x2:
+        err('path.constable: point 3 must have the same z as point 2 and lie east of it (the walk round the bend)')
+
+
 def export_v2(name, cfg):
-    """v2 area file (lane): props (barrels, crates, handcart, litter, lanterns), washing lines, npc / paths / anchors"""
+    """v2 area file (lane, alley): props, strings, lamps, npc / paths / anchors, the tutorial barrel"""
     objs = [o for o in bpy.data.objects if not o.name.startswith('ref.')]
     names = {o.name for o in objs}
     for n in cfg['required']:
         if n not in names:
             err('required object missing: ' + n)
     J = {'version': 2, 'area': name, 'source': {'blend': cfg['blend'], 'sha256': ''}, 'bounds': cfg['bounds'], 'props': [], 'strings': [], 'npc': {}, 'paths': {}, 'anchors': {}}
+    if 'lamp' in cfg['types']:
+        J['lamps'] = []
     allowed = set(cfg['types'])
     PROPS = {'lbarrel', 'lcrate', 'handcart', 'litterLane', 'lantern'}
     for o in sorted(objs, key=lambda o: o.name):
@@ -357,10 +384,49 @@ def export_v2(name, cfg):
         t = o.get('type')
         if t is None:
             warn('%s: no type property, ignored' % o.name); continue
+        if o.parent is not None and o.parent.get('type') == 'cluster':
+            continue   # a part of a cluster (read with its parent)
         if t not in allowed:
             err('%s: type "%s" is not allowed in %s (allowed: %s)' % (o.name, t, name, ', '.join(sorted(allowed)))); continue
         if t in PROPS:
             J['props'].append(prop_v2(o, t, cfg))
+        elif t in ('cluster', 'litter'):
+            d = prop_of(o)
+            if d:
+                if t == 'litter':
+                    if abs(((d['ry'] + 180) % 360) - 180) > 0.01:
+                        warn('%s: rotation is ignored for litter' % o.name)
+                    d['ry'] = 0
+                d['y'] = 0
+                ch = chunk_of(cfg, d['z'])
+                if ch:
+                    d['chunk'] = ch
+                J['props'].append(d)
+        elif t == 'lamp':
+            check_keys(o, t); x, y, z, ry = pose(o)
+            d = {'id': o.name, 'x': x, 'z': z, 'p': params_of(o, t)}
+            if chunk_of(cfg, z):
+                d['chunk'] = chunk_of(cfg, z)
+            J['lamps'].append(d)
+        elif t == 'laundry':
+            check_keys(o, t); pts = curve_pts(o)
+            if len(pts) != 2:
+                err('%s: a string needs exactly 2 points' % o.name); continue
+            d = {'id': o.name, 'type': t, 'a': list(pts[0]), 'b': list(pts[1]), 'p': params_of(o, t)}
+            if chunk_of(cfg, pts[0][2]):
+                d['chunk'] = chunk_of(cfg, pts[0][2])
+            J['strings'].append(d)
+        elif t == 'hideBarrel':
+            check_keys(o, t); x, y, z, ry = pose(o)
+            J.setdefault('tutorial', {})['barrel'] = {'id': o.name, 'x': x, 'z': z, 'r': val(o, 'r', 0.52), 'h': val(o, 'h', 1.5)}
+        elif t == 'tutSpot2':
+            check_keys(o, t); x, y, z, ry = pose(o, 'npc'); J['npc']['tutSpot2'] = {'x': x, 'z': z, 'yaw': ry + 180}
+        elif t == 'tutSpot3':
+            check_keys(o, t); x, y, z, ry = pose(o, 'npc'); J['npc']['tutSpot3'] = {'x': x, 'z': z}
+        elif t == 'constable':
+            check_keys(o, t); pts = curve_pts(o)
+            constable_ok(pts)
+            J['paths']['constable'] = {'pts': [[q[0], q[2]] for q in pts], 'closed': False, 'p': params_of(o, t)}
         elif t == 'washLine':
             check_keys(o, t); pts = curve_pts(o)
             if len(pts) != 2:
@@ -387,6 +453,8 @@ def export_v2(name, cfg):
     for it in J['props']:
         if not (B['x0'] <= it['x'] <= B['x1'] and B['z0'] <= it['z'] <= B['z1']):
             warn('%s is outside the %s bounds (%.2f, %.2f)' % (it['id'], name, it['x'], it['z']))
+    if not J.get('lamps'):
+        J.pop('lamps', None)
     return J
 
 

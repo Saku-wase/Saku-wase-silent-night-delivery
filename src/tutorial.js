@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { drunkSees as dvSees, susStep, SUS } from './drunkview.js';
 import { makeMaterials, buildDrunk, buildDrunkLamp, buildConstable, animateWalk, buildBeam, buildBarrow, buildBarrel, nameplateTex, BEAM } from './streetnpc.js';
-import { TUT_START, MARKET_COVERS, DRUNK_POST, DRUNK_WANDER, BARROW as BARROW_P, BARREL as BARREL_P, MOUTH, ARCH_X, ALLEY_X, DRAY } from './stage.js';
+import { TUT_START, MARKET_COVERS, DRUNK_POST, DRUNK_WANDER, BARROW as BARROW_P, BARREL as BARREL_P, MOUTH, ARCH_X, ALLEY_SPOT2, CONSTABLE, DRAY } from './stage.js';
 
 const FLAG = 'snd_tutorial_done';
 export function tutorialWanted() {
@@ -22,9 +22,10 @@ const BARREL = { x: BARREL_P.x, z: BARREL_P.z, r: BARREL_P.r, h: BARREL_P.h };  
 const yawTo = (x, z, tx, tz) => Math.atan2(-(tx - x), -(tz - z));
 const SPOT = {
   1: { x: TUT_START.x, z: TUT_START.z, yaw: TUT_START.yaw },
-  2: { x: ALLEY_X, z: -50.4, yaw: Math.PI },
+  2: { x: ALLEY_SPOT2.x, z: ALLEY_SPOT2.z, yaw: ALLEY_SPOT2.yaw },   // data: npc.tut_spot2 (stage/alley.blend)
   3: { x: MOUTH.x, z: MOUTH.z, yaw: yawTo(MOUTH.x, MOUTH.z, ARCH_X, -2.3) },
 };
+const PATROL = CONSTABLE.pts;   // data: path.constable (stage/alley.blend): spawn, north end, south end, end of the bend; the speeds and pauses are its parameters
 const LOOP = DRUNK_WANDER.pts;   // the drunk's slow loop through the middle of the square
 const ALLEY_IN_Z = -49.2;      // step 1 is done once the player is this far into the alley
 const dAng = (a, b) => { let d = a - b; d = Math.atan2(Math.sin(d), Math.cos(d)); return d; };
@@ -149,22 +150,22 @@ export function createTutorial(c) {
   // step 2: scan at the bend, north to the market mouth, scan, back south, round the bend and out onto the main road
   function updatePatrol(dt) {
     C.t += dt; C.clock += dt; C.moving = false;
-    const sp = C.mode === 'north' ? 2.0 : 2.6;
+    const sp = C.mode === 'north' ? CONSTABLE.vN : CONSTABLE.v;
     if (C.mode === 'scan0') { C.pauseT -= dt; C.amp = 0.8; C.h = Math.PI; if (C.pauseT <= 0) { C.mode = 'north'; C.amp = 0.42; } }
-    else if (C.mode === 'north') { C.moving = true; C.h = Math.PI; C.z -= sp * dt; if (C.z <= -46) { C.mode = 'scanN'; C.pauseT = 2.6; say('巡査', '……異常なし、と。', 2400); } }
+    else if (C.mode === 'north') { C.moving = true; C.h = Math.PI; C.z -= sp * dt; if (C.z <= PATROL[1][1]) { C.mode = 'scanN'; C.pauseT = CONSTABLE.scanN; say('巡査', '……異常なし、と。', 2400); } }
     else if (C.mode === 'scanN') { C.pauseT -= dt; C.amp = 0.95; if (C.pauseT <= 0) { C.mode = 'south'; C.amp = 0.42; } }
     else if (C.mode === 'south') {
       C.moving = true; C.h = 0; C.z += sp * dt; C.amp = 0.42;
       if (C.z > BARREL.z + 6 && !C.said.out) { C.said.out = 1; mentor('行ったな。……樽から出ていい。足音を殺して、あとをつけろ。', 3600); key('<kbd>E</kbd> 樽から出る ― 巡査の後ろを、距離をあけて'); }
-      if (C.z >= -11) { C.mode = 'bend'; C.z = -11; }
-    } else if (C.mode === 'bend') { C.moving = true; C.h = Math.PI / 2; C.x += sp * dt; C.z = -11; if (C.x >= -37.5) { consOff(); return true; } }
-    if (C.mode !== 'bend') C.x = ALLEY_X + 0.15 * Math.sin(C.t * 0.6);
+      if (C.z >= PATROL[2][1]) { C.mode = 'bend'; C.z = PATROL[2][1]; }
+    } else if (C.mode === 'bend') { C.moving = true; C.h = Math.PI / 2; C.x += sp * dt; C.z = PATROL[3][1]; if (C.x >= PATROL[3][0]) { consOff(); return true; } }
+    if (C.mode !== 'bend') C.x = PATROL[0][0] + CONSTABLE.sway * Math.sin(C.t * 0.6);
     C.ph += dt * (C.moving ? 4.6 : 1.2);
     lanternFrame();
     if (C.moving) stepSound(C, 1.15, dt, 0.5);
     return false;
   }
-  const spawnPatrol = () => { Object.assign(C, { x: ALLEY_X, z: -14.2, h: Math.PI, by: Math.PI, mode: 'scan0', t: 0, ph: 0, said: {}, stride: 0, clock: 0, R: BEAM.R, amp: 0.8, pauseT: 2.2, moving: false }); cons.root.visible = true; lanternFrame(); };
+  const spawnPatrol = () => { Object.assign(C, { x: PATROL[0][0], z: PATROL[0][1], h: Math.PI, by: Math.PI, mode: 'scan0', t: 0, ph: 0, said: {}, stride: 0, clock: 0, R: BEAM.R, amp: 0.8, pauseT: CONSTABLE.scan0, moving: false }); cons.root.visible = true; lanternFrame(); };
   function spawnDrunk() {
     Object.assign(D, { sus: 0, mode: 'wander', x: DRUNK_WANDER.pts[0][0], z: DRUNK_WANDER.pts[0][1], t: 0, ph: 0, said: {}, pauseT: 1.0, stride: 0, wp: 1, move: 0, alert: 0, travel: undefined, talkT: 3, lineI: 0 }); drunk.root.visible = true; updateDrunk(0);
   }

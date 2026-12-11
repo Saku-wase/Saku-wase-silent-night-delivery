@@ -19,12 +19,15 @@ for (const [name, cfg] of Object.entries(registry)) {
   const walk = (it) => { if (!(it.type in TYPES)) err(name, 'unknown type ' + it.type + ' (' + (it.id || '') + ')'); (it.parts || []).forEach(walk); };
   (J.props || []).forEach(walk);
   const all = [...(J.buildings || []), ...(J.props || []), ...(J.lamps || []), ...(J.strings || [])].map(x => x.id);
+  if (cfg.chunks) for (const x of [...(J.props || []), ...(J.lamps || []), ...(J.strings || [])]) if (Object.keys(cfg.chunks).length > 1 && !(x.chunk in cfg.chunks)) err(name, `${x.id} has no valid chunk`);
   if (new Set(all).size !== all.length) err(name, 'duplicate ids');
   if (cfg.version === 1) {
-    if (J.tutorial.barrow.id !== 'tut.barrow' || J.tutorial.barrel.id !== 'tut.barrel') err(name, 'tut.barrow / tut.barrel missing');
+    if (J.tutorial.barrow.id !== 'tut.barrow') err(name, 'tut.barrow missing');
+    if (J.tutorial.barrel) err(name, 'tut.barrel belongs to alley.json now');
     if (!J.npc.tutStart || !J.npc.drunkPost || !(J.npc.drunkWander && J.npc.drunkWander.pts.length >= 2)) err(name, 'npc.tut_start / npc.drunk_post / path.drunk_wander missing');
   } else {
-    const has = { npc: k => J.npc && J.npc[k], path: k => J.paths && J.paths[k], anchor: k => J.anchors && J.anchors[k] };
+    const camel = k => k.replace(/_([a-z0-9])/g, (m, c) => c.toUpperCase());   // tut_spot2 -> tutSpot2 (object names are snake_case, JSON keys camelCase)
+    const has = { npc: k => J.npc && J.npc[camel(k)], path: k => J.paths && J.paths[camel(k)], anchor: k => J.anchors && J.anchors[camel(k)], tut: k => J.tutorial && J.tutorial[k] };
     for (const r of cfg.required) { const [kind, key] = r.split('.'); if (!(has[kind] && has[kind](key))) err(name, 'required ' + r + ' missing'); }
     for (const [t, n] of Object.entries(cfg.minCount || {})) if (J.props.filter(p => p.type === t).length < n) err(name, `needs at least ${n} "${t}"`);
     if (cfg.litLanterns != null) { const lit = J.props.filter(p => p.type === 'lantern' && (!p.p || p.p.lit !== false)).length; if (lit !== cfg.litLanterns) err(name, `${lit} lit lanterns, exactly ${cfg.litLanterns} are required (PointLights are part of every program key)`); }

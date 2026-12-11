@@ -7,12 +7,12 @@ fixed key order per object; arrays sorted by natural id; one element per line; n
 """
 import json, math, re, sys
 
-PROP_KEYS = ['id', 'type', 'x', 'y', 'z', 'ry', 'p', 'col', 'cover', 'parts']
+PROP_KEYS = ['id', 'type', 'x', 'y', 'z', 'ry', 'chunk', 'p', 'col', 'cover', 'parts']
 PART_KEYS = ['type', 'x', 'y', 'z', 'ry', 'p']
 BLDG_KEYS = ['id', 'x0', 'x1', 'z0', 'z1', 'h', 'front', 'u0', 'len', 'style', 'shops', 'pipes', 'extra']
 SHOP_KEYS = ['u', 'side', 'name', 'awn', 'lit']
-LAMP_KEYS = ['id', 'x', 'z', 'p']
-STR_KEYS = ['id', 'type', 'a', 'b', 'p']
+LAMP_KEYS = ['id', 'x', 'z', 'chunk', 'p']
+STR_KEYS = ['id', 'type', 'a', 'b', 'chunk', 'p']
 ANGLES = {'ry', 'yaw', 'h_ang'}
 
 
@@ -121,14 +121,11 @@ def canonical(J):
         'strings': sorted((string(s) for s in J['strings']), key=lambda s: natkey(s['id'])),
     }
     t = J['tutorial']
-    bw, bl = dict(t['barrow']), dict(t['barrel'])
+    bw = dict(t['barrow'])
     bw['ry'] = ang(bw.get('ry', 0))
     if bw.get('col') is not None:
         bw['col'] = [num(v) for v in bw['col']]
-    out['tutorial'] = {
-        'barrow': ordered(clean(bw), ['id', 'x', 'z', 'ry', 'col']),
-        'barrel': ordered(clean(bl), ['id', 'x', 'z', 'r', 'h']),
-    }
+    out['tutorial'] = {'barrow': ordered(clean(bw), ['id', 'x', 'z', 'ry', 'col'])}   # tut.barrel moved to alley.json
     n = J['npc']
     out['npc'] = {
         'tutStart': {'x': num(n['tutStart']['x']), 'z': num(n['tutStart']['z']), 'yaw': ang(n['tutStart']['yaw'])},
@@ -158,11 +155,16 @@ def canonical_v2(J):
         'source': {'blend': J['source']['blend'], 'sha256': J['source'].get('sha256', '')},
         'bounds': ordered(clean(J['bounds']), ['x0', 'x1', 'z0', 'z1']),
         'props': sorted((prop(p) for p in J.get('props', [])), key=lambda p: natkey(p['id'])),
-        'strings': sorted((string(s) for s in J.get('strings', [])), key=lambda s: natkey(s['id'])),
-        'npc': _deep(J.get('npc', {})),
-        'paths': _deep(J.get('paths', {})),
-        'anchors': _deep(J.get('anchors', {})),
     }
+    if J.get('lamps'):   # alley: wall-free street lamps (id, x, z, chunk, p)
+        out['lamps'] = sorted((lamp(l) for l in J['lamps']), key=lambda l: natkey(l['id']))
+    out['strings'] = sorted((string(s) for s in J.get('strings', [])), key=lambda s: natkey(s['id']))
+    if J.get('tutorial'):   # alley: the hide barrel {id, x, z, r, h}
+        out['tutorial'] = _deep(J['tutorial'])
+    out['npc'] = _deep(J.get('npc', {}))
+    out['paths'] = _deep(J.get('paths', {}))
+    if J.get('anchors'):
+        out['anchors'] = _deep(J['anchors'])
     return out
 
 

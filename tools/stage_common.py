@@ -47,8 +47,8 @@ def from_bl(v):          # Blender -> three (x, y, z)
     return (v[0], v[2], -v[1])
 
 
-TYPES = 'building stall cart crate barrel sack post chestnut hay planks cluster lamp festoon lanternString barrow hideBarrel npcStart npcPost path'.split()
-REQUIRED = ['tut.barrow', 'tut.barrel', 'npc.tut_start', 'npc.drunk_post', 'path.drunk_wander']
+TYPES = 'building stall cart crate barrel sack post chestnut hay planks cluster lamp festoon lanternString barrow hideBarrel npcStart npcPost path litter'.split()
+REQUIRED = ['tut.barrow', 'npc.tut_start', 'npc.drunk_post', 'path.drunk_wander']   # (tut.barrel moved to alley.blend)
 # params per type: name -> default (None = no default / list)
 PARAMS = {
     'stall': {'w': 2.4, 'broken': False, 'cloth': '#5a3a2a', 'stripes': '', 'goods': '', 'lanterns': [], 'snowRing': False},
@@ -76,4 +76,11 @@ PARAMS.update({
     'lantern': {'lit': True},
     'washLine': {'phase': 0.0},
     'stranger': {}, 'passerby': {}, 'stash': {},
+})
+# ---- alley (chunk kit, v2): litter patches, laundry lines, the constable's patrol (scan0/scanN: pauses in s, vN/v: speeds in m/s, sway: m), the tutorial spots
+PARAMS.update({
+    'litter': {'r': 3.0, 'n': 12, 'seed': 1},
+    'laundry': {'seed': 1},
+    'constable': {'scan0': 2.2, 'scanN': 2.6, 'vN': 2.0, 'v': 2.6, 'sway': 0.15},
+    'tutSpot2': {}, 'tutSpot3': {},
 })

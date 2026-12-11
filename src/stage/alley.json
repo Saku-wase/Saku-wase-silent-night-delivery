@@ -1,0 +1,44 @@
+{
+"version": 2,
+"area": "alley",
+"source": {"blend": "stage/alley.blend", "sha256": "8a51e803cac2ab89facbb05583fd53d913d4a112d69914e813f04bade5904b64"},
+"bounds": {"x0": -57, "x1": -34.5, "z0": -52, "z1": -9},
+"props": [
+  {"id": "prop.cluster.a01", "type": "cluster", "x": -56.45, "y": 0, "z": -47.1, "ry": 0, "chunk": "alleyN", "p": {}, "col": [-0.55, 0.55, -1.1, 1.1, 1], "parts": [{"type": "barrel", "x": -56.5, "y": 0, "z": -47.6, "ry": 0, "p": {}}, {"type": "barrel", "x": -56.4, "y": 0, "z": -46.6, "ry": 0, "p": {"hex": "#3a2c1c"}}]},
+  {"id": "prop.cluster.a02", "type": "cluster", "x": -53.475, "y": 0, "z": -40.825, "ry": 0, "chunk": "alleyN", "p": {}, "col": [-0.475, 0.475, -0.825, 0.825, 1.2], "parts": [{"type": "crate", "x": -53.6, "y": 0, "z": -41.2, "ry": 5.7296, "p": {"s": 0.7}}, {"type": "crate", "x": -53.6, "y": 0.63, "z": -41.1, "ry": 11.4592, "p": {"s": 0.5}}, {"type": "crate", "x": -53.5, "y": 0, "z": -40.4, "ry": -11.4592, "p": {"s": 0.55}}]},
+  {"id": "prop.cluster.a03", "type": "cluster", "x": -56.45, "y": 0, "z": -36.35, "ry": 0, "chunk": "alleyN", "p": {}, "col": [-0.55, 0.55, -0.95, 0.95, 1], "parts": [{"type": "barrel", "x": -56.5, "y": 0, "z": -36.7, "ry": 0, "p": {}}, {"type": "sack", "x": -56, "y": 0, "z": -35.8, "ry": 0, "p": {}}]},
+  {"id": "prop.cluster.a04", "type": "cluster", "x": -56.45, "y": 0, "z": -25.1, "ry": 0, "chunk": "alleyS", "p": {}, "col": [-0.55, 0.55, -1.1, 1.1, 1], "parts": [{"type": "barrel", "x": -56.5, "y": 0, "z": -25.6, "ry": 0, "p": {}}, {"type": "crate", "x": -56.4, "y": 0, "z": -24.6, "ry": 17.1887, "p": {}}]},
+  {"id": "prop.cluster.a05", "type": "cluster", "x": -53.475, "y": 0, "z": -20.6, "ry": 0, "chunk": "alleyS", "p": {}, "col": [-0.475, 0.475, -1.4, 1.4, 1.2], "parts": [{"type": "crate", "x": -53.6, "y": 0, "z": -21.5, "ry": 11.4592, "p": {"s": 0.65}}, {"type": "barrel", "x": -53.6, "y": 0, "z": -19.7, "ry": 0, "p": {"hex": "#3a2c1c"}}, {"type": "crate", "x": -53.5, "y": 0.58, "z": -20.8, "ry": 5.7296, "p": {"s": 0.5}}]},
+  {"id": "prop.cluster.a06", "type": "cluster", "x": -44.1, "y": 0, "z": -12.5, "ry": 0, "chunk": "alleyS", "p": {}, "col": [-1, 1, -0.5, 0.5, 1], "parts": [{"type": "barrel", "x": -44.5, "y": 0, "z": -12.55, "ry": 0, "p": {}}, {"type": "barrel", "x": -43.7, "y": 0, "z": -12.5, "ry": 0, "p": {"hex": "#3a2c1c"}}]},
+  {"id": "prop.cluster.a07", "type": "cluster", "x": -38.2, "y": 0, "z": -9.6, "ry": 0, "chunk": "alleyS", "p": {}, "col": [-0.8, 0.8, -0.6, 0.6, 1], "parts": [{"type": "crate", "x": -38.5, "y": 0, "z": -9.6, "ry": 11.4592, "p": {}}, {"type": "sack", "x": -37.8, "y": 0, "z": -9.6, "ry": 0, "p": {}}]},
+  {"id": "prop.litter.t01", "type": "litter", "x": -55, "y": 0, "z": -42, "ry": 0, "chunk": "alleyN", "p": {"n": 22, "r": 2.2, "seed": 4}},
+  {"id": "prop.litter.t02", "type": "litter", "x": -55, "y": 0, "z": -34, "ry": 0, "chunk": "alleyN", "p": {"n": 16, "r": 2, "seed": 5}},
+  {"id": "prop.litter.t03", "type": "litter", "x": -55, "y": 0, "z": -22, "ry": 0, "chunk": "alleyS", "p": {"n": 22, "r": 2.2, "seed": 6}},
+  {"id": "prop.litter.t04", "type": "litter", "x": -45, "y": 0, "z": -11, "ry": 0, "chunk": "alleyS", "p": {"n": 14, "seed": 7}}
+],
+"lamps": [
+  {"id": "lamp.a1", "x": -53.55, "z": -43, "chunk": "alleyN", "p": {"h": 3, "pool": 5.5}},
+  {"id": "lamp.a2", "x": -56.5, "z": -19.5, "chunk": "alleyS", "p": {"h": 3, "pool": 5.5}},
+  {"id": "lamp.a3", "x": -45, "z": -12.6, "chunk": "alleyS", "p": {"h": 3, "pool": 6}},
+  {"id": "lamp.a4", "x": -36.3, "z": -9.6, "chunk": "alleyS", "p": {"h": 3, "pool": 6}}
+],
+"strings": [
+  {"id": "str.laundry.w1", "type": "laundry", "a": [-56.96, 4.7, -45], "b": [-53.04, 4.7, -45.3], "chunk": "alleyN", "p": {}},
+  {"id": "str.laundry.w2", "type": "laundry", "a": [-56.96, 5.4, -38.3], "b": [-53.04, 5.4, -37.9], "chunk": "alleyN", "p": {"seed": 2}},
+  {"id": "str.laundry.w3", "type": "laundry", "a": [-56.96, 4.9, -33.7], "b": [-53.04, 4.9, -33.3], "chunk": "alleyN", "p": {"seed": 6}},
+  {"id": "str.laundry.w4", "type": "laundry", "a": [-56.96, 4.7, -28.5], "b": [-53.04, 4.7, -28.2], "chunk": "alleyS", "p": {"seed": 3}},
+  {"id": "str.laundry.w5", "type": "laundry", "a": [-56.96, 4.4, -17], "b": [-53.04, 4.4, -16.8], "chunk": "alleyS", "p": {"seed": 4}},
+  {"id": "str.laundry.w6", "type": "laundry", "a": [-48, 4.6, -12.96], "b": [-48.2, 4.6, -9.04], "chunk": "alleyS", "p": {"seed": 5}},
+  {"id": "str.laundry.w7", "type": "laundry", "a": [-41, 5.2, -12.96], "b": [-41.2, 5.2, -9.04], "chunk": "alleyS", "p": {"seed": 7}}
+],
+"tutorial": {
+  "barrel": {"h": 1.5, "id": "tut.barrel", "r": 0.52, "x": -56, "z": -30.5}
+},
+"npc": {
+  "tutSpot2": {"x": -55, "yaw": 180, "z": -50.4},
+  "tutSpot3": {"x": -33.4, "z": -11}
+},
+"paths": {
+  "constable": {"closed": false, "p": {}, "pts": [[-55, -14.2], [-55, -46], [-55, -11], [-37.5, -11]]}
+}
+}

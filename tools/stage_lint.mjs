@@ -30,6 +30,23 @@ if (A.lane) {
   const lit = L.props.filter(p => p.type === 'lantern' && (!p.p || p.p.lit !== false)).length;
   if (lit !== A.lane.cfg.litLanterns) errs.push(`lane has ${lit} lit lanterns, ${A.lane.cfg.litLanterns} required`);
 }
+// alley specifics: the constable's patrol shape (tutorial.js updatePatrol), the hide barrel, the tutorial spots (design 3.4, 5.2)
+if (A.alley) {
+  const AJ = A.alley.J, P = AJ.paths.constable.pts, br = AJ.tutorial.barrel, sp = AJ.npc, FL = { x0: -57, x1: -53 }, cols = A.alley.D.propColliders;
+  if (P.length !== 4) errs.push('path.constable needs 4 points, it has ' + P.length);
+  else {
+    if (Math.max(Math.abs(P[1][0] - P[0][0]), Math.abs(P[2][0] - P[0][0])) > 0.01) errs.push('path.constable points 0..2 must share x');
+    if (!(P[0][1] > P[1][1])) errs.push('path.constable point 1 must lie north of point 0');
+    if (!(P[2][1] > P[0][1])) errs.push('path.constable point 2 must lie south of point 0');
+    if (Math.abs(P[3][1] - P[2][1]) > 0.01 || !(P[3][0] > P[2][0])) errs.push('path.constable point 3 must have the z of point 2 and lie east of it');
+    if (P[0][0] < FL.x0 || P[0][0] > FL.x1) errs.push(`path.constable x ${P[0][0]} is outside the alley floor (${FL.x0}..${FL.x1})`);
+    if (!(P[0][1] > br.z + 6)) errs.push(`path.constable point 0 (z ${P[0][1]}) must be south of tut.barrel.z + 6 (${br.z + 6}): the "come out" cue`);
+    if (!(P[1][1] < br.z - 2)) warns.push(`path.constable point 1 (z ${P[1][1]}) is not north of tut.barrel (z ${br.z}): the constable never passes it`);
+  }
+  if (br.x - br.r < FL.x0 || br.x + br.r > FL.x1) warns.push(`tut.barrel (${br.x}, ${br.z}) is not inside the alley floor`);
+  for (const [n, q] of [['tut_spot2', sp.tutSpot2], ['tut_spot3', sp.tutSpot3]]) for (const k of cols) if (inside(k, q.x, q.z, 0.35)) errs.push(`npc.${n} (${q.x}, ${q.z}) is covered by a collider of alley`);
+  for (const k of cols) if (inside(k, br.x, br.z, br.r)) errs.push(`tut.barrel is inside a collider of alley (${k.x0}..${k.x1}, ${k.z0}..${k.z1})`);
+}
 warns.forEach(w => console.log('stage_lint warning:', w));
 if (errs.length) { errs.forEach(e => console.log('stage_lint FAIL:', e)); process.exit(1); }
 console.log('stage_lint OK (' + Object.keys(A).join(', ') + '; ' + warns.length + ' warnings)');

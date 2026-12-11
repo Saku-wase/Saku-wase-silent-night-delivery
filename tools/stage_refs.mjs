@@ -25,6 +25,13 @@ export function buildRefs() {
       points: { 'ref.start': C.START, 'ref.opening_start': C.OPENING_START, 'ref.ladder_foot': C.LADDER_FOOT },
     };
   }
+  if (registry.alley) {
+    const b = registry.alley.bounds;
+    out.areas.alley = {
+      outlines: { 'ref.floor': rect(-57, -53, b.z0, -9), 'ref.bend': rect(-53, b.x1, -13, -9), 'ref.mouth_zone': rect(-37.2, b.x1, -16, -6) },
+      points: { 'ref.alley_in': { x: C.ALLEY_X, z: -49.2 } },
+    };
+  }
   return JSON.parse(JSON.stringify(out), (k, v) => typeof v === 'number' ? r4(v) : v);
 }
 export function buildRules() {

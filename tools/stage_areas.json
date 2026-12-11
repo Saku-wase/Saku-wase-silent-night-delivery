@@ -20,7 +20,6 @@
     },
     "required": [
       "tut.barrow",
-      "tut.barrel",
       "npc.tut_start",
       "npc.drunk_post",
       "path.drunk_wander"
@@ -40,7 +39,6 @@
       "festoon",
       "lanternString",
       "barrow",
-      "hideBarrel",
       "npcStart",
       "npcPost",
       "path",
@@ -92,6 +90,44 @@
       "stranger",
       "passerby",
       "stash"
+    ]
+  },
+  "alley": {
+    "blend": "stage/alley.blend",
+    "json": "src/stage/alley.json",
+    "kit": "chunk",
+    "version": 2,
+    "bounds": {
+      "x0": -57,
+      "x1": -34.5,
+      "z0": -52,
+      "z1": -9
+    },
+    "chunks": {
+      "alleyN": {
+        "z0": -999,
+        "z1": -30
+      },
+      "alleyS": {
+        "z0": -30,
+        "z1": 999
+      }
+    },
+    "required": [
+      "tut.barrel",
+      "npc.tut_spot2",
+      "npc.tut_spot3",
+      "path.constable"
+    ],
+    "types": [
+      "cluster",
+      "litter",
+      "lamp",
+      "laundry",
+      "hideBarrel",
+      "tutSpot2",
+      "tutSpot3",
+      "constable"
     ]
   }
 }

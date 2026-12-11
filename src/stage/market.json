@@ -1,7 +1,7 @@
 {
 "version": 1,
 "area": "market",
-"source": {"blend": "stage/market.blend", "sha256": "c9ffd29df89fd47bc58c5a804f7b9fe3a3f40328f22f8d087127a233ad74598d"},
+"source": {"blend": "stage/market.blend", "sha256": "eb8aa7cd87e2f26a71d7c28636e61a0912094cabfbd3fc8aa1accb18ced177fa"},
 "bounds": {"x0": -72, "x1": -34.5, "z0": -81, "z1": -52},
 "buildings": [
   {"id": "bldg.N", "x0": -90, "x1": -34.5, "z0": -97, "z1": -81, "h": 12.5, "front": "S", "u0": 18, "len": 36, "style": {"boards": 0.35, "brick": "dkbrick", "chimneys": 3, "driftY": 0, "lit": 0.22, "seed": 11, "tone": 0.9}, "shops": [{"u": 8, "side": 1, "name": 0, "awn": ["#2a5a3a", "#c8c0a0"], "lit": 1}, {"u": 16, "side": 1, "name": 2, "lit": 1}, {"u": 24, "side": 1, "name": 6, "lit": 1}, {"u": 32, "side": -1, "name": 3, "awn": ["#7a2a22", "#c8b890"]}], "pipes": [12.5, 21.5, 28.2], "extra": {}},
@@ -60,8 +60,7 @@
   {"id": "str.lanterns.05", "type": "lanternString", "a": [-38, 7.2, -80.9], "b": [-38.8, 7.2, -52.1], "p": {"bunting": true, "n": 4, "sag": 2.5}}
 ],
 "tutorial": {
-  "barrow": {"id": "tut.barrow", "x": -40, "z": -72, "ry": 0, "col": [-0.75, 0.75, -0.5, 0.5, 1.2]},
-  "barrel": {"id": "tut.barrel", "x": -56, "z": -30.5, "r": 0.52, "h": 1.5}
+  "barrow": {"id": "tut.barrow", "x": -40, "z": -72, "ry": 0, "col": [-0.75, 0.75, -0.5, 0.5, 1.2]}
 },
 "npc": {
   "tutStart": {"x": -30, "z": -79, "yaw": 135},

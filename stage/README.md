@@ -7,10 +7,11 @@
 
 | ファイル | 場所 | 動かせるもの | 消してはいけない名前 |
 |---|---|---|---|
-| `stage/market.blend` | 市場跡（チュートリアルの1つ目） | 屋台、荷車、木箱、樽、ガス灯、紐、酔っぱらいと巡回路、手押し車、隠れ樽 | `tut.barrow` `tut.barrel` `npc.tut_start` `npc.drunk_post` `path.drunk_wander` |
+| `stage/market.blend` | 市場跡（チュートリアルの1つ目） | 屋台、荷車、木箱、樽、ガス灯、紐、酔っぱらいと巡回路、手押し車 | `tut.barrow` `npc.tut_start` `npc.drunk_post` `path.drunk_wander` |
 | `stage/lane.blend` | 路地（アーチから家の前の通りまで） | 樽、木箱、手押し車、ゴミ・藁・フンの山、壁のガス灯、洗濯紐、通りがかりの女性、黒ずくめの男、煙突掃除の梯子置き場 | `npc.stranger` `path.passerby` `anchor.stash` |
+| `stage/alley.blend` | 裏路地（市場の南口から、大通りへ曲がるところまで） | 木箱・樽の山、ゴミ、洗濯紐、ガス灯、巡査の巡回路、隠れ樽、チュートリアルの立ち位置2つ | `tut.barrel` `npc.tut_spot2` `npc.tut_spot3` `path.constable` |
 
-- 両方を同時に開くことはできますが、**同じ `.blend` を二人で同時に編集することはできません**（下の「注意」を参照）。別々のエリアなら、同時に編集して大丈夫です。
+- 複数のエリアを同時に開くことはできますが、**同じ `.blend` を二人で同時に編集することはできません**（下の「注意」を参照）。別々のエリアなら、同時に編集して大丈夫です。
 - どのエリアも書き出しの操作は同じです。`.blend` を開いて、Scripting タブの `stage_export_run.py` を実行するだけです（エリアはファイル名から自動で決まります）。
 
 ## lane.blend の開き方（路地）
@@ -35,10 +36,32 @@
    - ゴミ山を足したり動かしたりすると、その山の細かい散らばり方（乱数）だけが変わります。ほかの場所の見た目は変わりません。
 5. 書き出しと push は下の「書き出しと push」と同じです（`git add stage/lane.blend src/stage/lane.json`）。
 
+## alley.blend の開き方（裏路地）
+
+隠れ樽（`tut.barrel`）は、以前は `market.blend` にありましたが、**路地の持ち物なので `alley.blend` に移しました**。市場跡のほうには、もうありません。
+
+1. Blender 4.5 LTS で `stage/alley.blend` を開きます。テンキーの `7` で真上から見ます。北（市場側）が上、南が下、東が右です。
+2. アウトライナーのコレクション：
+   - `20_props`：木箱・樽・麻袋の山（`prop.cluster.a01` ～ `a07`）。細長い枠が山の当たり判定で、中の木箱や樽は子オブジェクトです。**枠を動かすと、中身も当たり判定も一緒に動きます。**
+   - `22_litter`：ゴミの散らばり（`litter`）。`r`（広がり）、`n`（個数）、`seed`（散らばり方）を変えられます。
+   - `23_lamps`：ガス灯（`lamp`）。`pool`（光だまりの大きさ）、`h`（高さ）。
+   - `30_strings`：洗濯紐（`laundry`）。`Tab` で両端の点を動かします。`seed` は洗濯物の柄です。
+   - `40_npc`：チュートリアル2番目の立ち位置（`npc.tut_spot2`）、3番目の立ち位置（`npc.tut_spot3`）、**巡査の巡回路（`path.constable`）**。
+   - `50_tutorial`：隠れ樽（`tut.barrel`）。
+   - `90_reference`（灰色）：路地の床、曲がり角の目印です。触れません。
+3. **巡査の巡回路**は点がちょうど4つです。決まりは次のとおりです（外れると書き出しがエラーになります）。
+   - 1番目：巡査が最初に立つ場所（南側）。 2番目：北の折り返し点。 3番目：南の折り返し点。 4番目：曲がり角を東へ歩いた終点。
+   - 1～3番目は、同じ x（路地の中央）に置きます。1番目より2番目が北、3番目は1番目より南です。4番目は3番目と同じ z で、東側です。
+   - 歩く速さや立ち止まる時間は、カスタムプロパティ `scan0` `scanN` `vN` `v` `sway` で変えられます（`path.constable`）。巡査が「どう動くか」の流れ自体は、ゲーム側のプログラムです。
+   - 隠れ樽は、巡回路の1番目より 6 m 以上北に置いてください（巡査が通り過ぎたあとに「樽から出ていい」と言う合図が、そこで決まります）。
+4. 当たり判定と隠れ判定は、物の位置から自動で作られます。山の枠（`col`）がそのまま当たり判定です。樽に隠れたときの判定、触れる範囲、出口の位置は、`tut.barrel` の位置について来ます。
+5. `tut.barrel` と `npc.tut_spot2` `npc.tut_spot3` `path.constable` は、消したり名前を変えたりしないでください。
+6. 書き出しと push は他のエリアと同じです（`git add stage/alley.blend src/stage/alley.json`）。`market.blend` を動かしていなければ、それは含めなくて大丈夫です。
+
 ## 準備（最初の1回だけ）
 
 - **Blender 4.5 LTS** を入れます。バージョンは `tools/stage_bpy_version` に書いてあります（4.5.x）。違うバージョンで保存すると、エージェント側で開けなくなることがあります。
-- リポジトリを pull して、編集したいエリアの `.blend`（`stage/market.blend` か `stage/lane.blend`）を Blender で開きます（File > Open）。
+- リポジトリを pull して、編集したいエリアの `.blend`（`stage/market.blend` `stage/lane.blend` `stage/alley.blend` のどれか）を Blender で開きます（File > Open）。
 
 ## 画面の見方
 
@@ -49,7 +72,7 @@
   - `23_lamps`：ガス灯です。
   - `30_strings`：吊りランタンの紐です。
   - `40_npc`：チュートリアルの開始位置、酔っぱらいの立ち位置、酔っぱらいの巡回路（線）です。
-  - `50_tutorial`：手押し車と隠れ樽です。
+  - `50_tutorial`：手押し車です（隠れ樽は路地の `alley.blend` に移りました）。
 - 灰色の `90_reference` は地面、道、路地の目印です。選べないようにしてあり、書き出しにも含まれません。
 - 物の小さな三角の出っ張りが「正面」です。NPC の場合は、向いている方向を表します。
 
@@ -68,7 +91,7 @@
 
 - `Shift+D` で、同じ種類の物を複製できます。名前の後ろに `.001` が付いても大丈夫です。
 - 種類はカスタムプロパティ `type` で決まります。名前ではありません。
-- 消すときは `X` を押します。ただし `tut.barrow` `tut.barrel` `npc.tut_start` `npc.drunk_post` `path.drunk_wander` の5つは消したり名前を変えたりしないでください。
+- 消すときは `X` を押します。ただし `tut.barrow` `npc.tut_start` `npc.drunk_post` `path.drunk_wander` の4つは消したり名前を変えたりしないでください。
 
 ## 触らないもの
 
@@ -100,7 +123,9 @@
 - 共通の定数（道幅、高架の高さ、アーチ位置、レーンの壁の位置、スタート位置）は `src/stageconst.js` の1か所です。Blender からは動かせません。`node tools/stage_refs.mjs` が、そこから `tools/stage_refs.json`（`90_reference` の元）と `src/stage/rules.json`（壁際は当たり判定なし、など）を作ります。
 - 乱数：`src/textures.js` の `rndRegion(名前, K, fn)` が、データ駆動の部分（ゴミなど）の乱数の消費数を K 回に固定します。レイアウトを変えても、その後に作られるテクスチャは変わりません（`?debug` で K と実際の回数をログに出します）。
 - 横断検査：`node tools/stage_lint.mjs`（スタート位置やアーチの通り道を当たり判定がふさいでいないか、など）。
-- ラウンドトリップ試験：`bash tools/stage_roundtrip_test.sh lane 5180`。
+- ラウンドトリップ試験：`bash tools/stage_roundtrip_test.sh lane 5180`（`alley` も同じ形で動きます。路地は、木箱の山を 2 m、隠れ樽を 1 m、巡回路の点を 2 m 動かして確かめます）。
+- 巡査の動きの記録：`node detail_loop/stage_patrol_trace.cjs PORT --save FILE`（比べるときは `--cmp FILE`）。
+- オブジェクトを別のエリアへ移すとき：`tools/stage_transfer.py`（`tut.barrel` を市場から外した作業の記録。受け取る側は JSON から `npm run stage:bootstrap -- --area alley` で作ります）。
 - Blender なしで検査：`npm run stage:check:fast`。bpy があれば `npm run stage:check`（全エリアの .blend と JSON の完全一致まで見ます）。
 - bpy は `npm run stage:env`（uv で `bpy==4.5.17`、Python 3.11、約1 GB）。`BLENDER=/path/to/blender` を設定するとそのバイナリを使います。
-- 作り直し：`npm run stage:bootstrap -- --area lane`（JSON から .blend を生成。市場跡は `--area market`）。`.blend` が衝突したら、手でマージせず JSON から作り直して書き出してください。
+- 作り直し：`npm run stage:bootstrap -- --area lane`（JSON から .blend を生成。`--area market`、`--area alley` も同じです）。`.blend` が衝突したら、手でマージせず JSON から作り直して書き出してください。

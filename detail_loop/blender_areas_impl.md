@@ -50,3 +50,55 @@ Lane rules covered by `stage_rules_test.mjs`: the 17 legacy props have no collid
 - alley, road, station (design steps 3 to 5) and `tools/stage_transfer.py`.
 - A lit-lantern edit still needs exactly 5 lit lanterns (exporter error otherwise).
 - Litter index-based picks stay index-based (`ash` every 2nd cluster, glass on clusters 2 and 6): adding clusters shifts them, harmless.
+
+---
+
+# Step 3: the `alley` area
+
+Implements design step 3 (`alley`, with `tut.barrel` moved out of `market`). Branch `claude/blender-alley`, base origin/main d8f0ea9 (G + lane merged). Road and station are not done.
+
+## What was built
+
+| Piece | File |
+|---|---|
+| Registry entry (`kit chunk`, v2, bounds x -57..-34.5 z -52..-9, chunks alleyN z < -30 / alleyS z >= -30, required `tut.barrel npc.tut_spot2 npc.tut_spot3 path.constable`) | `tools/stage_areas.json` |
+| Legacy table -> JSON with self-check (every derived cluster collider equals the legacy `c.solid` within 1e-9, no cover) | `tools/legacy/alley.mjs` -> `src/stage/alley.json` |
+| Data: 7 clusters `prop.cluster.a01..a07` (barrels, crates, sacks; `col` = the legacy solid in the cluster frame), 4 `litter` `{r,n,seed}`, 4 lamps `lamp.a1..a4` `{pool,h}`, 7 `laundry` strings `{seed}`, `tutorial.barrel`, `npc.tutSpot2 {x,z,yaw}`, `npc.tutSpot3 {x,z}`, `paths.constable` (4 points + params) | `src/stage/alley.json` (v2; every item carries its `chunk`) |
+| Loader | `src/stagerules.js` (`litter`, `laundry`, `constable` defaults, `inChunk`), `src/stagedata.js` (`ALLEY`) |
+| Game wiring | `src/stage.js`: `buildProp(c, it)` is now shared by the market and alley data; `alleyProps(c, chunk)` builds clusters (+ derived colliders), litter, laundry and lamps of a chunk; the wall plate, bend lamp, facades, drifts stay code. `BARREL`, `MOUTH`, `ALLEY_SPOT2`, `CONSTABLE` come from the data. `src/tutorial.js`: spot 2, the patrol points and its speeds / pauses / sway read `CONSTABLE`; the mode machine is unchanged |
+| Blender side | `stage_bootstrap_v2.py` (clusters with children, lamps, litter, laundry, spots, constable curve, `50_tutorial`), `stage_export.py` (v2 export of the new types, chunk by z, constable shape check), `stage_proxy.py`, `stage_common.py`, `stage_json.py` (`chunk`, `lamps`, `tutorial` keys; `anchors` only when present), `stage_move.py --points`, `stage_transfer.py` |
+| Checks | `stage_check.mjs` (`tut.*` required, chunk validity, snake_case required names vs camelCase keys), `stage_lint.mjs` (constable shape, x inside the alley floor, point 0 south of `tut.barrel.z + 6`, spots and barrel not inside a collider), `stage_refs.mjs` (alley outlines for `90_reference`) |
+| Tests | `stage_rules_test.mjs` (alley section), `stage_patrol_trace.cjs` (new), `stage_roundtrip_alley.cjs` (new), `tools/stage_roundtrip_test.sh alley PORT` |
+| Docs | `stage/README.md` (area table, section for `alley.blend`, in plain Japanese) |
+
+## market.json / market.blend: why they changed
+
+`tut.barrel` lived in the market file although it stands in the alley (-56, -30.5). It is now `tut.barrel` in `alley.blend` / `alley.json` (`tutorial.barrel`). The market diff is exactly: the `tutorial.barrel` line is gone and `source.sha256` is new (the `.blend` lost the object). `stage/market.blend` was **not** re-bootstrapped: a bootstrap from the JSON is not byte-identical to the committed file (the committed one was re-saved by the exporter), so the object was removed from the existing file with `tools/stage_transfer.py --from market --name tut.barrel` and `npm run stage:export` rewrote the JSON; both steps are deterministic scripts. `stage_bootstrap.py` (market) no longer creates the barrel, `stage_export.py` (market) rejects a `hideBarrel` and no longer requires it, `deriveMarket` has no `BARREL`. The market layout is otherwise unchanged (market chunk part of test 2).
+
+## Deviations from the design
+
+- The design wrote `laundry {y, seed}`: `y` is the height of both end points (`a`, `b` are 3D), so only `seed` is a parameter.
+- `chunk` is not a custom property in Blender: the exporter derives it from z (registry `chunks`), so a prop moved across z -30 changes chunk by itself. The JSON still holds it explicitly, as designed.
+- The constable's numbers (`scan0 2.2, scanN 2.6, vN 2.0, v 2.6, sway 0.15`) are parameters of `path.constable` with these defaults (written only when they differ), as for every other param.
+- `stage_transfer.py` only removes the object from the source file (alley.blend is built from its JSON, which already contains the barrel); copying between two `.blend` files was not needed and is not implemented.
+
+## Results (swiftshader, q=medium, baseline = origin/main d8f0ea9 in a second worktree)
+
+| # | Test | Result |
+|---|---|---|
+| 1 | `npx vite build` | 0 errors |
+| 2 | Layout equality (`stage_layout_test.cjs --chunks market,stn,alleyN,alleyS,road1,road2,road3,roadEnd --scene lane`): 302 meshes, **0 unmatched of 247 878 triangles** (1e-4), colliders 290/290 (multiset), 19 stage lamps in order, `lampPos` slots, 23 lights in order, 40 interact boxes, tut covers / spots / BARROW / BARREL / LOOP, stranger, stash, rnd seed after the build equal (339365543), programs 556, 0 console errors. Patrol trace (`stage_patrol_trace.cjs`, tutorial step 2 with the player far away, 2455 frames until the constable leaves): C.x, C.z, C.h and the mode per frame **identical** (max difference 0), spots equal | PASS |
+| 2b | Pixel diff, 4 in-game alley views 960x540 (`stage_shots.cjs --views alley --play`, `?debug&nolock&q=medium&notutorial&noopening`). Baseline vs baseline (3 runs): 1.1 / 4.9 / 0.6 / 1.8 % and up to 10.4 / 7.2 / 6.7 / 8.4 % (the snow and the sway depend on load time, so the band is wide). Branch vs baseline: 2.8-10.4 / 5.2-6.5 / 4.6-6.5 / 5.5-7.5 % | inside the band |
+| 3 | Lane unchanged (lane chunk / scene part of test 2, `lane.json` and `lane.blend` untouched). Market: layout part of test 2; `market.json` differs only by the removed `tutorial.barrel` line and the new sha256, `market.blend` only by the missing `tut.barrel` object | PASS |
+| 4 | Programs 556 in ready / openingStart / play / playViews / pause / roof / inside (lane run and tut run). `op2_perf.cjs medium`: outside max 442 calls (<= 450), inside kitchen 394 (<= 400); with `tut`: 401 / 395 | PASS |
+| 5 | `drunk_test.mjs` ALL PASS; `tut_train_test.cjs` ALL PASS (includes "a standing player in the alley is seen by the patrol constable" and "hidden player is not seen; patrol ends and step 3 begins"); `markers_test.cjs` fails 0 (36 interactables); `op2_t7.cjs` and `op2_t7.cjs tut`: skip == natural end, 0 mismatching cases. There is no other constable test; `stage_patrol_trace.cjs` is the new one | PASS |
+| 6 | Round trip (`tools/stage_roundtrip_test.sh alley 5392`): `prop.cluster.a02` +2 m in z, `tut.barrel` +1 m in x, `path.constable` point 1 z -46 -> -44, exported. Collider (-53.95..-53, -39.65..-38, h 1.2) exists and the old one is gone; a ray at the new crates hits them (y 1.08), at the old spot only low litter (0.14); the barrel's full cover (x -55.52..-54.48), hide spot, exit point (x -54.85) and hit box follow; the player walking south along x -53.5 from z -42.3 passes the old spot and stops at z -39.94 (the new box starts at -39.65); the constable turns at z -44.00 (never beyond) and still finishes the route round the bend; rnd seed equals the baseline, programs 556, 0 errors. JSON restored by the script, `git status` clean | PASS |
+| 7 | `npm run stage:check` (check + lint + `export --check` for market, lane, alley), `npm run stage:test` | PASS |
+
+Notes: a failed export of the constable shape (a point moved off the straight line, point 3 not east of point 2, ...) stops the Blender export with the reason; the same rules are in `stage_lint.mjs`. The first version of the round trip walked along x -53.5 from z -44.5 and was stopped by lamp `lamp.a1` (-53.55, -43), which is correct; the test now starts past it.
+
+## Not done / next
+
+- road and station (design steps 4 and 5).
+- The constable's speeds, pauses and sway are read from `path.constable`'s parameters (defaults in `src/stagerules.js`); the Blender curve has no custom properties for them until someone adds `scan0 scanN vN v sway` by hand (the exporter accepts them).
+- Litter and laundry draw from the stage's own hash streams (no global `rnd`), so no `rndRegion` was needed here: the seed after the build is unchanged.

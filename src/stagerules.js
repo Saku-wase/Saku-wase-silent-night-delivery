@@ -15,6 +15,7 @@ export const DEFAULTS = {
   stall: { w: 2.4, broken: false, cloth: '#5a3a2a', lanterns: [], snowRing: false }, cart: { hex: '#5a4632', snowRing: false },
   crate: { s: 0.6, hex: '#6a5438' }, barrel: { h: 0.9, hex: '#4a3420', tilt: 0 }, sack: { hex: '#6a5a3a', s: 1 }, post: { h: 4.5, r: 0.05 },
   lamp: { pool: 7, lit: true, h: 3.2 },
+  litter: { r: 3, n: 12, seed: 1 }, laundry: { seed: 1 }, constable: { scan0: 2.2, scanN: 2.6, vN: 2.0, v: 2.6, sway: 0.15 },
   lbarrel: { tilt: false }, lcrate: { up: false }, handcart: {}, litterLane: { kind: 'cluster', jit: false, dir: 1 }, lantern: { side: 1, lit: true }, festoon: { n: 5, sag: 0.5 }, lanternString: { n: 8, sag: 1.4, bunting: false }, cluster: { kind: '' },
 };
 const P_ = it => ({ ...(DEFAULTS[it.type] || {}), ...(it.p || {}) });
@@ -35,7 +36,7 @@ export const TYPES = {
   lbarrel: () => [-0.32, 0.32, -0.32, 0.32, 0.8],
   lcrate: p => [-0.25, 0.25, -0.2, 0.2, p.up ? 0.8 : 0.4],
   handcart: () => [-0.8, 1.8, -0.45, 0.45, 0.9],
-  litterLane: () => null, lantern: () => null,
+  litterLane: () => null, lantern: () => null, litter: () => null,   // alley litter is ground scatter
   cluster: () => null,   // handled in colliderOf: the world union of the parts' own default boxes
 };
 const FRONT = { S: [0, 1], E: [1, 0], N: [0, -1], W: [-1, 0] };
@@ -86,7 +87,8 @@ export function deriveArea(J0, rules = {}) {
   covers.sort(natCmp);
   const lamps = J.lamps || [], lampColliders = lamps.map(l => ({ x0: l.x - 0.12, x1: l.x + 0.12, z0: l.z - 0.12, z1: l.z + 0.12, y0: 0, y1: 3 }));
   const byType = t => props.filter(p => p.type === t);
-  return { area: J.area, props, byType, propColliders, covers, snowRing, lamps, lampColliders, strings: J.strings || [], buildings: J.buildings || [], npc: J.npc || {}, paths: J.paths || {}, anchors: J.anchors || {}, tutorial: J.tutorial, rules };
+  const inChunk = (list, ch) => list.filter(it => it.chunk === ch);   // kit 'chunk' areas with several chunks (alley: alleyN / alleyS)
+  return { area: J.area, props, byType, inChunk, propColliders, covers, snowRing, lamps, lampColliders, strings: J.strings || [], buildings: J.buildings || [], npc: J.npc || {}, paths: J.paths || {}, anchors: J.anchors || {}, tutorial: J.tutorial, rules };
 }
 
 export function deriveMarket(J) {
@@ -99,6 +101,5 @@ export function deriveMarket(J) {
     DRUNK_POST: { x: N.drunkPost.x, z: N.drunkPost.z, h: R(N.drunkPost.h) },
     DRUNK_WANDER: { pts: W.pts, speed: W.speed, pause: W.pause },
     BARROW: { x: bw.x, z: bw.z, ry: R(bw.ry || 0), hx: (c[1] - c[0]) / 2, hz: (c[3] - c[2]) / 2, h: c[4], box: worldBox(bw.x, bw.z, bw.ry || 0, c) },
-    BARREL: { x: T.barrel.x, z: T.barrel.z, r: T.barrel.r, h: T.barrel.h },
   };
 }

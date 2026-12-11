@@ -9,6 +9,7 @@ trap 'cp "$BAK" "$JSON"; echo restored' EXIT
 case "$AREA" in
   market) bash tools/stage_run.sh tools/stage_move.py --blend stage/market.blend --name prop.stall.p02 --dy -3 --name2 tut.barrow --dx2 2 --out "$RT"; CJS=detail_loop/stage_roundtrip.cjs ;;
   lane)   bash tools/stage_run.sh tools/stage_move.py --area lane --moves "prop.lbarrel.b08:2.1:2.0;prop.lantern.l3:1:0;npc.stranger:-1.6:0" --out "$RT"; CJS=detail_loop/stage_roundtrip_lane.cjs ;;
+  alley)  bash tools/stage_run.sh tools/stage_move.py --area alley --moves "prop.cluster.a02:0:-2;tut.barrel:1:0" --points "path.constable:1:0:-2" --out "$RT"; CJS=detail_loop/stage_roundtrip_alley.cjs ;;
   *) echo "no round trip for $AREA"; exit 2 ;;
 esac
 bash tools/stage_run.sh tools/stage_export.py --area "$AREA" --blend "$RT" --out "$JSON"

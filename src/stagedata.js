@@ -2,8 +2,10 @@
 // Vite inlines the JSON into the build, so there is no fetch and the single-file build keeps working. One import line per area (tools/stage_check.mjs keeps them equal to tools/stage_areas.json).
 import MARKET_JSON from './stage/market.json';
 import LANE_JSON from './stage/lane.json';
+import ALLEY_JSON from './stage/alley.json';
 import RULES from './stage/rules.json';
 import { deriveMarket, deriveArea } from './stagerules.js';
 export const MARKET = deriveMarket(MARKET_JSON);
 export const LANE = deriveArea(LANE_JSON, RULES.lane);   // lane.js, clutter.js, exterior.js, main.js: props, lanterns, litter, wash lines, stranger, passer-by, stash
-export const AREAS = { market: MARKET, lane: LANE };
+export const ALLEY = deriveArea(ALLEY_JSON, RULES.alley);   // stage.js alleyN / alleyS (clusters, litter, lamps, laundry), tutorial.js (spots, constable, hide barrel)
+export const AREAS = { market: MARKET, lane: LANE, alley: ALLEY };

@@ -39,7 +39,7 @@ near(M.TUT_START.x, -30, 'ts.x'); near(M.TUT_START.z, -79, 'ts.z'); ok(Math.abs(
 ok(JSON.stringify(M.DRUNK_WANDER.pts) === JSON.stringify([[-57, -66], [-49, -66], [-49, -61], [-57, -61]]), 'wander pts'); near(M.DRUNK_WANDER.speed, 0.9, 'speed'); near(M.DRUNK_WANDER.pause, 2.4, 'pause');
 near(M.DRUNK_POST.x, -53, 'post.x'); near(M.DRUNK_POST.z, -65, 'post.z'); ok(Math.abs(M.DRUNK_POST.h - Math.PI) < 1e-9, 'post.h');
 near(M.BARROW.x, -40, 'barrow.x'); near(M.BARROW.z, -72, 'barrow.z'); near(M.BARROW.hx, 0.75, 'hx'); near(M.BARROW.hz, 0.5, 'hz'); near(M.BARROW.h, 1.2, 'h'); sameBox(M.BARROW.box, S(-40.75, -72.5, -39.25, -71.5, 1.2), 'barrow box');
-near(M.BARREL.x, -56, 'barrel.x'); near(M.BARREL.z, -30.5, 'barrel.z'); near(M.BARREL.r, 0.52, 'barrel.r'); near(M.BARREL.h, 1.5, 'barrel.h');
+ok(M.BARREL === undefined && !J.tutorial.barrel, 'tut.barrel left market.json (it lives in alley.json)');
 // snow ring (8) and stall lanterns (9)
 const ring = [[-66, -78.6], [-60, -78.8], [-70.2, -66], [-53.2, -78.7], [-43, -78.8], [-70.3, -60], [-36.2, -66], [-62.5, -61.5]];
 ok(M.snowRing.length === 8, 'snowRing 8'); ring.forEach(([x, z]) => ok(M.snowRing.some(q => Math.abs(q[0] - x) < T && Math.abs(q[1] - z) < T), 'ring ' + x));
@@ -77,6 +77,25 @@ ok(M.strings.filter(s => s.type === 'festoon').length === 4 && M.strings.filter(
   // a prop moved into the street gets its box (and one against the wall still has none)
   const moved = deriveArea({ ...LJ, props: LJ.props.map(q => q.id === 'prop.lbarrel.b08' ? { ...q, x: 2.0, z: -2.3 } : q) }, RULES.lane);
   ok(moved.propColliders.length === 1, 'lane: a barrel moved into the street gets a collider'); const mc = moved.propColliders[0]; near(mc.x0, 1.68, 'moved x0'); near(mc.z1, -1.98, 'moved z1'); near(mc.y1, 0.8, 'moved h');
+}
+// ---- alley (v2): legacy literals of src/stage.js alleyN / alleyS and src/tutorial.js at origin/main d8f0ea9
+{
+  const AJ = JSON.parse(fs.readFileSync(new URL('../src/stage/alley.json', import.meta.url))), A = deriveArea(AJ, {});
+  const solids = [S(-57, -48.2, -55.9, -46.0, 1), S(-53.95, -41.65, -53, -40.0, 1.2), S(-57, -37.3, -55.9, -35.4, 1), S(-57, -26.2, -55.9, -24.0, 1), S(-53.95, -22.0, -53, -19.2, 1.2), S(-45.1, -13, -43.1, -12.0, 1), S(-39.0, -10.2, -37.4, -9.0, 1)];
+  ok(A.propColliders.length === 7 && A.covers.length === 0, 'alley: 7 cluster colliders, no cover');
+  solids.forEach((b, i) => { const k = findBox(A.propColliders, b); ok(k, 'alley collider ' + i); });
+  const ids = A.props.filter(q => q.type === 'cluster').map(q => q.id); ok(ids.join() === 'prop.cluster.a01,prop.cluster.a02,prop.cluster.a03,prop.cluster.a04,prop.cluster.a05,prop.cluster.a06,prop.cluster.a07', 'alley: clusters a01..a07');
+  const parts = A.props.filter(q => q.type === 'cluster').map(q => q.parts.map(r => r.type).join('+')); ok(parts.join() === 'barrel+barrel,crate+crate+crate,barrel+sack,barrel+crate,crate+barrel+crate,barrel+barrel,crate+sack', 'alley: parts ' + parts.join());
+  ok(A.props.filter(q => q.type === 'litter').length === 4 && A.strings.filter(q => q.type === 'laundry').length === 7 && A.lamps.length === 4, 'alley: 4 litter, 7 laundry lines, 4 lamps');
+  ok(A.inChunk(A.props, 'alleyN').length === 5 && A.inChunk(A.props, 'alleyS').length === 6 && A.inChunk(A.lamps, 'alleyN').length === 1 && A.inChunk(A.strings, 'alleyN').length === 3, 'alley: chunk split N 5 props / 3 laundry / 1 lamp');
+  [[-53.55, -43, 5.5], [-56.5, -19.5, 5.5], [-45, -12.6, 6], [-36.3, -9.6, 6]].forEach(([x, z, pool], i) => { const l = A.lamps[i]; near(l.x, x, 'lamp x'); near(l.z, z, 'lamp z'); near(l.p.pool, pool, 'lamp pool'); near(l.p.h, 3, 'lamp h'); });
+  const li = A.props.filter(q => q.type === 'litter').map(q => [q.x, q.z, q.p.r || 3, q.p.n || 12, q.p.seed || 1].join()); ok(li.join('|') === '-55,-42,2.2,22,4|-55,-34,2,16,5|-55,-22,2.2,22,6|-45,-11,3,14,7', 'alley: litter ' + li.join('|'));
+  const lw = A.strings.map(q => [q.a[0], q.a[2], q.b[0], q.b[2], q.a[1], (q.p && q.p.seed) || 1].join()); ok(lw.join('|') === '-56.96,-45,-53.04,-45.3,4.7,1|-56.96,-38.3,-53.04,-37.9,5.4,2|-56.96,-33.7,-53.04,-33.3,4.9,6|-56.96,-28.5,-53.04,-28.2,4.7,3|-56.96,-17,-53.04,-16.8,4.4,4|-48,-12.96,-48.2,-9.04,4.6,5|-41,-12.96,-41.2,-9.04,5.2,7', 'alley: laundry ' + lw.join('|'));
+  const b = A.tutorial.barrel; near(b.x, -56, 'barrel.x'); near(b.z, -30.5, 'barrel.z'); near(b.r, 0.52, 'barrel.r'); near(b.h, 1.5, 'barrel.h');
+  near(A.npc.tutSpot2.x, -55, 'spot2.x'); near(A.npc.tutSpot2.z, -50.4, 'spot2.z'); near(R(A.npc.tutSpot2.yaw), Math.PI, 'spot2.yaw'); near(A.npc.tutSpot3.x, -33.4, 'spot3.x'); near(A.npc.tutSpot3.z, -11, 'spot3.z');
+  ok(JSON.stringify(A.paths.constable.pts) === JSON.stringify([[-55, -14.2], [-55, -46], [-55, -11], [-37.5, -11]]), 'alley: constable pts'); ok(Object.keys(A.paths.constable.p || {}).length === 0, 'alley: constable params are the defaults (scan0 2.2, scanN 2.6, vN 2, v 2.6, sway .15)');
+  // a cluster moved 2 m south (the round trip) moves its collider
+  const mv = deriveArea({ ...AJ, props: AJ.props.map(q => q.id === 'prop.cluster.a02' ? { ...q, z: q.z + 2 } : q) }, {}); ok(findBox(mv.propColliders, S(-53.95, -39.65, -53, -38.0, 1.2)) && !findBox(mv.propColliders, solids[1]), 'alley: moving a02 +2 m moves its collider');
 }
 console.log(fails ? `stage_rules_test: ${fails} FAIL` : 'stage_rules_test: all PASS');
 process.exit(fails ? 1 : 0);
