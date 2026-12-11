@@ -8,6 +8,8 @@ COLORS = {   # viewport colour by type (Solid shading "Object")
     'post': (0.5, 0.5, 0.5, 1), 'chestnut': (0.6, 0.4, 0.2, 1), 'hay': (0.8, 0.7, 0.3, 1), 'planks': (0.5, 0.4, 0.3, 1), 'cluster': (0.75, 0.62, 0.38, 1),
     'lamp': (1.0, 0.85, 0.2, 1), 'barrow': (0.6, 0.3, 0.8, 1), 'hideBarrel': (0.6, 0.3, 0.8, 1), 'npcStart': (0.2, 0.8, 0.3, 1), 'npcPost': (0.2, 0.8, 0.3, 1),
     'building': (0.45, 0.45, 0.47, 1), 'cover': (1.0, 0.5, 0.1, 1),
+    'lbarrel': (0.75, 0.62, 0.38, 1), 'lcrate': (0.75, 0.62, 0.38, 1), 'handcart': (0.45, 0.28, 0.14, 1), 'litterLane': (0.5, 0.35, 0.2, 1),
+    'lantern': (1.0, 0.85, 0.2, 1), 'unlit': (0.45, 0.4, 0.2, 1), 'stranger': (0.2, 0.8, 0.3, 1), 'stash': (0.6, 0.3, 0.8, 1),
 }
 
 
@@ -72,6 +74,21 @@ def build(t, p, col=None):
         r, h = float(p.get('r', 0.52)), float(p.get('h', 1.5)); key = 'hide.r%g.h%g' % (r, h); m.cyl(r, h, 8); m.wedge(-r)
     elif t in ('npcStart', 'npcPost'):
         key = 'npc'; m.box(-0.25, 0.25, -0.15, 0.15, 0, 1.75); m.wedge(-0.15, 0.9, 1.1)
+    elif t == 'lbarrel':
+        key = 'lbarrel'; m.cyl(0.32, 0.8, 8); m.wedge(-0.32)
+    elif t == 'lcrate':
+        up = bool(p.get('up', False)); key = 'lcrate' + ('.up' if up else ''); m.box(-0.25, 0.25, -0.2, 0.2, 0, 0.4); m.wedge(-0.2, 0, 0.1)
+    elif t == 'handcart':
+        key = 'handcart'; m.box(-0.8, 0.5, -0.4, 0.4, 0.3, 0.9); m.box(0.5, 1.8, -0.3, 0.3, 0.3, 0.36); m.wedge(-0.4, 0.3, 0.5)
+    elif t == 'litterLane':
+        kind = str(p.get('kind', 'cluster')); key = 'litter.' + kind; r = {'cluster': 0.5, 'hard': 0.3, 'heap': 0.4, 'trail': 0.25}.get(kind, 0.4)
+        m.box(-r, r, -0.12, 0.12, 0, 0.06); m.wedge(-0.12, 0, 0.06)
+    elif t == 'lantern':
+        key = 'lantern'; m.cyl(0.04, 3.0, 5); m.box(-0.13, 0.13, -0.13, 0.13, 2.95, 3.35); m.wedge(-0.13, 3.0, 3.2)
+    elif t == 'stranger':
+        key = 'npc'; m.box(-0.25, 0.25, -0.15, 0.15, 0, 1.95); m.wedge(-0.15, 0.9, 1.1)
+    elif t == 'stash':
+        key = 'stash'; m.box(-0.8, 1.8, -0.4, 0.4, 0, 0.1); m.cyl(0.05, 4.4, 5, 0, 0, 0)
     elif t == 'cluster':
         b = col
         key = 'cluster.' + ','.join('%g' % v for v in b)

@@ -7,12 +7,11 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import * as A from './audio.js';
-import { VIA_DECK } from './stage.js';
+import { VIA_DECK, VIA_CX as ARCH_X, ARCH_ZONE } from './stageconst.js';
 
-const ARCH_X = -19.1;          // the viaduct's centre line (its solid runs x -21.3..-16.9 in stage.js)
 const DECK_Y = VIA_DECK;       // the top of the girder band the train rides on (stage.js; 6.9, was 9.76)
 const ARCH_Z = -2.3;           // the arch passage's z (the player's start faces it)
-const ZONE = { x0: -22.6, x1: -15.6, z0: -5.2, z1: 0.6 };   // the passage and its two mouths
+const ZONE = ARCH_ZONE;   // the passage and its two mouths
 const SPEED = 17;              // m/s along the viaduct, south to north
 const S0 = 46, S_END = -136;   // the engine's origin z at the trigger / when the pass is over (the train is ~57 m long, the viaduct z 25..-81)
 const COOLDOWN = 75;           // seconds after a pass before the next can be armed

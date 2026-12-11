@@ -1,0 +1,50 @@
+{
+  "market": {
+    "blend": "stage/market.blend",
+    "json": "src/stage/market.json",
+    "kit": "chunk",
+    "version": 1,
+    "bounds": {
+      "x0": -72,
+      "x1": -34.5,
+      "z0": -81,
+      "z1": -52
+    },
+    "chunks": {
+      "market": {
+        "x0": -999,
+        "x1": -18,
+        "z0": -999,
+        "z1": -34
+      }
+    },
+    "required": [
+      "tut.barrow",
+      "tut.barrel",
+      "npc.tut_start",
+      "npc.drunk_post",
+      "path.drunk_wander"
+    ],
+    "types": [
+      "stall",
+      "cart",
+      "crate",
+      "barrel",
+      "sack",
+      "post",
+      "chestnut",
+      "hay",
+      "planks",
+      "cluster",
+      "lamp",
+      "festoon",
+      "lanternString",
+      "barrow",
+      "hideBarrel",
+      "npcStart",
+      "npcPost",
+      "path",
+      "building"
+    ]
+  }
+}

@@ -1,16 +1,23 @@
-"""JSON -> stage/market.blend (bpy). Builds collections, proxies, custom props, cluster parenting, curves, the reference collection and the
+"""JSON -> stage/<area>.blend (bpy). v1 (market) is built here, v2 areas by stage_bootstrap_v2.py. Builds collections, proxies, custom props, cluster parenting, curves, the reference collection and the
 embedded run script (design sections 2.1-2.6). Also the rebuild-from-JSON tool for conflict recovery.
-  tools/stage_run.sh tools/stage_bootstrap.py [--json src/stage/market.json] [--out stage/market.blend]
+  tools/stage_run.sh tools/stage_bootstrap.py [--area market] [--json src/stage/market.json] [--out stage/market.blend]
 """
 import json, math, os, sys
 import bpy
 from mathutils import Matrix, Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from stage_common import ROOT, script_args, parse, to_bl
+from stage_common import ROOT, script_args, parse, to_bl, registry
 from stage_proxy import COLORS, proxy_mesh, building_mesh
 
-A = parse(script_args(), {'--json': os.path.join(ROOT, 'src/stage/market.json'), '--out': os.path.join(ROOT, 'stage/market.blend')})
+A = parse(script_args(), {'--area': 'market', '--json': '', '--out': ''})
+CFG = registry()[A['--area']]
+A['--json'] = A['--json'] or os.path.join(ROOT, CFG['json'])
+A['--out'] = A['--out'] or os.path.join(ROOT, CFG['blend'])
 J = json.load(open(A['--json']))
+if J.get('version', 1) == 2:   # v2 area files (lane ...) have their own builder
+    import stage_bootstrap_v2
+    stage_bootstrap_v2.build(A['--area'], CFG, J, A['--out'])
+    raise SystemExit(0)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene

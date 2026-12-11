@@ -139,12 +139,39 @@ def canonical(J):
     return out
 
 
+def _deep(v, key=None):
+    """numbers rounded (angles wrapped), dict keys sorted (used for the v2 npc / paths / anchors blocks)"""
+    if isinstance(v, dict):
+        return {k: _deep(v[k], k) for k in sorted(v)}
+    if isinstance(v, (list, tuple)):
+        return [_deep(x, key) for x in v]
+    if key in ('ry', 'yaw', 'h') and isinstance(v, (int, float)) and not isinstance(v, bool):
+        return ang(v)
+    return num(v)
+
+
+def canonical_v2(J):
+    """v2 area file: props (+ lanterns, litter ...), strings, npc / paths / anchors blocks; item arrays sorted by natural id"""
+    out = {
+        'version': 2,
+        'area': J['area'],
+        'source': {'blend': J['source']['blend'], 'sha256': J['source'].get('sha256', '')},
+        'bounds': ordered(clean(J['bounds']), ['x0', 'x1', 'z0', 'z1']),
+        'props': sorted((prop(p) for p in J.get('props', [])), key=lambda p: natkey(p['id'])),
+        'strings': sorted((string(s) for s in J.get('strings', [])), key=lambda s: natkey(s['id'])),
+        'npc': _deep(J.get('npc', {})),
+        'paths': _deep(J.get('paths', {})),
+        'anchors': _deep(J.get('anchors', {})),
+    }
+    return out
+
+
 def _line(v):
     return json.dumps(v, separators=(', ', ': '), ensure_ascii=False)
 
 
 def dumps(J):
-    C = canonical(J)
+    C = canonical_v2(J) if J.get('version', 1) == 2 else canonical(J)
     lines = ['{']
     keys = list(C)
     for i, k in enumerate(keys):
@@ -155,7 +182,7 @@ def dumps(J):
             for j, e in enumerate(v):
                 lines.append('  ' + _line(e) + (',' if j < len(v) - 1 else ''))
             lines.append(']' + tail)
-        elif k in ('tutorial', 'npc'):
+        elif k in ('tutorial', 'npc', 'paths', 'anchors'):
             lines.append('"%s": {' % k)
             sub = list(v)
             for j, s in enumerate(sub):

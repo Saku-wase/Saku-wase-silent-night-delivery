@@ -27,6 +27,18 @@ def parse(argv, spec):
     return out
 
 
+def registry():
+    """tools/stage_areas.json: one entry per area (blend, json, kit, bounds, required ...)"""
+    with open(os.path.join(ROOT, 'tools/stage_areas.json')) as f:
+        return json.load(f)
+
+
+def refs():
+    """tools/stage_refs.json (written by tools/stage_refs.mjs from src/stageconst.js): constants and outlines for the 90_reference collection"""
+    with open(os.path.join(ROOT, 'tools/stage_refs.json')) as f:
+        return json.load(f)
+
+
 def to_bl(x, y, z):      # three (x, y up, z south) -> Blender
     return (x, -z, y)
 
@@ -55,3 +67,13 @@ PARAMS = {
     'chestnut': {}, 'hay': {}, 'planks': {}, 'barrow': {}, 'npcStart': {}, 'npcPost': {},
 }
 COMMON = ('type', 'col', 'cover')
+# ---- v2 (lane kit) types: params per type; name -> default
+PARAMS.update({
+    'lbarrel': {'tilt': False},
+    'lcrate': {'up': False},
+    'handcart': {},
+    'litterLane': {'kind': 'cluster', 'jit': False, 'dir': 1.0},
+    'lantern': {'lit': True},
+    'washLine': {'phase': 0.0},
+    'stranger': {}, 'passerby': {}, 'stash': {},
+})

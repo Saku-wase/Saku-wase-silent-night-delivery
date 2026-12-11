@@ -9,8 +9,8 @@ import { MARKET as MK } from './stagedata.js';
 import { R, hex, DEFAULTS } from './stagerules.js';
 
 export const TUT_START = MK.TUT_START;           // under the station canopy, looking south-west (data: stage/market.blend -> src/stage/market.json)
-export const VIA_H = 6.4, VIA_DECK = 6.9;   // the viaduct's brick top and deck (rail) height; one source for stage.js, lane.js and archtrain.js (was 9.0 / 9.76)
-export const ROAD = { w0: -34.5, w1: -32.4, e0: -25.6, e1: -21.3, z0: -81, z1: 25, cx: -29 };
+import { ROAD, VIA_H, VIA_DECK, ARCH_X, ALLEY_X } from './stageconst.js';
+export { ROAD, VIA_H, VIA_DECK, ARCH_X, ALLEY_X };   // one source: src/stageconst.js (re-exported so the old imports keep working)
 export const BARROW = MK.BARROW;                 // tutorial prop (moved here from the lane); placed in Blender
 export const BARREL = MK.BARREL;                 // alley hide spot (tutorial data, placed in Blender)
 // Step 1 layout: the drunk wanders the CENTRE of the market (a slow loop through the middle third, pausing and sweeping his head). His view cone is wide
@@ -22,10 +22,6 @@ export const DRUNK_POST = { ...MK.DRUNK_POST, half: DRUNK_WANDER.half, range: DR
 export const MARKET_COVERS = MK.covers;   // low cover for the crouching test (box + height): derived from the props flagged cover:true in the layout data (src/stagerules.js)
 export const DRAY = { x: -28, z: -49.6, hint: 8, x0: -34.5, x1: -21.3 };          // the overturned brewer's dray that shuts the main road (z -50.15..-49.05 collider); the way south is square -> alley -> bend
 export const MOUTH = { x: -33.4, z: -11 };                                     // where the alley opens on the main road
-export const WATCH = { x: -29, z: 6 };                                         // the second constable
-export const ARCH_X = -21.2;                                                   // reaching this x (|z+2.3| < 2.3) = through into the lane
-export const HOUSE2 = { x: -34.5, door: { x: -34.5, z: 4.0 }, num: 9 };
-export const ALLEY_X = -55;                                                    // centre line of the alley (constable patrol x)
 
 const zsegs = (za, zb, cuts) => { const out = []; let cur = za; [...cuts].sort((a, b) => a[0] - b[0]).forEach(([a, b]) => { if (a > cur) out.push([cur, Math.min(a, zb)]); cur = Math.max(cur, b); }); if (cur < zb) out.push([cur, zb]); return out.filter(([a, b]) => b - a > 0.01); };
 

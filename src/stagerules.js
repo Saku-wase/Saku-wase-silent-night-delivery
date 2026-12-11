@@ -34,8 +34,9 @@ export const TYPES = {
 };
 const FRONT = { S: [0, 1], E: [1, 0], N: [0, -1], W: [-1, 0] };
 
-// world collider of a prop (or null)
-export function colliderOf(it) {
+// world collider of a prop (or null). rules.noColBands = [{z0,z1}]: a prop whose CENTRE lies in a band gets no DEFAULT collider (the lane's wall band: those props
+// stand inside the shop strip / our facade strip, which already have one); an explicit `col` always wins, `col: false` always means none.
+export function colliderOf(it, rules) {
   if (it.col === false) return null;
   if (it.col) return worldBox(it.x, it.z, it.ry || 0, it.col);
   if (it.type === 'cluster') {
@@ -44,6 +45,7 @@ export function colliderOf(it) {
     return { x0: Math.min(...bs.map(b => b.x0)), x1: Math.max(...bs.map(b => b.x1)), z0: Math.min(...bs.map(b => b.z0)), z1: Math.max(...bs.map(b => b.z1)), y0: 0, y1: Math.max(...bs.map(b => b.y1)) };
   }
   const f = TYPES[it.type]; if (!f) throw new Error('stagerules: unknown prop type ' + it.type);
+  if (rules && rules.noColBands && rules.noColBands.some(bd => it.z >= bd.z0 && it.z <= bd.z1)) return null;
   const b = f(P_(it), it);
   return b ? worldBox(it.x, it.z, it.ry || 0, b) : null;
 }
@@ -55,24 +57,41 @@ export function buildingFrame(b) {
   return { nx, nz, ox: r6(cx - ux * L / 2 + ux * u0), oz: r6(cz - uz * L / 2 + uz * u0), len: b.len || r6(L - u0) };
 }
 
-export function deriveMarket(J) {
-  const buildings = J.buildings.map(b => ({ ...b, ...buildingFrame(b), collider: { x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1, y0: 0, y1: 30 } }));
-  const props = J.props, propColliders = [], covers = [], snowRing = [];
+// v1 files keep npc.drunkWander; every consumer reads paths.* (done in memory: the market file is not rewritten)
+export function normalise(J) {
+  if (J.version >= 2) return J;
+  const npc = { ...J.npc }, paths = { ...(J.paths || {}) };
+  if (npc.drunkWander) { paths.drunkWander = npc.drunkWander; delete npc.drunkWander; }
+  return { ...J, npc, paths, anchors: J.anchors || {} };
+}
+const nat = id => id.split(/(\d+)/).map(t => /^\d+$/.test(t) ? +t : t);   // k1, k2 ... k10 (the legacy order of MARKET_COVERS)
+const natCmp = (a, b) => { const x = nat(a.id), y = nat(b.id); for (let i = 0; i < Math.min(x.length, y.length); i++) if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1; return x.length - y.length; };
+
+// generic layout derivation for any area file (v1 or v2): colliders and covers follow the props. rules = { noColBands }
+export function deriveArea(J0, rules = {}) {
+  const J = normalise(J0);
+  const props = J.props || [], propColliders = [], covers = [], snowRing = [];
   for (const it of props) {
-    const k = colliderOf(it);
+    const k = colliderOf(it, rules);
     it._col = k; if (k) propColliders.push(k);
     if (it.cover && k) covers.push({ id: it.id.split('.').pop(), kind: it.type === 'cluster' ? (it.p && it.p.kind) || 'cluster' : it.type, x0: k.x0, x1: k.x1, z0: k.z0, z1: k.z1, h: k.y1, full: false });
     if (it.p && it.p.snowRing) snowRing.push([it.x, it.z]);
   }
-  const nat = id => id.split(/(\d+)/).map(t => /^\d+$/.test(t) ? +t : t);   // k1, k2 ... k10 (the legacy order of MARKET_COVERS)
-  covers.sort((a, b) => { const x = nat(a.id), y = nat(b.id); for (let i = 0; i < Math.min(x.length, y.length); i++) if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1; return x.length - y.length; });
-  const lamps = J.lamps, lampColliders = lamps.map(l => ({ x0: l.x - 0.12, x1: l.x + 0.12, z0: l.z - 0.12, z1: l.z + 0.12, y0: 0, y1: 3 }));
-  const T = J.tutorial, bw = T.barrow, N = J.npc, c = bw.col || TYPES.barrow();
+  covers.sort(natCmp);
+  const lamps = J.lamps || [], lampColliders = lamps.map(l => ({ x0: l.x - 0.12, x1: l.x + 0.12, z0: l.z - 0.12, z1: l.z + 0.12, y0: 0, y1: 3 }));
+  const byType = t => props.filter(p => p.type === t);
+  return { area: J.area, props, byType, propColliders, covers, snowRing, lamps, lampColliders, strings: J.strings || [], buildings: J.buildings || [], npc: J.npc || {}, paths: J.paths || {}, anchors: J.anchors || {}, tutorial: J.tutorial, rules };
+}
+
+export function deriveMarket(J) {
+  const buildings = J.buildings.map(b => ({ ...b, ...buildingFrame(b), collider: { x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1, y0: 0, y1: 30 } }));
+  const A = deriveArea(J), { props, propColliders, covers, snowRing, lamps, lampColliders } = A;
+  const T = J.tutorial, bw = T.barrow, N = J.npc, W = A.paths.drunkWander, c = bw.col || TYPES.barrow();
   return {
     buildings, props, lamps, strings: J.strings, tutorial: T, npc: N, propColliders, lampColliders, covers, snowRing,
     TUT_START: { x: N.tutStart.x, z: N.tutStart.z, yaw: R(N.tutStart.yaw) },
     DRUNK_POST: { x: N.drunkPost.x, z: N.drunkPost.z, h: R(N.drunkPost.h) },
-    DRUNK_WANDER: { pts: N.drunkWander.pts, speed: N.drunkWander.speed, pause: N.drunkWander.pause },
+    DRUNK_WANDER: { pts: W.pts, speed: W.speed, pause: W.pause },
     BARROW: { x: bw.x, z: bw.z, ry: R(bw.ry || 0), hx: (c[1] - c[0]) / 2, hz: (c[3] - c[2]) / 2, h: c[4], box: worldBox(bw.x, bw.z, bw.ry || 0, c) },
     BARREL: { x: T.barrel.x, z: T.barrel.z, r: T.barrel.r, h: T.barrel.h },
   };

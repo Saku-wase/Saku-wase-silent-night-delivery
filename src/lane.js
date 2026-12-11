@@ -10,9 +10,8 @@ import { pbr, metricBox, metricUV, soot } from './pbr.js';
 import { buildClutter } from './clutter.js';
 import * as SN from './snow.js';
 import { FONT, fitFont } from './fonts.js';
-import { VIA_H, VIA_DECK } from './stage.js';
-
-export const LANE_Z = -4.6;   // property line of the far side
+import { VIA_H, VIA_DECK, LANE_Z } from './stageconst.js';
+export { LANE_Z };
 
 function shopWindow(goods) {   // 512x320 painted goods, native resolution, no bars (bars are geometry)
   return tex(512, 320, (g, w, h) => {

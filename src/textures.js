@@ -2,8 +2,20 @@
 import * as THREE from 'three';
 import { FONT } from './fonts.js';
 
-let seed = 7;
-export const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+let seed = 7, calls = 0;
+const MOD = 2147483647;
+export const rnd = () => { calls++; seed = (seed * 16807) % MOD; return seed / MOD; };
+export const getSeed = () => seed;
+export const rndCalls = () => calls;
+// Run a data-driven builder so that the global rnd() stream afterwards is exactly "start + K draws", whatever the data made it draw (K = the draws of the
+// legacy layout, counted once). Moving / adding / removing props therefore only changes that region's own randomness, never the textures built after it.
+// `name` + `K` are logged under ?debug when the region drew a different number (a layout edit): that is expected, it only tells the editor why the region's look changed.
+export function rndRegion(name, K, fn) {
+  const s0 = seed, c0 = calls, r = fn(), used = calls - c0;
+  seed = s0; for (let i = 0; i < K; i++) seed = (seed * 16807) % MOD; calls = c0 + K;
+  if (typeof window !== 'undefined') { (window.__rndK || (window.__rndK = {}))[name] = used; if (used !== K && /[?&]debug/.test(location.search)) console.info(`rndRegion ${name}: drew ${used} (legacy ${K}); the stream after it is unchanged`); }
+  return r;
+}
 
 export function tex(w, h, draw, repeat, opts = {}) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;

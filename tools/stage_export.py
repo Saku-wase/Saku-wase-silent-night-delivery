@@ -1,5 +1,7 @@
-"""stage/market.blend -> src/stage/market.json (deterministic). Works as the bpy module, under `blender -b`, and inside the Blender GUI.
-  tools/stage_run.sh tools/stage_export.py [--blend stage/market.blend] [--out src/stage/market.json] [--save] [--check]
+"""stage/<area>.blend -> src/stage/<area>.json (deterministic). Works as the bpy module, under `blender -b`, and inside the Blender GUI.
+  tools/stage_run.sh tools/stage_export.py [--area market|lane|all] [--blend stage/market.blend] [--out src/stage/market.json] [--save] [--check]
+  --area   one area of tools/stage_areas.json (default market); `all` = every area whose .blend differs from its JSON (--check: every area).
+           In the Blender GUI the area is the stem of the open file, so the same Run Script works in every area file.
   --save   refresh proxies, save the .blend, then export (the GUI run script does this)
   --check  export to memory, exit 1 with a diff if it differs from --out
 """
@@ -10,13 +12,14 @@ HERE = os.path.dirname(os.path.abspath(__file__)) if '__file__' in globals() els
 if HERE is None or not os.path.exists(os.path.join(HERE, 'stage_common.py')):   # run from the GUI text editor
     HERE = os.path.join(os.path.dirname(bpy.data.filepath), '..', 'tools')
 sys.path.insert(0, HERE)
-from stage_common import ROOT, script_args, parse, from_bl, TYPES, REQUIRED, PARAMS
+from stage_common import ROOT, script_args, parse, from_bl, TYPES, REQUIRED, PARAMS, registry, refs
 from stage_proxy import proxy_mesh
 import stage_json
 
 ROOT = os.path.abspath(os.path.join(HERE, '..'))
 GUI = not bpy.app.background
-A = parse(script_args(), {'--blend': os.path.join(ROOT, 'stage/market.blend'), '--out': os.path.join(ROOT, 'src/stage/market.json'), '--save': False, '--check': False})
+A = parse(script_args(), {'--area': '', '--blend': '', '--out': '', '--save': False, '--check': False})
+REG = registry()
 ERR, WARN = [], []
 err = ERR.append
 warn = WARN.append
@@ -29,19 +32,22 @@ def sha256(path):
     return h.hexdigest()
 
 
-def need_open():
+def need_open(blend):
     if GUI:
         return   # use the file that is open
-    bpy.ops.wm.open_mainfile(filepath=A['--blend'])
+    bpy.ops.wm.open_mainfile(filepath=blend)
+
+
+PROXY_TYPES = set('stall cart crate barrel sack post chestnut hay planks cluster lamp hideBarrel lbarrel lcrate handcart litterLane lantern stranger stash'.split())
 
 
 def refresh_proxies():
     """rebuild the proxy mesh of every prop so size params (w, s, h, r, col) show the real size"""
     for o in bpy.data.objects:
         t = o.get('type')
-        if o.type != 'MESH' or t in (None, 'building', 'npcStart', 'npcPost', 'barrow') or o.name.startswith('ref.'):
+        if o.type != 'MESH' or t in (None, 'building', 'npcStart', 'npcPost', 'barrow') or o.name.startswith('ref.') or t not in PROXY_TYPES:
             continue
-        p = {k: o[k] for k in ('w', 's', 'h', 'r') if k in o.keys()}
+        p = {k: o[k] for k in ('w', 's', 'h', 'r', 'up', 'kind') if k in o.keys()}
         col = list(o['col']) if t == 'cluster' and 'col' in o.keys() and not isinstance(o['col'], (int, float)) else None
         if t == 'cluster' and col is None:
             continue
@@ -303,34 +309,149 @@ def lint(J):
                 warn('%s: an end at (%.2f, %.2f) is more than 0.5 m from any post or wall' % (it['id'], e[0], e[2]))
 
 
-def main():
-    need_open()
+def prop_v2(o, t, cfg):
+    check_keys(o, t)
+    x, y, z, ry = pose(o)
+    p = params_of(o, t)
+    d = {'id': o.name, 'type': t, 'x': x, 'y': 0 if t in ('lantern', 'litterLane') else y, 'z': z, 'ry': ry, 'p': p}
+    seg = o.name.split('.')
+    if len(seg) > 1 and seg[1] != t and not seg[1].isdigit():
+        warn('%s: the type segment of the name differs from type "%s"' % (o.name, t))
+    if t in ('lbarrel', 'litterLane', 'lantern') and abs(((ry + 180) % 360) - 180) > 0.01:
+        warn('%s: rotation is ignored for %s (the game spins it itself)' % (o.name, t))
+    if t == 'lantern':
+        C = refs()['consts']
+        side = 1 if z > C['LANE_ROAD_Z'] else -1
+        wz = C['FZ'] - 0.55 if side > 0 else C['LANE_Z'] + 0.75 + 0.55
+        if abs(z - wz) > 0.3:
+            warn('%s: a lantern is mounted on a wall; it is %.2f m from the %s wall and was snapped to it (z %.2f)' % (o.name, abs(z - wz), 'near' if side > 0 else 'far', wz))
+        d['z'] = wz; p['side'] = side
+    if 'col' in o.keys():
+        c = o['col']
+        if isinstance(c, (int, float)):
+            if c == 0:
+                d['col'] = False
+            else:
+                err('%s: col must be 5 numbers or 0' % o.name)
+        else:
+            c = [float(a) for a in c]
+            if len(c) != 5:
+                err('%s: col must have 5 numbers [lx0,lx1,lz0,lz1,h]' % o.name)
+            d['col'] = c
+    return d
+
+
+def export_v2(name, cfg):
+    """v2 area file (lane): props (barrels, crates, handcart, litter, lanterns), washing lines, npc / paths / anchors"""
+    objs = [o for o in bpy.data.objects if not o.name.startswith('ref.')]
+    names = {o.name for o in objs}
+    for n in cfg['required']:
+        if n not in names:
+            err('required object missing: ' + n)
+    J = {'version': 2, 'area': name, 'source': {'blend': cfg['blend'], 'sha256': ''}, 'bounds': cfg['bounds'], 'props': [], 'strings': [], 'npc': {}, 'paths': {}, 'anchors': {}}
+    allowed = set(cfg['types'])
+    PROPS = {'lbarrel', 'lcrate', 'handcart', 'litterLane', 'lantern'}
+    for o in sorted(objs, key=lambda o: o.name):
+        if any(c.name.startswith('9') for c in o.users_collection):
+            continue
+        t = o.get('type')
+        if t is None:
+            warn('%s: no type property, ignored' % o.name); continue
+        if t not in allowed:
+            err('%s: type "%s" is not allowed in %s (allowed: %s)' % (o.name, t, name, ', '.join(sorted(allowed)))); continue
+        if t in PROPS:
+            J['props'].append(prop_v2(o, t, cfg))
+        elif t == 'washLine':
+            check_keys(o, t); pts = curve_pts(o)
+            if len(pts) != 2:
+                err('%s: a string needs exactly 2 points' % o.name); continue
+            J['strings'].append({'id': o.name, 'type': t, 'a': list(pts[0]), 'b': list(pts[1]), 'p': params_of(o, t)})
+        elif t == 'stranger':
+            check_keys(o, t); x, y, z, ry = pose(o, 'npc'); J['npc']['stranger'] = {'x': x, 'z': z, 'h': ry}
+        elif t == 'passerby':
+            check_keys(o, t); pts = curve_pts(o)
+            if len(pts) != 2:
+                err('%s: the passer-by path needs exactly 2 points (from, to)' % o.name); continue
+            J['paths']['passerby'] = {'pts': [[q[0], q[2]] for q in pts], 'closed': False, 'p': {}}
+        elif t == 'stash':
+            check_keys(o, t); x, y, z, ry = pose(o, 'npc'); J['anchors']['stash'] = {'x': x, 'z': z}
+        else:
+            err('%s: no exporter for type %s' % (o.name, t))
+    for k, v in (cfg.get('minCount') or {}).items():
+        if sum(1 for p in J['props'] if p['type'] == k) < v:
+            err('at least %d "%s" needed (an instanced mesh with 0 instances would drop a shader program)' % (v, k))
+    lit = sum(1 for p in J['props'] if p['type'] == 'lantern' and p['p'].get('lit', True))
+    if cfg.get('litLanterns') is not None and lit != cfg['litLanterns']:
+        err('exactly %d lit lanterns are required (each lit lantern is a real PointLight and the count is part of every shader program); there are %d. Use the custom property lit = 0 to switch one off' % (cfg['litLanterns'], lit))
+    B = cfg['bounds']
+    for it in J['props']:
+        if not (B['x0'] <= it['x'] <= B['x1'] and B['z0'] <= it['z'] <= B['z1']):
+            warn('%s is outside the %s bounds (%.2f, %.2f)' % (it['id'], name, it['x'], it['z']))
+    return J
+
+
+def run_area(name, blend, out):
+    """export one area; returns True when it failed"""
+    cfg = REG[name]
+    ERR.clear(); WARN.clear()
+    need_open(blend)
     if A["--save"] or (GUI and not A["--check"]):
         refresh_proxies()
         bpy.ops.wm.save_mainfile(compress=False)
-    blend = bpy.data.filepath if GUI else A['--blend']
-    J = export()
+    path = bpy.data.filepath if GUI else blend
+    J = export_v2(name, cfg) if cfg.get('version', 1) == 2 else export()
     for w in WARN:
-        print('stage_export WARNING:', w)
+        print('stage_export WARNING [%s]:' % name, w)
     if ERR:
         for e in ERR:
-            print('stage_export ERROR:', e)
+            print('stage_export ERROR [%s]:' % name, e)
         if GUI:
             raise RuntimeError('stage_export: %d error(s); see the system console / Info' % len(ERR))
-        sys.exit(1)
-    J['source']['sha256'] = sha256(blend)
+        return True
+    J['source']['sha256'] = sha256(path)
     text = stage_json.dumps(J)
     if A['--check']:
-        old = open(A['--out']).read() if os.path.exists(A['--out']) else ''
+        old = open(out).read() if os.path.exists(out) else ''
         if old != text:
             sys.stdout.writelines(difflib.unified_diff(old.splitlines(True), text.splitlines(True), 'committed', 'exported'))
-            print('stage_export: --check FAILED (the JSON does not match the .blend)')
-            sys.exit(1)
-        print('stage_export: --check OK')
-        return
-    os.makedirs(os.path.dirname(A['--out']), exist_ok=True)
-    open(A['--out'], 'w').write(text)
-    print('stage_export: wrote', A['--out'], '(%d props, %d buildings)' % (len(J['props']), len(J['buildings'])))
+            print('stage_export: --check FAILED [%s] (the JSON does not match the .blend)' % name)
+            return True
+        print('stage_export: --check OK [%s]' % name)
+        return False
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    open(out, 'w').write(text)
+    print('stage_export: wrote', out, '(%d props)' % len(J['props']))
+    return False
+
+
+def changed(name):
+    """the .blend differs from the sha256 recorded in its JSON (or the JSON is missing)"""
+    cfg = REG[name]; jp = os.path.join(ROOT, cfg['json']); bp = os.path.join(ROOT, cfg['blend'])
+    if not os.path.exists(jp) or not os.path.exists(bp):
+        return True
+    return json.load(open(jp))['source']['sha256'] != sha256(bp)
+
+
+def main():
+    if GUI:
+        area = os.path.splitext(os.path.basename(bpy.data.filepath))[0]
+        if area not in REG:
+            raise RuntimeError('stage_export: "%s" is not an area of tools/stage_areas.json (%s); open stage/<area>.blend' % (area, ', '.join(REG)))
+        names = [area]
+    elif A['--area'] == 'all':
+        names = [n for n in REG if A['--check'] or changed(n)]
+        if not names:
+            print('stage_export: no .blend changed since its JSON was written (nothing to do)')
+    else:
+        names = [A['--area'] or 'market']
+    failed = False
+    for n in names:
+        cfg = REG[n]
+        blend = A['--blend'] if (A['--blend'] and len(names) == 1) else os.path.join(ROOT, cfg['blend'])
+        out = A['--out'] if (A['--out'] and len(names) == 1) else os.path.join(ROOT, cfg['json'])
+        failed = run_area(n, blend, out) or failed
+    if failed:
+        sys.exit(1)
 
 
 main()

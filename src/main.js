@@ -12,7 +12,7 @@ import { createPost, RES_W, RES_H } from './post.js';
 import { createHUD } from './hud.js';
 import { createMarkers, blockedBetween } from './markers.js';
 import { texturize, texReady, exclusion, classify } from './texlib.js';
-import { santaFaceTex } from './textures.js';
+import { santaFaceTex, getSeed, rndCalls } from './textures.js';
 import * as A from './audio.js';
 import { loadProps } from './models.js';
 import { createPuddles, puddleAt } from './puddles.js';
@@ -51,7 +51,7 @@ const level = buildLevel(scene);
 bakeIrradiance(level, ROOMS, roomAt, FL2);
 const { refs, lights } = level;
 const player = createPlayer(camera, level.colliders);
-player.place(-30, -79, 0);   // title screen: the player stands far from the house, so the interior is culled (the flythrough camera decides what is near)
+player.place(TUT_START.x, TUT_START.z, 0);   // title screen: the player stands far from the house, so the interior is culled (the flythrough camera decides what is near)
 const child = createChild(scene, refs, level.occluders, level.nav);
 const _nBeforeExt = scene.children.length;
 const ext = buildExterior(scene, level.colliders, level.interact);
@@ -1166,7 +1166,7 @@ const prewarmed = Promise.all([propsLoaded, vmLoaded]).then(() => { texPass(); r
 
 if (DEBUG) { window.__snd = {   // scripts wait for __snd.ready (set once everything is prewarmed) so they start on a settled page
     mk, blockedBetween, voiceDebug: A.voiceDebug, voiceTrigger: A.voiceTrigger, voiceRender: A.voiceRender, G, interior, farList: () => _far, player, child, vm, level, camera, renderer: post.renderer, scene,
-    post, fly, opening, city, sleigh, ready: false, start(o = {}) { startGame(o); }, prewarmMs: () => prewarm.ms,
+    post, fly, opening, city, sleigh, laneRoots: _laneRoots, rndSeed: getSeed, rndCalls, ready: false, start(o = {}) { startGame(o); }, prewarmMs: () => prewarm.ms,
     tp(x, z, yaw = 0, y) { player.place(x, z, yaw, y ?? (player.pos.y)); },
     caught, finish, startRoof, startClimb, enterHide, hides: level.hides, inside() { G.state = 'descend'; G.descT = 2.1; },
     reset(cp) { resetWorld(!!cp); }, readClue, chooseGift, openLedger, closeLedger, CLUES, startEpilogue, epilogueFrame,

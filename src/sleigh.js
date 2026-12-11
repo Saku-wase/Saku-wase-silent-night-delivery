@@ -5,8 +5,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-export const PADS = { lane: { x: -28.4, z: -2.3, dir: +1 }, tut: { x: -28.4, z: -70.5, dir: -1 } };
-export const OPENING_START = { x: -24.95, z: -2.3, yaw: -Math.PI / 2 };   // first-person start after the cinematic (lane pad): on the apron at the arch mouth, facing the arch
+import { PADS, OPENING_START } from './stageconst.js';
+export { PADS, OPENING_START };   // one source: src/stageconst.js
 export const EYE_LOCAL = new THREE.Vector3(0, 1.46, -0.36);   // Santa's eye, sleigh-local
 const HEAD_LOCAL = new THREE.Vector3(0, 1.43, -0.44);
 export const OFF = { rear: 2.9, front: 4.9, trailer: -3.0 };   // path offsets (m, along the flight path) of the rear pair, front pair and trailer relative to the sleigh point R

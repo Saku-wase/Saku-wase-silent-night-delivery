@@ -1,0 +1,46 @@
+// Derived files for the stage tools (node, pure): tools/stage_refs.json (constants + outlines the Blender bootstrap draws as the 90_reference collection)
+// and src/stage/rules.json (the per-area rules the game reads: noColBands ...), both from src/stageconst.js and tools/stage_areas.json.
+//   node tools/stage_refs.mjs          write both
+//   node tools/stage_refs.mjs --check  exit 1 when a file on disk is stale
+import fs from 'node:fs';
+import * as C from '../src/stageconst.js';
+const root = new URL('..', import.meta.url).pathname;
+export const registry = JSON.parse(fs.readFileSync(root + 'tools/stage_areas.json', 'utf8'));
+const r4 = v => Math.round(v * 1e4) / 1e4;
+export function buildRefs() {
+  const consts = {}; for (const [k, v] of Object.entries(C)) consts[k] = v;
+  const rect = (x0, x1, z0, z1) => ({ x0, x1, z0, z1 });
+  const lane = registry.lane;
+  const out = { consts, areas: {} };
+  if (lane) {
+    const b = lane.bounds, bands = (lane.rules && lane.rules.noColBands) || [];
+    out.areas.lane = {
+      outlines: {
+        'ref.street': rect(b.x0, b.x1, b.z0, b.z1),
+        'ref.carriageway': rect(-21.3, 30, -3.5, -1.1),
+        'ref.shopstrip': rect(b.x0, b.x1, C.LANE_Z, bands[0] ? bands[0].z1 : -3.9),
+        'ref.facades': rect(b.x0, b.x1, bands[1] ? bands[1].z0 : -0.35, 0.6),
+        'ref.arch': rect(C.ARCH_ZONE.x0, C.ARCH_ZONE.x1, C.ARCH_ZONE.z0, C.ARCH_ZONE.z1),
+      },
+      points: { 'ref.start': C.START, 'ref.opening_start': C.OPENING_START, 'ref.ladder_foot': C.LADDER_FOOT },
+    };
+  }
+  return JSON.parse(JSON.stringify(out), (k, v) => typeof v === 'number' ? r4(v) : v);
+}
+export function buildRules() {
+  const out = {};
+  for (const [name, a] of Object.entries(registry)) if (a.rules) out[name] = { ...a.rules, ...(a.litLanterns != null ? { litLanterns: a.litLanterns } : {}) };
+  return out;
+}
+const files = { 'tools/stage_refs.json': buildRefs(), 'src/stage/rules.json': buildRules() };
+const text = o => JSON.stringify(o, null, 1) + '\n';
+if (process.argv[1] === new URL(import.meta.url).pathname) {
+  const check = process.argv.includes('--check'); let bad = 0;
+  for (const [f, o] of Object.entries(files)) {
+    const cur = fs.existsSync(root + f) ? fs.readFileSync(root + f, 'utf8') : '';
+    if (check) { if (cur !== text(o)) { console.log('stage_refs: stale ' + f + ' (run: node tools/stage_refs.mjs)'); bad++; } }
+    else { fs.writeFileSync(root + f, text(o)); console.log('stage_refs: wrote', f); }
+  }
+  if (check && !bad) console.log('stage_refs OK');
+  process.exit(bad ? 1 : 0);
+}

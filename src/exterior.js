@@ -8,15 +8,14 @@ import { pbr, metricBox, metricUV } from './pbr.js';
 import { W, HW, FL2 } from './level.js';
 import * as SN from './snow.js';
 import { winAtlas, winUV, winCell, hearthFlicker } from './winatlas.js';
-import { buildLane, LANE_Z, roundSign, policeNotice } from './lane.js';
-
-export const STREET = { x0: -21, x1: 30, zNear: 0, zFar: LANE_Z };
-export const START = { x: -19.8, z: -2.3, yaw: -Math.PI / 2 };   // inside the railway arch, facing down the lane
+import { buildLane, roundSign, policeNotice } from './lane.js';
+import { LANE_Z, FZ, START } from './stageconst.js';
+export { START };   // one source: src/stageconst.js
 export const ROOF_Y = 6.4, RIDGE_Y = 8.4, RIDGE_Z = 5.5;
 export const roofY = (z) => z < RIDGE_Z ? ROOF_Y + z / RIDGE_Z * (RIDGE_Y - ROOF_Y) : RIDGE_Y - (z - RIDGE_Z) / (11 - RIDGE_Z) * (RIDGE_Y - ROOF_Y);
 export const CHIMNEY = { x: 0, z: 2.6 };
 
-const Fz = -0.42;   // plane of every terrace facade (street side)
+const Fz = FZ;   // plane of every terrace facade (street side)
 const I0 = -3, X0 = I0 * W;   // the terrace starts at x -16.5 (the railway viaduct and Stage A's main road take the space west of it)
 const XC = (X0 + 38.5) / 2, XL = 38.5 - X0;
 const hash = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
