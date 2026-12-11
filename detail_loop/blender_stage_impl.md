@@ -34,3 +34,26 @@ Bootstrap chain run: legacy constants -> `market.json` -> `stage_bootstrap.py` -
 - The `.blend1` backup Blender writes is git-ignored.
 
 ## Results
+
+All runs on the branch dev server (swiftshader, q=medium) against a baseline worktree of origin/main bc91105.
+
+| # | Test | Result |
+|---|---|---|
+| 1 | `npx vite build` | passes; `dist/game.js` contains the inlined JSON; 0 console errors in every browser run |
+| 2a | Test R `stage_rules_test.mjs` (29 colliders, 4 building solids/frames, 4 lamps, 10 covers, barrow/barrel, snow ring 8, lanterns 9, NPC values) | all PASS |
+| 2b | Test L `stage_layout_test.cjs` (market chunk vs baseline): 27 meshes, equal counts, **0 unmatched triangles** (100 870 verts, 1e-4), 37/37 colliders, lamps, tut covers, spot 1, BARROW, BARREL, LOOP | all PASS (snowDust / Points compared by count: they are random) |
+| 2c | Pixel diff, 4 views 960x540 (`mk_south mk_nw mk_east mk_north`). Noise band (baseline vs second baseline, falling snow dominates): 8.5 / 13.0 / 18.6 / 10.1 %. Branch vs baseline 7.1 / 10.9 / 8.6 / 5.4 % and vs the second baseline 5.1 / 5.9 / 16.8 / 8.6 % | inside the band in every view (geometry equality is proved by 2b) |
+| 3 | Programs 556 in ready / opening / play / pause / roof / inside, lane and tut runs. `op2_perf.cjs medium`: outside max 442 calls (<=450), inside kitchen 394 (<=400); tut run 401 / 395 | PASS |
+| 4 | `drunk_test.mjs` ALL PASS; `tut_train_test.cjs` ALL PASS; `markers_test.cjs` fails 0 (the first run had 1 fail, the tree marker fade at a=0.5, while a vite build and another test ran on the 4-core box; rerun alone: fails 0); `op2_t7.cjs` lane and tut: 0 mismatches, tut ends at TUT_START | PASS |
+| 5 | Round trip (`tools/stage_roundtrip_test.sh`): `prop.stall.p02` moved 3 m in the .blend (Blender -Y, three z -78.8 -> -75.8), `tut.barrow` +2 m x. Collider (-61.2,-58.8,-76.5,-75,1.2) present and the old one gone; ray hits the stall at the new centre (y 2.22) and nothing above 0.9 at the old one; the player walking north from z -72 stops at -74.70 (blocked), from z -77.5 walks through to -80.36; barrow data and mesh at x -38, its cover +2; programs 556. Screenshot: `roundtrip_moved_stall.png` (in the scratchpad `blender/`). Then restored: `git status` clean, committed .blend and JSON equal the bootstrap state | PASS |
+| 6 | `npm run stage:check`: JSON parses, derives, sha256 matches the .blend, and `stage_export.py --check` (bpy 4.5.17) exits 0, twice | PASS |
+
+## Environment
+
+- `bpy==4.5.17` (Python 3.11) installed in `~/.cache/snd-bpy-4.5.17` with `uv` from pypi.org; about 1 GB. No apt packages were needed.
+- The .blend header is `BLENDER-v405`, so it opens in a local Blender 4.5 LTS.
+
+## Not done / next
+
+- Phase 2 (alley, road, station, decor attached to owners) is out of scope; decor in code (litter, drifts, KEEP corridor, ground breakup walls/trails) does not follow moved props (design 1.6).
+- The design's open questions kept their defaults: `tut.barrel` is in the market file, and `DRUNK_POST` is data only.
