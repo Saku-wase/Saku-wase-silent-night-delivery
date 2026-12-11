@@ -5,31 +5,21 @@ import { Chunk, Frame, makeMats, facade, windowAt, doorAt, wreathAt, signTexture
 import * as SN from './snow.js';
 import * as D from './stagedeco.js';
 import { VIEW } from './drunkview.js';
+import { MARKET as MK } from './stagedata.js';
+import { R, hex, DEFAULTS } from './stagerules.js';
 
-export const TUT_START = { x: -30, z: -79, yaw: 3 * Math.PI / 4 };           // under the station canopy, looking south-west
+export const TUT_START = MK.TUT_START;           // under the station canopy, looking south-west (data: stage/market.blend -> src/stage/market.json)
 export const VIA_H = 6.4, VIA_DECK = 6.9;   // the viaduct's brick top and deck (rail) height; one source for stage.js, lane.js and archtrain.js (was 9.0 / 9.76)
 export const ROAD = { w0: -34.5, w1: -32.4, e0: -25.6, e1: -21.3, z0: -81, z1: 25, cx: -29 };
-export const BARROW = { x: -40, z: -72, hx: 0.75, hz: 0.5, h: 1.2 };         // tutorial prop (moved here from the lane)
-export const BARREL = { x: -56.0, z: -30.5, r: 0.52 };                        // alley hide spot
+export const BARROW = MK.BARROW;                 // tutorial prop (moved here from the lane); placed in Blender
+export const BARREL = MK.BARREL;                 // alley hide spot (tutorial data, placed in Blender)
 // Step 1 layout: the drunk wanders the CENTRE of the market (a slow loop through the middle third, pausing and sweeping his head). His view cone is wide
 // (150 deg, 16 m) so a standing player at the edges is seen whenever he faces that way. The way round is along the south edge: a corridor (z -54..-52) between
 // the building row and a line of low cover (stall counters, crates, a loaded cart, about 1.0-1.2 m). Crouched behind it = unseen; one short gap (x -47..-46)
 // has to be crossed when he looks away. The corridor opens onto the road pavement in the east and onto the alley mouth (x -57..-53) in the west.
-export const DRUNK_WANDER = { pts: [[-57, -66], [-49, -66], [-49, -61], [-57, -61]], speed: 0.9, pause: 2.4, half: VIEW.half, range: VIEW.range };   // view cone: opening_v3.md (was half 1.31 rad, range 16 m)
-export const DRUNK_POST = { x: -53, z: -65, h: Math.PI, half: DRUNK_WANDER.half, range: DRUNK_WANDER.range };   // (start position)
-const CZ0 = -54.8, CZ1 = -54.0;                                               // cover line depth
-export const MARKET_COVERS = [                                               // low cover for the crouching test (box + height), matched by the props built below
-  { id: 'k1', kind: 'stall', x0: -38.0, x1: -35.6, z0: CZ0, z1: CZ1, h: 1.05 },
-  { id: 'k2', kind: 'crates', x0: -39.6, x1: -38.0, z0: CZ0, z1: CZ1, h: 1.1 },
-  { id: 'k3', kind: 'stall', x0: -42.0, x1: -39.6, z0: CZ0, z1: CZ1, h: 1.05 },
-  { id: 'k4', kind: 'cart', x0: -43.6, x1: -42.0, z0: CZ0, z1: CZ1, h: 1.2 },
-  { id: 'k5', kind: 'stall', x0: -46.0, x1: -43.6, z0: CZ0, z1: CZ1, h: 1.05 },
-  { id: 'k6', kind: 'stall', x0: -49.4, x1: -47.0, z0: CZ0, z1: CZ1, h: 1.05 },   // gap x -47..-46 between k6 and k5
-  { id: 'k7', kind: 'crates', x0: -51.0, x1: -49.4, z0: CZ0, z1: CZ1, h: 1.1 },
-  { id: 'k8', kind: 'stall', x0: -53.4, x1: -51.0, z0: CZ0, z1: CZ1, h: 1.05 },
-  { id: 'k9', kind: 'crates', x0: -55.0, x1: -53.4, z0: CZ0, z1: CZ1, h: 1.1 },
-  { id: 'k10', kind: 'stall', x0: -57.4, x1: -55.0, z0: CZ0, z1: CZ1, h: 1.05 },
-];
+export const DRUNK_WANDER = { ...MK.DRUNK_WANDER, half: VIEW.half, range: VIEW.range };   // view cone: opening_v3.md; the path itself comes from path.drunk_wander in the .blend
+export const DRUNK_POST = { ...MK.DRUNK_POST, half: DRUNK_WANDER.half, range: DRUNK_WANDER.range };   // (start heading; the drunk spawns at pts[0])
+export const MARKET_COVERS = MK.covers;   // low cover for the crouching test (box + height): derived from the props flagged cover:true in the layout data (src/stagerules.js)
 export const DRAY = { x: -28, z: -49.6, hint: 8, x0: -34.5, x1: -21.3 };          // the overturned brewer's dray that shuts the main road (z -50.15..-49.05 collider); the way south is square -> alley -> bend
 export const MOUTH = { x: -33.4, z: -11 };                                     // where the alley opens on the main road
 export const WATCH = { x: -29, z: 6 };                                         // the second constable
@@ -127,12 +117,6 @@ export function buildStage(scene, colliders, interact) {
     const cobbleBreak = [[-64, -72, -56, -68.5], [-46, -62, -39, -57]];
     cobbleBreak.forEach(([x0, z0, x1, z1]) => c.box('flags', x0, 0, z0, x1, 0.02, z1));
     // ring of buildings: ground-floor shop fronts with named fascias (stagedeco.shopfronts), lit windows with silhouettes, window boxes, shutters, drainpipes
-    const SHOP = {
-      N: [{ u: 8, side: 1, name: 0, awn: [0x2a5a3a, 0xc8c0a0], lit: 1 }, { u: 16, side: 1, name: 2, lit: 1 }, { u: 24, side: 1, name: 6, lit: 1 }, { u: 32, side: -1, name: 3, awn: [0x7a2a22, 0xc8b890] }],
-      W: [{ u: 5, side: 1, name: 4, awn: [0x4a2a3a, 0xb8a888] }, { u: 13, side: 1, name: 1, lit: 1 }, { u: 20, side: 1, name: 5, awn: [0x8a6a2a, 0xd8c8a0], lit: 1 }, { u: 26.6, side: -1, name: 7 }],
-      S1: [{ u: 3, side: 1, name: 3, lit: 1 }, { u: 11, side: -1, name: 5 }],
-      S2: [{ u: 4, side: 1, name: 7, lit: 1 }, { u: 12, side: 1, name: 4 }],
-    };
     const DOORC = [0x1a1a18, 0x2a1c14, 0x1c2a22, 0x3a1416, 0x20303a];
     const front = (F, key, len, H, o, shops, pipes, seed, extra = {}) => {
       const rg = D.shopRanges(shops);
@@ -140,55 +124,41 @@ export function buildStage(scene, colliders, interact) {
       D.shopfronts(c, F, shops, extra);
       D.facadeDetail(c, F, len, H, { seed, pipes, litUpper: 0.22, ...extra });
     };
-    const FN = Frame(c, -72, -81, 0, 1);  front(FN, 'N', 36, 12.5, { brick: 'dkbrick', seed: 11, tone: 0.9, lit: 0.22, boards: 0.35, chimneys: 3, driftY: 0 }, SHOP.N, [12.5, 21.5, 28.2], 11);
-    const FW = Frame(c, -72, -52, 1, 0);  front(FW, 'W', 29, 13, { brick: 'dkbrick', seed: 12, tone: 0.8, lit: 0.18, boards: 0.4, chimneys: 3 }, SHOP.W, [10.2, 17.8], 12);
-    const FS1 = Frame(c, -57, -52, 0, -1); front(FS1, 'S1', 15, 12, { brick: 'dkbrick', seed: 13, tone: 0.85, lit: 0.25, boards: 0.3, chimneys: 2 }, SHOP.S1, [7.2], 13, { steps: false, pool: 0.5 });
-    const FS2 = Frame(c, -34.5, -52, 0, -1); front(FS2, 'S2', 18.5, 12, { brick: 'brick', seed: 14, tone: 0.8, lit: 0.22, boards: 0.3, chimneys: 2 }, SHOP.S2, [9.2], 14, { steps: false, pool: 0.5 });
-    c.solid(-90, -97, -34.5, -81.0); c.solid(-90, -81, -72, -52.0); c.solid(-90, -52, -57, -50); c.solid(-53, -52, -34.5, -50);
-    // props: perimeter ruin
-    P.stall(c, -66, -78.6, 0, { broken: true }); P.stall(c, -60, -78.8, 0, { cloth: 0x3a4a3a }); P.stall(c, -70.2, -66, Math.PI / 2, { broken: true });
-    c.solid(-67.2, -79.3, -64.8, -77.8, 1.2); c.solid(-61.2, -79.5, -58.8, -78.0, 1.2); c.solid(-71, -67.2, -69.4, -64.8, 1.2);
-    MARKET_COVERS.forEach((v, i) => {   // the south-edge cover line: stall counters, crate stacks and a loaded handcart, touching each other
-      const cx = (v.x0 + v.x1) / 2, cz = (v.z0 + v.z1) / 2;
-      if (v.kind === 'stall') P.stall(c, cx, cz, 0, { broken: i % 3 === 1, cloth: [0x6a3a2a, 0x3a4a3a, 0x5a4a2a][i % 3] });
-      else if (v.kind === 'crates') { P.crate(c, v.x0 + 0.4, cz, 0.8, 0.05 * i); P.crate(c, v.x1 - 0.4, cz, 0.8, -0.06 * i); P.crate(c, cx, cz, 0.6, 0.3, 0.72, 0x5a4630); }
-      else { P.cart(c, v.x0 + 0.8, cz, Math.PI); P.crate(c, v.x0 + 0.5, cz, 0.55, 0.2, 0.75, 0x5a4630); P.crate(c, v.x0 + 1.1, cz, 0.5, -0.3, 0.75, 0x6a5438); }
-      c.colliders.push({ x0: v.x0, x1: v.x1, z0: v.z0, z1: v.z1, y0: 0, y1: v.h });
-    });
-    P.crate(c, -57.9, -52.7, 0.5, 0.2); c.solid(-58.2, -53.0, -57.6, -52.4, 0.5);   // the drunk's crate and a bottle crate
-    P.cart(c, -68, -57, 0.5); c.solid(-69, -58.2, -66.2, -55.8, 1);
-    P.crate(c, -70.3, -73, 0.7, 0.2); P.crate(c, -70.2, -72.2, 0.55, 0.5); P.crate(c, -70.2, -73.1, 0.5, 0.1, 0.65); c.solid(-70.9, -73.7, -69.6, -71.9, 1.2);
-    P.crate(c, -36.4, -57.6, 0.65, 0.3); P.crate(c, -36.9, -56.8, 0.5, -0.2); P.barrel(c, -36.0, -56.2); c.solid(-37.4, -58.0, -35.4, -55.8, 1.2);
-    P.barrel(c, -69.6, -77.5); P.barrel(c, -68.9, -77.0, 0.9, 0x3a2c1c); P.sack(c, -68.4, -77.9); c.solid(-70.3, -78.2, -68.4, -76.4, 1);
-    D.chestnutStand(c, -52, -67);   // the chestnut seller's brazier: ember glow, coals, flue, chalk board (collider below is unchanged)
-    c.solid(-52.4, -67.4, -51.6, -66.6, 1);
-    // more of the market: striped stalls along the north wall, toppled frames, hay, a fallen cart, poles with festoon lanterns
-    P.stall(c, -53.2, -78.7, 0, { stripes: [0x8a2a22, 0xc8b890], goods: [0x6a3a22, 0x4a5a2a, 0x8a6a3a] }); c.solid(-54.4, -79.3, -52.0, -77.9, 1.2);
-    P.stall(c, -43.0, -78.8, 0, { stripes: [0x20405a, 0xc8c0a0], goods: [0x8a3a22, 0x6a4a2a] }); c.solid(-44.2, -79.4, -41.8, -78.0, 1.2);
-    P.stall(c, -70.3, -60, Math.PI / 2, { stripes: [0x2a5a3a, 0xc8b890], goods: [0x4a5a2a, 0x8a3a22] }); c.solid(-71.1, -61.2, -69.5, -58.8, 1.2);
-    P.stall(c, -36.2, -66, -Math.PI / 2, { broken: true }); c.solid(-37.0, -67.2, -35.4, -64.8, 1.2);
-    P.cart(c, -62.5, -61.5, 2.2); c.solid(-63.6, -62.6, -61.4, -60.4, 1);
-    for (let k = 0; k < 4; k++) { const g = new THREE.BoxGeometry(0.8, 0.4, 0.4); g.rotateY(0.15 * k); g.translate(-46 + (k % 2) * 0.8, 0.2 + (k > 1 ? 0.4 : 0), -70.6); c.put('vc', g, 0x8a7440); } c.solid(-46.5, -71, -44.7, -70.2, 0.8);
-    P.crate(c, -57.4, -71.6, 0.6, 0.4); P.crate(c, -56.8, -72.1, 0.5, -0.3); P.barrel(c, -56.4, -71.3, 0.9, 0x3a2c1c, 0.0); c.solid(-58, -72.6, -56, -70.8, 1);
-    P.post(c, -62, -70, 4.5, 0.06); P.post(c, -45.8, -64.4, 4.5, 0.06); c.solid(-62.1, -70.1, -61.9, -69.9, 4.5); c.solid(-45.9, -64.5, -45.7, -64.3, 4.5);
-    P.festoon(c, -62, -70, -71.8, -66, 4.4, 4, 0.45); P.festoon(c, -62, -70, -45.8, -64.4, 4.4, 8, 0.7); P.festoon(c, -45.8, -64.4, -45.0, -52.4, 4.2, 5, 0.5); P.festoon(c, -45.8, -64.4, -45.0, -80.6, 4.4, 8, 0.8);
+    const hexA = a => a && a.map(hex);
+    const shopsHex = shops => shops.map(s => ({ ...s, ...(s.awn ? { awn: s.awn.map(hex) } : {}) }));
+    // ---- layout data (stage/market.blend -> src/stage/market.json): buildings first, then props, then decor, then lamps. The phase order matters: groundBreakup/clutter read c.colliders.
+    for (const b of MK.buildings) front(Frame(c, b.ox, b.oz, b.nx, b.nz), b.id, b.len, b.h, b.style, shopsHex(b.shops), b.pipes, b.style.seed, b.extra);
+    for (const b of MK.buildings) c.colliders.push({ ...b.collider });
+    const buildProp = (it) => {
+      const p = { ...(DEFAULTS[it.type] || {}), ...(it.p || {}) }, x = it.x, z = it.z, y = it.y || 0, ry = R(it.ry || 0);
+      switch (it.type) {
+        case 'stall': P.stall(c, x, z, ry, { ...(it.p && it.p.w ? { w: p.w } : {}), broken: p.broken, cloth: hex(p.cloth), stripes: hexA(p.stripes), goods: hexA(p.goods) }); break;
+        case 'cart': P.cart(c, x, z, ry, hex(p.hex)); break;
+        case 'crate': P.crate(c, x, z, p.s, ry, y, hex(p.hex)); break;
+        case 'barrel': P.barrel(c, x, z, p.h, hex(p.hex), p.tilt); break;
+        case 'sack': P.sack(c, x, z, hex(p.hex), p.s); break;
+        case 'post': P.post(c, x, z, p.h, p.r); break;
+        case 'chestnut': D.chestnutStand(c, x, z); break;   // the chestnut seller's brazier: ember glow, coals, flue, chalk board
+        case 'hay': for (let k = 0; k < 4; k++) { const g = new THREE.BoxGeometry(0.8, 0.4, 0.4); g.rotateY(0.15 * k + ry); const ox = (k % 2) * 0.8; g.translate(x + ox * Math.cos(ry), 0.2 + (k > 1 ? 0.4 : 0), z - ox * Math.sin(ry)); c.put('vc', g, 0x8a7440); } break;
+        case 'planks': for (let k = 0; k < 5; k++) { const g = new THREE.BoxGeometry(1.6, 0.05, 0.16); g.rotateY(0.6 + k * 0.5 + ry); const ox = k * 0.5, oz = k * 0.3; g.translate(x + ox * Math.cos(ry) + oz * Math.sin(ry), 0.03 + (k % 2) * 0.04, z - ox * Math.sin(ry) + oz * Math.cos(ry)); c.put('vc', g, 0x4a3a28); } break;
+        case 'cluster': (it.parts || []).forEach(buildProp); break;
+        default: console.warn('stage: unknown prop type', it.type);
+      }
+    };
+    MK.props.forEach((it) => { buildProp(it); if (it._col) c.colliders.push({ ...it._col }); });
+    // festoons, string lanterns, litter, snow drifts, stall lanterns, ground breakup, clutter
+    MK.strings.filter(s => s.type === 'festoon').forEach(s => { const p = { ...DEFAULTS.festoon, ...s.p }; P.festoon(c, s.a[0], s.a[2], s.b[0], s.b[2], s.a[1], p.n, p.sag); });
     P.litter(c, -52, -66, 9, 60, 1); P.litter(c, -62, -72, 5, 20, 2); P.litter(c, -45, -60, 6, 26, 3);
     for (let k = 0; k < 7; k++) SN.drift(2.4 + 2 * hash(k, 3), 0.9, 0.12, -66 + k * 5.6, 0.0, -75 + 14 * hash(k, 5), { ry: hash(k, 7) * 3.14 });
-    for (let k = 0; k < 5; k++) P.sack(c, -39 + k * 0.4, -78.7 + (k % 2) * 0.3, [0x6a5a3a, 0x7a6a4a, 0x5a4a30][k % 3]);
-    P.barrel(c, -46.5, -78.4, 0.9, 0x4a3420, 0.0); P.barrel(c, -45.6, -78.6); c.solid(-47.2, -79.2, -45.0, -77.8, 1);
-    // a toppled stall frame and loose planks (decor only)
-    for (let k = 0; k < 5; k++) { const g = new THREE.BoxGeometry(1.6, 0.05, 0.16); g.rotateY(0.6 + k * 0.5); g.translate(-48 + k * 0.5, 0.03 + (k % 2) * 0.04, -68 + k * 0.3); c.put('vc', g, 0x4a3a28); }
     // ---- polish: stall lanterns, string lanterns across the square, ground breakup and clutter (all off the south cover corridor z -56.5..-52)
     const stallLamp = (x, z, ry, lx) => { const cs = Math.cos(ry), sn = Math.sin(ry), wx = x + lx * cs + 0.55 * sn, wz = z - lx * sn + 0.55 * cs; D.hangLantern(c, wx, 1.95, wz, { dx: sn * 0.5, dz: cs * 0.5, pool: 3.0 }); };
-    [[-53.2, -78.7, 0], [-43, -78.8, 0], [-70.3, -60, Math.PI / 2]].forEach(([x, z, ry]) => [-0.75, 0.75].forEach(lx => stallLamp(x, z, ry, lx)));
-    [[-60, -78.8, 0], [-66, -78.6, 0], [-70.2, -66, Math.PI / 2]].forEach(([x, z, ry]) => stallLamp(x, z, ry, 0.5));
-    [-68, -61, -52, -44.5, -38].forEach((x, i) => D.lanternString(c, x, 7.2, -80.9, x + (i % 2 ? 0.8 : -0.8), 7.2, -52.1, { n: 4, sag: 2.3 + 0.2 * (i % 3), bunting: i % 2 === 0 }));
+    MK.props.filter(it => it.type === 'stall' && it.p && it.p.lanterns).forEach(it => it.p.lanterns.forEach(lx => stallLamp(it.x, it.z, R(it.ry || 0), lx)));
+    MK.strings.filter(s => s.type === 'lanternString').forEach(s => { const p = { ...DEFAULTS.lanternString, ...s.p }; D.lanternString(c, s.a[0], s.a[1], s.a[2], s.b[0], s.b[1], s.b[2], { n: p.n, sag: p.sag, bunting: p.bunting }); });
     const KEEP = (x, z) => z > -56.5 || x > -35.2;
-    const stallsAll = [[-66, -78.6], [-60, -78.8], [-70.2, -66], [-53.2, -78.7], [-43, -78.8], [-70.3, -60], [-36.2, -66], [-62.5, -61.5]];
-    D.groundBreakup(c, { x0: -71.5, x1: -35, z0: -80.5, z1: -56.5, seed: 5, keepOut: KEEP, stalls: stallsAll, walls: [[-71.5, -81, -35, -81, 0, 1], [-72, -80, -72, -57, 1, 0]], ruts: [[-35, -74.5, -62, -64, 0.4], [-35, -58.5, -64, -67, 1.8]], trails: [[-35.5, -77, -50.6, -68.4], [-70, -62, -53.5, -66.2], [-45, -57.5, -66, -76]] });
+    D.groundBreakup(c, { x0: -71.5, x1: -35, z0: -80.5, z1: -56.5, seed: 5, keepOut: KEEP, stalls: MK.snowRing, walls: [[-71.5, -81, -35, -81, 0, 1], [-72, -80, -72, -57, 1, 0]], ruts: [[-35, -74.5, -62, -64, 0.4], [-35, -58.5, -64, -67, 1.8]], trails: [[-35.5, -77, -50.6, -68.4], [-70, -62, -53.5, -66.2], [-45, -57.5, -66, -76]] });
     D.clutter(c, { x0: -71.5, x1: -35, z0: -80.5, z1: -56.5, seed: 9, keepOut: KEEP });
-    // lamps: two lit, one dead
-    lampAt(c, -38.2, -66.5, { pool: 7 }); lampAt(c, -67, -75, { pool: 6 }); lampAt(c, -52.6, -53.4, { pool: 6 }); lampAt(c, -60, -68, { lit: false });
+    // lamps: two lit, one dead (lampAt pushes the collider and the light point)
+    MK.lamps.forEach(l => lampAt(c, l.x, l.z, { ...(l.p || {}) }));
     // snow lumps against the facades
     SN.drift(36, 0.3, 0.06, -54, 0.12, -80.98, { ry: 0 }); SN.drift(28, 0.3, 0.06, -71.98, 0.12, -66, { ry: Math.PI / 2 });
     done(c);

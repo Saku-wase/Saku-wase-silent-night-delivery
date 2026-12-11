@@ -1,0 +1,336 @@
+"""stage/market.blend -> src/stage/market.json (deterministic). Works as the bpy module, under `blender -b`, and inside the Blender GUI.
+  tools/stage_run.sh tools/stage_export.py [--blend stage/market.blend] [--out src/stage/market.json] [--save] [--check]
+  --save   refresh proxies, save the .blend, then export (the GUI run script does this)
+  --check  export to memory, exit 1 with a diff if it differs from --out
+"""
+import difflib, hashlib, json, math, os, sys
+import bpy
+from mathutils import Vector
+HERE = os.path.dirname(os.path.abspath(__file__)) if '__file__' in globals() else None
+if HERE is None or not os.path.exists(os.path.join(HERE, 'stage_common.py')):   # run from the GUI text editor
+    HERE = os.path.join(os.path.dirname(bpy.data.filepath), '..', 'tools')
+sys.path.insert(0, HERE)
+from stage_common import ROOT, script_args, parse, from_bl, TYPES, REQUIRED, PARAMS
+from stage_proxy import proxy_mesh
+import stage_json
+
+ROOT = os.path.abspath(os.path.join(HERE, '..'))
+GUI = not bpy.app.background
+A = parse(script_args(), {'--blend': os.path.join(ROOT, 'stage/market.blend'), '--out': os.path.join(ROOT, 'src/stage/market.json'), '--save': False, '--check': False})
+ERR, WARN = [], []
+err = ERR.append
+warn = WARN.append
+
+
+def sha256(path):
+    h = hashlib.sha256()
+    with open(path, 'rb') as f:
+        h.update(f.read())
+    return h.hexdigest()
+
+
+def need_open():
+    if GUI:
+        return   # use the file that is open
+    bpy.ops.wm.open_mainfile(filepath=A['--blend'])
+
+
+def refresh_proxies():
+    """rebuild the proxy mesh of every prop so size params (w, s, h, r, col) show the real size"""
+    for o in bpy.data.objects:
+        t = o.get('type')
+        if o.type != 'MESH' or t in (None, 'building', 'npcStart', 'npcPost', 'barrow') or o.name.startswith('ref.'):
+            continue
+        p = {k: o[k] for k in ('w', 's', 'h', 'r') if k in o.keys()}
+        col = list(o['col']) if t == 'cluster' and 'col' in o.keys() and not isinstance(o['col'], (int, float)) else None
+        if t == 'cluster' and col is None:
+            continue
+        o.data = proxy_mesh(t, p, col=col, unique=o.name if t == 'cluster' else None)
+
+
+def val(o, k, default):
+    if k not in o.keys():
+        return default
+    v = o[k]
+    if isinstance(default, bool):
+        return bool(v)
+    if isinstance(default, float):
+        return float(v)
+    if isinstance(default, int):
+        return int(v)
+    if isinstance(default, list):
+        return [float(a) for a in v] if not isinstance(v, (int, float)) else [float(v)]
+    return v
+
+
+def custom(o, allowed):
+    return {k: o[k] for k in o.keys() if not k.startswith('_') and k not in ('cycles',)}
+
+
+def check_keys(o, t):
+    allowed = set(PARAMS.get(t, {})) | {'type', 'col', 'cover'}
+    if t in ('crate', 'stall') or t not in ('building',):
+        pass
+    for k in o.keys():
+        if k.startswith('_') or k == 'cycles':
+            continue
+        if k not in allowed:
+            err('%s: unknown custom property "%s" (allowed for %s: %s)' % (o.name, k, t, ', '.join(sorted(allowed))))
+
+
+def pose(o, what='prop'):
+    mw = o.matrix_world
+    loc = mw.translation
+    e = mw.to_euler('XYZ')
+    sc = mw.to_scale()
+    if what == 'prop':
+        if abs(math.degrees(e.x)) > 0.01 or abs(math.degrees(e.y)) > 0.01:
+            err('%s: rotation X/Y must be 0 (only Z rotation is allowed); undo the tilt' % o.name)
+        if max(abs(sc.x - 1), abs(sc.y - 1), abs(sc.z - 1)) > 1e-4:
+            err('%s: scale must be 1; change the size with the custom property w (stall) / s (crate) instead of scaling' % o.name)
+    x, y, z = from_bl(loc)
+    return x, y, z, math.degrees(e.z)
+
+
+def hexs(v):
+    return [s for s in str(v).split() if s]
+
+
+def params_of(o, t, skip=()):
+    defaults = PARAMS[t]
+    out = {}
+    for k, d in defaults.items():
+        if k in skip or k not in o.keys():
+            continue
+        v = val(o, k, d)
+        if k in ('stripes', 'goods'):
+            v = hexs(v)
+            if v:
+                out[k] = v
+            continue
+        if isinstance(d, list):
+            if v:
+                out[k] = [round(a, 4) for a in v]
+            continue
+        if isinstance(d, str):
+            v = str(v)
+        if v != d:
+            out[k] = v
+    return out
+
+
+def prop_of(o, part=False):
+    t = o.get('type')
+    if t not in TYPES or t in ('building', 'festoon', 'lanternString', 'path', 'lamp', 'npcStart', 'npcPost', 'barrow', 'hideBarrel'):
+        err('%s: type "%s" is not a prop type' % (o.name, t)); return None
+    check_keys(o, t)
+    x, y, z, ry = pose(o)
+    d = {'type': t, 'x': x, 'y': y, 'z': z, 'ry': ry, 'p': params_of(o, t)}
+    if not part:
+        d['id'] = o.name
+        seg = o.name.split('.')
+        if len(seg) > 1 and seg[1] != t and not seg[1].isdigit():
+            warn('%s: the type segment of the name differs from type "%s"' % (o.name, t))
+        if 'col' in o.keys():
+            c = o['col']
+            if isinstance(c, (int, float)):
+                if c == 0:
+                    d['col'] = False
+                else:
+                    err('%s: col must be 5 numbers or 0' % o.name)
+            else:
+                c = [float(a) for a in c]
+                if len(c) != 5:
+                    err('%s: col must have 5 numbers [lx0,lx1,lz0,lz1,h]' % o.name)
+                d['col'] = c
+        if val(o, 'cover', False):
+            d['cover'] = True
+    if t == 'cluster':
+        kids = [c for c in o.children if c.get('type')]
+        if not kids:
+            err('%s: a cluster needs child objects' % o.name)
+        d['parts'] = [q for q in (prop_of(c, True) for c in kids) if q]
+    return d
+
+
+def building_of(o):
+    check_keys(o, 'building')
+    if o.mode == 'EDIT':
+        o.update_from_editmode()
+    mw = o.matrix_world
+    e = mw.to_euler('XYZ')
+    if abs(math.degrees(e.x)) > 0.01 or abs(math.degrees(e.y)) > 0.01:
+        err('%s: building rotation X/Y must be 0' % o.name)
+    rz = math.degrees(e.z)
+    q = round(rz / 90.0)
+    if abs(rz - 90 * q) > 0.01:
+        err('%s: building rotation must be a multiple of 90 degrees (now %.3f)' % (o.name, rz))
+    front = {0: 'S', 1: 'E', 2: 'N', 3: 'W'}[q % 4]
+    ws = [mw @ v.co for v in o.data.vertices]
+    xs = [v.x for v in ws]; ys = [v.y for v in ws]; zs = [v.z for v in ws]
+    b = {'id': o.name, 'x0': min(xs), 'x1': max(xs), 'z0': -max(ys), 'z1': -min(ys), 'h': max(zs), 'front': front,
+         'u0': val(o, 'u0', 0.0), 'len': val(o, 'len', 0.0), 'pipes': val(o, 'pipes', [])}
+    try:
+        b['style'] = json.loads(val(o, 'style_json', '') or '{}')
+        b['shops'] = json.loads(val(o, 'shops_json', '') or '[]')
+        b['extra'] = json.loads(val(o, 'extra_json', '') or '{}')
+    except ValueError as ex:
+        err('%s: style_json / shops_json / extra_json is not valid JSON (%s)' % (o.name, ex))
+    return b
+
+
+def curve_pts(o):
+    sp = o.data.splines
+    if len(sp) != 1:
+        err('%s: needs exactly one spline' % o.name); return []
+    return [from_bl(o.matrix_world @ Vector(p.co[:3])) for p in sp[0].points]
+
+
+def export():
+    objs = [o for o in bpy.data.objects if not o.name.startswith('ref.')]
+    names = {o.name for o in objs}
+    for n in REQUIRED:
+        if n not in names:
+            err('required object missing: ' + n)
+    J = {'version': 1, 'area': 'market', 'source': {'blend': 'stage/market.blend', 'sha256': ''}, 'bounds': {'x0': -72, 'x1': -34.5, 'z0': -81, 'z1': -52},
+         'buildings': [], 'props': [], 'lamps': [], 'strings': [], 'tutorial': {}, 'npc': {}}
+    # only objects under the market collection (not 9x)
+    def in_market(o):
+        for c in o.users_collection:
+            if c.name.startswith('9'):
+                return False
+        return True
+    for o in sorted(objs, key=lambda o: o.name):
+        if not in_market(o):
+            continue
+        t = o.get('type')
+        if t is None:
+            warn('%s: no type property, ignored' % o.name)
+            continue
+        if t not in TYPES:
+            err('%s: unknown type "%s"' % (o.name, t)); continue
+        if o.parent is not None and o.parent.get('type') == 'cluster':
+            continue
+        if t == 'building':
+            J['buildings'].append(building_of(o))
+        elif t == 'lamp':
+            check_keys(o, t); x, y, z, ry = pose(o)
+            J['lamps'].append({'id': o.name, 'x': x, 'z': z, 'p': params_of(o, t)})
+        elif t in ('festoon', 'lanternString'):
+            check_keys(o, t); pts = curve_pts(o)
+            if len(pts) != 2:
+                err('%s: a string needs exactly 2 points' % o.name); continue
+            J['strings'].append({'id': o.name, 'type': t, 'a': list(pts[0]), 'b': list(pts[1]), 'p': params_of(o, t)})
+        elif t == 'path':
+            check_keys(o, t); pts = curve_pts(o)
+            if len(pts) < 2:
+                err('%s: the path needs at least 2 points' % o.name)
+            J['npc']['drunkWander'] = {'pts': [[p[0], p[2]] for p in pts], 'speed': val(o, 'speed', 0.9), 'pause': val(o, 'pause', 2.4)}
+        elif t == 'npcStart':
+            x, y, z, ry = pose(o, 'npc'); J['npc']['tutStart'] = {'x': x, 'z': z, 'yaw': ry + 180}
+        elif t == 'npcPost':
+            x, y, z, ry = pose(o, 'npc'); J['npc']['drunkPost'] = {'x': x, 'z': z, 'h': ry}
+        elif t == 'barrow':
+            check_keys(o, t); x, y, z, ry = pose(o)
+            c = [float(a) for a in o['col']] if 'col' in o.keys() else [-0.75, 0.75, -0.5, 0.5, 1.2]
+            J['tutorial']['barrow'] = {'id': o.name, 'x': x, 'z': z, 'ry': ry, 'col': c}
+        elif t == 'hideBarrel':
+            check_keys(o, t); x, y, z, ry = pose(o)
+            J['tutorial']['barrel'] = {'id': o.name, 'x': x, 'z': z, 'r': val(o, 'r', 0.52), 'h': val(o, 'h', 1.5)}
+        else:
+            d = prop_of(o)
+            if d:
+                J['props'].append(d)
+    for n, key in (('tut.barrow', 'barrow'), ('tut.barrel', 'barrel')):
+        if key not in J['tutorial'] and n in names:
+            err('%s has the wrong type' % n)
+    for k in ('tutStart', 'drunkPost', 'drunkWander'):
+        if k not in J['npc']:
+            J['npc'][k] = {'x': 0, 'z': 0, 'yaw': 0, 'h': 0, 'pts': [], 'speed': 0, 'pause': 0}
+    lint(J)
+    return J
+
+
+def inside(k, x, z, pad=0.0):
+    return k['x0'] - pad < x < k['x1'] + pad and k['z0'] - pad < z < k['z1'] + pad
+
+
+def lint(J):
+    sys.path.insert(0, HERE)
+    B = J['bounds']
+    cols = []
+    for it in J['props']:
+        if not (B['x0'] <= it['x'] <= B['x1'] and B['z0'] <= it['z'] <= B['z1']):
+            warn('%s is outside the market bounds (chunk culling): %.2f, %.2f' % (it['id'], it['x'], it['z']))
+        cols.append((it['id'], it))
+    # colliders for the lints (python port of stagerules.worldBox)
+    def box(it):
+        if it.get('col') is False:
+            return None
+        c = it.get('col')
+        if not c:
+            return None
+        q = round((it.get('ry', 0)) / 90) % 4
+        cs, sn = [1, 0, -1, 0][q], [0, 1, 0, -1][q]
+        xs = [it['x'] + lx * cs + lz * sn for lx in c[:2] for lz in c[2:4]]; zs = [it['z'] - lx * sn + lz * cs for lx in c[:2] for lz in c[2:4]]
+        return {'x0': min(xs), 'x1': max(xs), 'z0': min(zs), 'z1': max(zs)}
+    boxes = [(it['id'], box(it)) for it in J['props'] if box(it)]
+    for b in J['buildings']:
+        boxes.append((b['id'], {'x0': b['x0'], 'x1': b['x1'], 'z0': b['z0'], 'z1': b['z1']}))
+    ts = J['npc'].get('tutStart')
+    if ts:
+        for n, k in boxes:
+            if inside(k, ts['x'], ts['z']):
+                err('npc.tut_start lies inside the collider of %s' % n)
+    dw = J['npc'].get('drunkWander', {}).get('pts', [])
+    for i in range(len(dw)):
+        a, b = dw[i], dw[(i + 1) % len(dw)]
+        for n, k in boxes:
+            if any(inside(k, a[0] + (b[0] - a[0]) * t / 20, a[1] + (b[1] - a[1]) * t / 20) for t in range(21)):
+                warn('the drunk path segment %d crosses the collider of %s' % (i, n))
+    cov = sorted([(it['x'], it) for it in J['props'] if it.get('cover')], key=lambda a: a[0])
+    ext = []
+    for _, it in cov:
+        pass
+    for it in J['strings']:
+        if it['type'] != 'festoon':
+            continue
+        for e in (it['a'], it['b']):
+            near = [abs(e[0] - p['x']) + abs(e[2] - p['z']) for p in J['props'] if p['type'] == 'post']
+            wall = [min(abs(e[0] - b[k]) for k in ('x0', 'x1')) if b['z0'] - 0.5 < e[2] < b['z1'] + 0.5 else 99 for b in J['buildings']] + \
+                   [min(abs(e[2] - b[k]) for k in ('z0', 'z1')) if b['x0'] - 0.5 < e[0] < b['x1'] + 0.5 else 99 for b in J['buildings']]
+            if min(near + wall + [99]) > 0.5:
+                warn('%s: an end at (%.2f, %.2f) is more than 0.5 m from any post or wall' % (it['id'], e[0], e[2]))
+
+
+def main():
+    need_open()
+    if A["--save"] or (GUI and not A["--check"]):
+        refresh_proxies()
+        bpy.ops.wm.save_mainfile(compress=False)
+    blend = bpy.data.filepath if GUI else A['--blend']
+    J = export()
+    for w in WARN:
+        print('stage_export WARNING:', w)
+    if ERR:
+        for e in ERR:
+            print('stage_export ERROR:', e)
+        if GUI:
+            raise RuntimeError('stage_export: %d error(s); see the system console / Info' % len(ERR))
+        sys.exit(1)
+    J['source']['sha256'] = sha256(blend)
+    text = stage_json.dumps(J)
+    if A['--check']:
+        old = open(A['--out']).read() if os.path.exists(A['--out']) else ''
+        if old != text:
+            sys.stdout.writelines(difflib.unified_diff(old.splitlines(True), text.splitlines(True), 'committed', 'exported'))
+            print('stage_export: --check FAILED (the JSON does not match the .blend)')
+            sys.exit(1)
+        print('stage_export: --check OK')
+        return
+    os.makedirs(os.path.dirname(A['--out']), exist_ok=True)
+    open(A['--out'], 'w').write(text)
+    print('stage_export: wrote', A['--out'], '(%d props, %d buildings)' % (len(J['props']), len(J['buildings'])))
+
+
+main()

@@ -17,8 +17,8 @@ export function tutorialWanted() {
 export function tutorialDone(v) { try { if (v) localStorage.setItem(FLAG, '1'); else localStorage.removeItem(FLAG); } catch (e) { /* ignore */ } }
 
 // world layout (see stage.js): market ruin x -72..-34.5 z -81..-52, alley x -57..-53 z -52..-9 then east along z -13..-9, main road x -34.5..-21.3, arch into the lane
-const BARROW = { x: BARROW_P.x, z: BARROW_P.z, hx: BARROW_P.hx, hz: BARROW_P.hz, h: BARROW_P.h };   // low cover: hides a crouching player, not a standing one
-const BARREL = { x: BARREL_P.x, z: BARREL_P.z, r: BARREL_P.r };                                      // big enough to climb into (E)
+const BARROW = { x: BARROW_P.x, z: BARROW_P.z, ry: BARROW_P.ry, hx: BARROW_P.hx, hz: BARROW_P.hz, h: BARROW_P.h, box: BARROW_P.box };   // low cover: hides a crouching player, not a standing one
+const BARREL = { x: BARREL_P.x, z: BARREL_P.z, r: BARREL_P.r, h: BARREL_P.h };                                      // big enough to climb into (E)
 const yawTo = (x, z, tx, tz) => Math.atan2(-(tx - x), -(tz - z));
 const SPOT = {
   1: { x: TUT_START.x, z: TUT_START.z, yaw: TUT_START.yaw },
@@ -37,11 +37,11 @@ export function createTutorial(c) {
 
   // ---- props ----
   const barrow = buildBarrow(M), barrel = buildBarrel(M);
-  barrow.group.position.set(BARROW.x, 0, BARROW.z); barrel.group.position.set(BARREL.x, 0, BARREL.z);
-  const covers = [{ x0: BARROW.x - BARROW.hx, x1: BARROW.x + BARROW.hx, z0: BARROW.z - BARROW.hz, z1: BARROW.z + BARROW.hz, full: false },
+  barrow.group.position.set(BARROW.x, 0, BARROW.z); barrow.group.rotation.y = BARROW.ry; barrel.group.position.set(BARREL.x, 0, BARREL.z);
+  const covers = [{ x0: BARROW.box.x0, x1: BARROW.box.x1, z0: BARROW.box.z0, z1: BARROW.box.z1, full: false },
     ...MARKET_COVERS.map(v => ({ x0: v.x0, x1: v.x1, z0: v.z0, z1: v.z1, full: false })),
     { x0: BARREL.x - BARREL.r, x1: BARREL.x + BARREL.r, z0: BARREL.z - BARREL.r, z1: BARREL.z + BARREL.r, full: true }];
-  const colls = [covers[0], covers[covers.length - 1]].map((v, i) => ({ x0: v.x0, x1: v.x1, z0: v.z0, z1: v.z1, y0: 0, y1: i ? 1.5 : BARROW.h }));
+  const colls = [covers[0], covers[covers.length - 1]].map((v, i) => ({ x0: v.x0, x1: v.x1, z0: v.z0, z1: v.z1, y0: 0, y1: i ? BARREL.h : BARROW.h }));
   const hitMat = new THREE.MeshBasicMaterial({ visible: false });
   const mkHit = (w, h, d, x, y, z, action, label) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), hitMat); m.position.set(x, y, z); m.userData = { action, label }; m.updateMatrixWorld(true); scene.add(m); return m; };
   const barrelHit = mkHit(1.1, 1.6, 1.1, BARREL.x, 0.8, BARREL.z, 'hide_barrel', '樽');
@@ -59,7 +59,7 @@ export function createTutorial(c) {
   const props = [barrow.group, barrel.group, ...frontBits, drunk.root, dlamp.glow, dlamp.pool, cons.root, beam.fan, beam.cone];
   props.forEach(o => { scene.add(o); o.visible = false; });
   colls.forEach(k => { k.y1 = -10; k.y0 = -20; colliders.push(k); });
-  const setColl = (on) => colls.forEach((k, i) => { k.y0 = on ? 0 : -20; k.y1 = on ? (i ? 1.5 : BARROW.h) : -10; });
+  const setColl = (on) => colls.forEach((k, i) => { k.y0 = on ? 0 : -20; k.y1 = on ? (i ? BARREL.h : BARROW.h) : -10; });
   const setHits = (list, on) => list.forEach(m => { const i = interact.indexOf(m); if (on && i < 0) interact.push(m); else if (!on && i >= 0) interact.splice(i, 1); });
 
   const say = (who, text, ms = 2600) => hud.say(who, text, ms);

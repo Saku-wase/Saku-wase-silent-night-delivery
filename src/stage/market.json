@@ -1,0 +1,71 @@
+{
+"version": 1,
+"area": "market",
+"source": {"blend": "stage/market.blend", "sha256": "c9ffd29df89fd47bc58c5a804f7b9fe3a3f40328f22f8d087127a233ad74598d"},
+"bounds": {"x0": -72, "x1": -34.5, "z0": -81, "z1": -52},
+"buildings": [
+  {"id": "bldg.N", "x0": -90, "x1": -34.5, "z0": -97, "z1": -81, "h": 12.5, "front": "S", "u0": 18, "len": 36, "style": {"boards": 0.35, "brick": "dkbrick", "chimneys": 3, "driftY": 0, "lit": 0.22, "seed": 11, "tone": 0.9}, "shops": [{"u": 8, "side": 1, "name": 0, "awn": ["#2a5a3a", "#c8c0a0"], "lit": 1}, {"u": 16, "side": 1, "name": 2, "lit": 1}, {"u": 24, "side": 1, "name": 6, "lit": 1}, {"u": 32, "side": -1, "name": 3, "awn": ["#7a2a22", "#c8b890"]}], "pipes": [12.5, 21.5, 28.2], "extra": {}},
+  {"id": "bldg.S1", "x0": -90, "x1": -57, "z0": -52, "z1": -50, "h": 12, "front": "N", "u0": 0, "len": 15, "style": {"boards": 0.3, "brick": "dkbrick", "chimneys": 2, "lit": 0.25, "seed": 13, "tone": 0.85}, "shops": [{"u": 3, "side": 1, "name": 3, "lit": 1}, {"u": 11, "side": -1, "name": 5}], "pipes": [7.2], "extra": {"pool": 0.5, "steps": false}},
+  {"id": "bldg.S2", "x0": -53, "x1": -34.5, "z0": -52, "z1": -50, "h": 12, "front": "N", "u0": 0, "len": 18.5, "style": {"boards": 0.3, "brick": "brick", "chimneys": 2, "lit": 0.22, "seed": 14, "tone": 0.8}, "shops": [{"u": 4, "side": 1, "name": 7, "lit": 1}, {"u": 12, "side": 1, "name": 4}], "pipes": [9.2], "extra": {"pool": 0.5, "steps": false}},
+  {"id": "bldg.W", "x0": -90, "x1": -72, "z0": -81, "z1": -52, "h": 13, "front": "E", "u0": 0, "len": 29, "style": {"boards": 0.4, "brick": "dkbrick", "chimneys": 3, "lit": 0.18, "seed": 12, "tone": 0.8}, "shops": [{"u": 5, "side": 1, "name": 4, "awn": ["#4a2a3a", "#b8a888"]}, {"u": 13, "side": 1, "name": 1, "lit": 1}, {"u": 20, "side": 1, "name": 5, "awn": ["#8a6a2a", "#d8c8a0"], "lit": 1}, {"u": 26.6, "side": -1, "name": 7}], "pipes": [10.2, 17.8], "extra": {}}
+],
+"props": [
+  {"id": "prop.cart.c01", "type": "cart", "x": -68, "y": 0, "z": -57, "ry": 28.6479, "p": {}, "col": [-1, 1.8, -1.2, 1.2, 1]},
+  {"id": "prop.cart.c02", "type": "cart", "x": -62.5, "y": 0, "z": -61.5, "ry": 126.0507, "p": {"snowRing": true}, "col": [-1.1, 1.1, -1.1, 1.1, 1]},
+  {"id": "prop.chestnut.01", "type": "chestnut", "x": -52, "y": 0, "z": -67, "ry": 0, "p": {}},
+  {"id": "prop.cluster.cl01", "type": "cluster", "x": -70.25, "y": 0, "z": -72.8, "ry": 0, "p": {}, "col": [-0.65, 0.65, -0.9, 0.9, 1.2], "parts": [{"type": "crate", "x": -70.3, "y": 0, "z": -73, "ry": 11.4592, "p": {"s": 0.7}}, {"type": "crate", "x": -70.2, "y": 0.65, "z": -73.1, "ry": 5.7296, "p": {"s": 0.5}}, {"type": "crate", "x": -70.2, "y": 0, "z": -72.2, "ry": 28.6479, "p": {"s": 0.55}}]},
+  {"id": "prop.cluster.cl02", "type": "cluster", "x": -36.4, "y": 0, "z": -56.9, "ry": 0, "p": {}, "col": [-1, 1, -1.1, 1.1, 1.2], "parts": [{"type": "crate", "x": -36.9, "y": 0, "z": -56.8, "ry": -11.4592, "p": {"s": 0.5}}, {"type": "crate", "x": -36.4, "y": 0, "z": -57.6, "ry": 17.1887, "p": {"s": 0.65}}, {"type": "barrel", "x": -36, "y": 0, "z": -56.2, "ry": 0, "p": {}}]},
+  {"id": "prop.cluster.cl03", "type": "cluster", "x": -69.35, "y": 0, "z": -77.3, "ry": 0, "p": {}, "col": [-0.95, 0.95, -0.9, 0.9, 1], "parts": [{"type": "barrel", "x": -69.6, "y": 0, "z": -77.5, "ry": 0, "p": {}}, {"type": "barrel", "x": -68.9, "y": 0, "z": -77, "ry": 0, "p": {"hex": "#3a2c1c"}}, {"type": "sack", "x": -68.4, "y": 0, "z": -77.9, "ry": 0, "p": {}}]},
+  {"id": "prop.cluster.cl04", "type": "cluster", "x": -57, "y": 0, "z": -71.7, "ry": 0, "p": {}, "col": [-1, 1, -0.9, 0.9, 1], "parts": [{"type": "crate", "x": -57.4, "y": 0, "z": -71.6, "ry": 22.9183, "p": {}}, {"type": "crate", "x": -56.8, "y": 0, "z": -72.1, "ry": -17.1887, "p": {"s": 0.5}}, {"type": "barrel", "x": -56.4, "y": 0, "z": -71.3, "ry": 0, "p": {"hex": "#3a2c1c"}}]},
+  {"id": "prop.cluster.cl05", "type": "cluster", "x": -46.1, "y": 0, "z": -78.5, "ry": 0, "p": {}, "col": [-1.1, 1.1, -0.7, 0.7, 1], "parts": [{"type": "barrel", "x": -46.5, "y": 0, "z": -78.4, "ry": 0, "p": {}}, {"type": "barrel", "x": -45.6, "y": 0, "z": -78.6, "ry": 0, "p": {}}]},
+  {"id": "prop.cluster.cl06", "type": "cluster", "x": -38.2, "y": 0, "z": -78.55, "ry": 0, "p": {}, "col": false, "parts": [{"type": "sack", "x": -39, "y": 0, "z": -78.7, "ry": 0, "p": {}}, {"type": "sack", "x": -38.6, "y": 0, "z": -78.4, "ry": 0, "p": {"hex": "#7a6a4a"}}, {"type": "sack", "x": -38.2, "y": 0, "z": -78.7, "ry": 0, "p": {"hex": "#5a4a30"}}, {"type": "sack", "x": -37.8, "y": 0, "z": -78.4, "ry": 0, "p": {}}, {"type": "sack", "x": -37.4, "y": 0, "z": -78.7, "ry": 0, "p": {"hex": "#7a6a4a"}}]},
+  {"id": "prop.cluster.k2", "type": "cluster", "x": -38.8, "y": 0, "z": -54.4, "ry": 0, "p": {"kind": "crates"}, "col": [-0.8, 0.8, -0.4, 0.4, 1.1], "cover": true, "parts": [{"type": "crate", "x": -39.2, "y": 0, "z": -54.4, "ry": 2.8648, "p": {"s": 0.8}}, {"type": "crate", "x": -38.8, "y": 0.72, "z": -54.4, "ry": 17.1887, "p": {"hex": "#5a4630"}}, {"type": "crate", "x": -38.4, "y": 0, "z": -54.4, "ry": -3.4377, "p": {"s": 0.8}}]},
+  {"id": "prop.cluster.k4", "type": "cluster", "x": -42.8, "y": 0, "z": -54.4, "ry": 0, "p": {"kind": "cart"}, "col": [-0.8, 0.8, -0.4, 0.4, 1.2], "cover": true, "parts": [{"type": "crate", "x": -43.1, "y": 0.75, "z": -54.4, "ry": 11.4592, "p": {"hex": "#5a4630", "s": 0.55}}, {"type": "cart", "x": -42.8, "y": 0, "z": -54.4, "ry": 180, "p": {}}, {"type": "crate", "x": -42.5, "y": 0.75, "z": -54.4, "ry": -17.1887, "p": {"s": 0.5}}]},
+  {"id": "prop.cluster.k7", "type": "cluster", "x": -50.2, "y": 0, "z": -54.4, "ry": 0, "p": {"kind": "crates"}, "col": [-0.8, 0.8, -0.4, 0.4, 1.1], "cover": true, "parts": [{"type": "crate", "x": -50.6, "y": 0, "z": -54.4, "ry": 17.1887, "p": {"s": 0.8}}, {"type": "crate", "x": -50.2, "y": 0.72, "z": -54.4, "ry": 17.1887, "p": {"hex": "#5a4630"}}, {"type": "crate", "x": -49.8, "y": 0, "z": -54.4, "ry": -20.6265, "p": {"s": 0.8}}]},
+  {"id": "prop.cluster.k9", "type": "cluster", "x": -54.2, "y": 0, "z": -54.4, "ry": 0, "p": {"kind": "crates"}, "col": [-0.8, 0.8, -0.4, 0.4, 1.1], "cover": true, "parts": [{"type": "crate", "x": -54.6, "y": 0, "z": -54.4, "ry": 22.9183, "p": {"s": 0.8}}, {"type": "crate", "x": -54.2, "y": 0.72, "z": -54.4, "ry": 17.1887, "p": {"hex": "#5a4630"}}, {"type": "crate", "x": -53.8, "y": 0, "z": -54.4, "ry": -27.502, "p": {"s": 0.8}}]},
+  {"id": "prop.crate.d01", "type": "crate", "x": -57.9, "y": 0, "z": -52.7, "ry": 11.4592, "p": {"s": 0.5}, "col": [-0.3, 0.3, -0.3, 0.3, 0.5]},
+  {"id": "prop.hay.01", "type": "hay", "x": -46, "y": 0, "z": -70.6, "ry": 0, "p": {}},
+  {"id": "prop.planks.01", "type": "planks", "x": -48, "y": 0, "z": -68, "ry": 0, "p": {}, "col": false},
+  {"id": "prop.post.01", "type": "post", "x": -62, "y": 0, "z": -70, "ry": 0, "p": {"r": 0.06}},
+  {"id": "prop.post.02", "type": "post", "x": -45.8, "y": 0, "z": -64.4, "ry": 0, "p": {"r": 0.06}},
+  {"id": "prop.stall.k1", "type": "stall", "x": -36.8, "y": 0, "z": -54.4, "ry": 0, "p": {"cloth": "#6a3a2a"}, "col": [-1.2, 1.2, -0.4, 0.4, 1.05], "cover": true},
+  {"id": "prop.stall.k3", "type": "stall", "x": -40.8, "y": 0, "z": -54.4, "ry": 0, "p": {"cloth": "#5a4a2a"}, "col": [-1.2, 1.2, -0.4, 0.4, 1.05], "cover": true},
+  {"id": "prop.stall.k5", "type": "stall", "x": -44.8, "y": 0, "z": -54.4, "ry": 0, "p": {"broken": true, "cloth": "#3a4a3a"}, "col": [-1.2, 1.2, -0.4, 0.4, 1.05], "cover": true},
+  {"id": "prop.stall.k6", "type": "stall", "x": -48.2, "y": 0, "z": -54.4, "ry": 0, "p": {"cloth": "#5a4a2a"}, "col": [-1.2, 1.2, -0.4, 0.4, 1.05], "cover": true},
+  {"id": "prop.stall.k8", "type": "stall", "x": -52.2, "y": 0, "z": -54.4, "ry": 0, "p": {"broken": true, "cloth": "#3a4a3a"}, "col": [-1.2, 1.2, -0.4, 0.4, 1.05], "cover": true},
+  {"id": "prop.stall.k10", "type": "stall", "x": -56.2, "y": 0, "z": -54.4, "ry": 0, "p": {"cloth": "#6a3a2a"}, "col": [-1.2, 1.2, -0.4, 0.4, 1.05], "cover": true},
+  {"id": "prop.stall.p01", "type": "stall", "x": -66, "y": 0, "z": -78.6, "ry": 0, "p": {"broken": true, "lanterns": [0.5], "snowRing": true}},
+  {"id": "prop.stall.p02", "type": "stall", "x": -60, "y": 0, "z": -78.8, "ry": 0, "p": {"cloth": "#3a4a3a", "lanterns": [0.5], "snowRing": true}},
+  {"id": "prop.stall.p03", "type": "stall", "x": -70.2, "y": 0, "z": -66, "ry": 90, "p": {"broken": true, "lanterns": [0.5], "snowRing": true}, "col": [-1.2, 1.2, -0.8, 0.8, 1.2]},
+  {"id": "prop.stall.p04", "type": "stall", "x": -53.2, "y": 0, "z": -78.7, "ry": 0, "p": {"goods": ["#6a3a22", "#4a5a2a", "#8a6a3a"], "lanterns": [-0.75, 0.75], "snowRing": true, "stripes": ["#8a2a22", "#c8b890"]}, "col": [-1.2, 1.2, -0.6, 0.8, 1.2]},
+  {"id": "prop.stall.p05", "type": "stall", "x": -43, "y": 0, "z": -78.8, "ry": 0, "p": {"goods": ["#8a3a22", "#6a4a2a"], "lanterns": [-0.75, 0.75], "snowRing": true, "stripes": ["#20405a", "#c8c0a0"]}, "col": [-1.2, 1.2, -0.6, 0.8, 1.2]},
+  {"id": "prop.stall.p06", "type": "stall", "x": -70.3, "y": 0, "z": -60, "ry": 90, "p": {"goods": ["#4a5a2a", "#8a3a22"], "lanterns": [-0.75, 0.75], "snowRing": true, "stripes": ["#2a5a3a", "#c8b890"]}, "col": [-1.2, 1.2, -0.8, 0.8, 1.2]},
+  {"id": "prop.stall.p07", "type": "stall", "x": -36.2, "y": 0, "z": -66, "ry": -90, "p": {"broken": true, "snowRing": true}, "col": [-1.2, 1.2, -0.8, 0.8, 1.2]}
+],
+"lamps": [
+  {"id": "lamp.01", "x": -38.2, "z": -66.5, "p": {}},
+  {"id": "lamp.02", "x": -67, "z": -75, "p": {"pool": 6}},
+  {"id": "lamp.03", "x": -52.6, "z": -53.4, "p": {"pool": 6}},
+  {"id": "lamp.04", "x": -60, "z": -68, "p": {"lit": false}}
+],
+"strings": [
+  {"id": "str.festoon.01", "type": "festoon", "a": [-62, 4.4, -70], "b": [-71.8, 4.4, -66], "p": {"n": 4, "sag": 0.45}},
+  {"id": "str.festoon.02", "type": "festoon", "a": [-62, 4.4, -70], "b": [-45.8, 4.4, -64.4], "p": {"n": 8, "sag": 0.7}},
+  {"id": "str.festoon.03", "type": "festoon", "a": [-45.8, 4.2, -64.4], "b": [-45, 4.2, -52.4], "p": {}},
+  {"id": "str.festoon.04", "type": "festoon", "a": [-45.8, 4.4, -64.4], "b": [-45, 4.4, -80.6], "p": {"n": 8, "sag": 0.8}},
+  {"id": "str.lanterns.01", "type": "lanternString", "a": [-68, 7.2, -80.9], "b": [-68.8, 7.2, -52.1], "p": {"bunting": true, "n": 4, "sag": 2.3}},
+  {"id": "str.lanterns.02", "type": "lanternString", "a": [-61, 7.2, -80.9], "b": [-60.2, 7.2, -52.1], "p": {"n": 4, "sag": 2.5}},
+  {"id": "str.lanterns.03", "type": "lanternString", "a": [-52, 7.2, -80.9], "b": [-52.8, 7.2, -52.1], "p": {"bunting": true, "n": 4, "sag": 2.7}},
+  {"id": "str.lanterns.04", "type": "lanternString", "a": [-44.5, 7.2, -80.9], "b": [-43.7, 7.2, -52.1], "p": {"n": 4, "sag": 2.3}},
+  {"id": "str.lanterns.05", "type": "lanternString", "a": [-38, 7.2, -80.9], "b": [-38.8, 7.2, -52.1], "p": {"bunting": true, "n": 4, "sag": 2.5}}
+],
+"tutorial": {
+  "barrow": {"id": "tut.barrow", "x": -40, "z": -72, "ry": 0, "col": [-0.75, 0.75, -0.5, 0.5, 1.2]},
+  "barrel": {"id": "tut.barrel", "x": -56, "z": -30.5, "r": 0.52, "h": 1.5}
+},
+"npc": {
+  "tutStart": {"x": -30, "z": -79, "yaw": 135},
+  "drunkPost": {"x": -53, "z": -65, "h": 180},
+  "drunkWander": {"pts": [[-57, -66], [-49, -66], [-49, -61], [-57, -61]], "speed": 0.9, "pause": 2.4}
+}
+}

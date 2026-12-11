@@ -1,0 +1,178 @@
+#!/usr/bin/env python3
+"""Canonical writer for src/stage/market.json (pure Python, no bpy).
+
+Used by tools/stage_export.py and by the bootstrap (`--canon FILE` rewrites a file canonically).
+Rules: numbers rounded to 4 decimals (-0 -> 0, integral -> int); angles in (-180, 180];
+fixed key order per object; arrays sorted by natural id; one element per line; no timestamps.
+"""
+import json, math, re, sys
+
+PROP_KEYS = ['id', 'type', 'x', 'y', 'z', 'ry', 'p', 'col', 'cover', 'parts']
+PART_KEYS = ['type', 'x', 'y', 'z', 'ry', 'p']
+BLDG_KEYS = ['id', 'x0', 'x1', 'z0', 'z1', 'h', 'front', 'u0', 'len', 'style', 'shops', 'pipes', 'extra']
+SHOP_KEYS = ['u', 'side', 'name', 'awn', 'lit']
+LAMP_KEYS = ['id', 'x', 'z', 'p']
+STR_KEYS = ['id', 'type', 'a', 'b', 'p']
+ANGLES = {'ry', 'yaw', 'h_ang'}
+
+
+def num(v):
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return v
+    v = round(float(v), 4)
+    if v == 0:
+        return 0
+    return int(v) if v == int(v) else v
+
+
+def ang(v):
+    v = num(v)
+    v = math.fmod(v, 360.0)
+    if v <= -180:
+        v += 360
+    elif v > 180:
+        v -= 360
+    return num(v)
+
+
+def natkey(s):
+    return [int(t) if t.isdigit() else t for t in re.split(r'(\d+)', s)]
+
+
+def clean(v):
+    if isinstance(v, dict):
+        return {k: clean(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        return [clean(x) for x in v]
+    return num(v)
+
+
+def ordered(d, keys):
+    out = {k: d[k] for k in keys if k in d}
+    extra = [k for k in d if k not in keys]
+    assert not extra, 'unknown keys %s' % extra
+    return out
+
+
+def sorted_dict(d):
+    return {k: clean(d[k]) for k in sorted(d)}
+
+
+def prop(it):
+    it = dict(it)
+    for k in ('x', 'y', 'z'):
+        it[k] = num(it[k])
+    it['ry'] = ang(it.get('ry', 0))
+    it['p'] = sorted_dict(it.get('p', {}))
+    if 'col' in it and it['col'] is not False:
+        it['col'] = [num(v) for v in it['col']]
+    if not it.get('cover'):
+        it.pop('cover', None)
+    if 'parts' in it:
+        parts = []
+        for q in it['parts']:
+            q = dict(q)
+            for k in ('x', 'y', 'z'):
+                q[k] = num(q.get(k, 0))
+            q['ry'] = ang(q.get('ry', 0))
+            q['p'] = sorted_dict(q.get('p', {}))
+            parts.append(ordered(q, PART_KEYS))
+        parts.sort(key=lambda q: (q['x'], q['z'], q['y'], q['type']))
+        it['parts'] = parts
+    return ordered(it, PROP_KEYS)
+
+
+def building(b):
+    b = dict(b)
+    for k in ('x0', 'x1', 'z0', 'z1', 'h', 'u0', 'len'):
+        if k in b:
+            b[k] = num(b[k])
+    b['style'] = sorted_dict(b.get('style', {}))
+    b['shops'] = [ordered(clean(s), SHOP_KEYS) for s in b.get('shops', [])]
+    b['pipes'] = [num(v) for v in b.get('pipes', [])]
+    b['extra'] = sorted_dict(b.get('extra', {}))
+    return ordered(b, BLDG_KEYS)
+
+
+def lamp(l):
+    l = dict(l)
+    l['x'], l['z'] = num(l['x']), num(l['z'])
+    l['p'] = sorted_dict(l.get('p', {}))
+    return ordered(l, LAMP_KEYS)
+
+
+def string(s):
+    s = dict(s)
+    s['a'] = [num(v) for v in s['a']]
+    s['b'] = [num(v) for v in s['b']]
+    s['p'] = sorted_dict(s.get('p', {}))
+    return ordered(s, STR_KEYS)
+
+
+def canonical(J):
+    out = {
+        'version': 1,
+        'area': J['area'],
+        'source': {'blend': J['source']['blend'], 'sha256': J['source'].get('sha256', '')},
+        'bounds': ordered(clean(J['bounds']), ['x0', 'x1', 'z0', 'z1']),
+        'buildings': sorted((building(b) for b in J['buildings']), key=lambda b: natkey(b['id'])),
+        'props': sorted((prop(p) for p in J['props']), key=lambda p: natkey(p['id'])),
+        'lamps': sorted((lamp(l) for l in J['lamps']), key=lambda l: natkey(l['id'])),
+        'strings': sorted((string(s) for s in J['strings']), key=lambda s: natkey(s['id'])),
+    }
+    t = J['tutorial']
+    bw, bl = dict(t['barrow']), dict(t['barrel'])
+    bw['ry'] = ang(bw.get('ry', 0))
+    if bw.get('col') is not None:
+        bw['col'] = [num(v) for v in bw['col']]
+    out['tutorial'] = {
+        'barrow': ordered(clean(bw), ['id', 'x', 'z', 'ry', 'col']),
+        'barrel': ordered(clean(bl), ['id', 'x', 'z', 'r', 'h']),
+    }
+    n = J['npc']
+    out['npc'] = {
+        'tutStart': {'x': num(n['tutStart']['x']), 'z': num(n['tutStart']['z']), 'yaw': ang(n['tutStart']['yaw'])},
+        'drunkPost': {'x': num(n['drunkPost']['x']), 'z': num(n['drunkPost']['z']), 'h': ang(n['drunkPost']['h'])},
+        'drunkWander': {'pts': [[num(a), num(b)] for a, b in n['drunkWander']['pts']],
+                        'speed': num(n['drunkWander']['speed']), 'pause': num(n['drunkWander']['pause'])},
+    }
+    return out
+
+
+def _line(v):
+    return json.dumps(v, separators=(', ', ': '), ensure_ascii=False)
+
+
+def dumps(J):
+    C = canonical(J)
+    lines = ['{']
+    keys = list(C)
+    for i, k in enumerate(keys):
+        v = C[k]
+        tail = ',' if i < len(keys) - 1 else ''
+        if k in ('buildings', 'props', 'lamps', 'strings'):
+            lines.append('"%s": [' % k)
+            for j, e in enumerate(v):
+                lines.append('  ' + _line(e) + (',' if j < len(v) - 1 else ''))
+            lines.append(']' + tail)
+        elif k in ('tutorial', 'npc'):
+            lines.append('"%s": {' % k)
+            sub = list(v)
+            for j, s in enumerate(sub):
+                lines.append('  "%s": %s%s' % (s, _line(v[s]), ',' if j < len(sub) - 1 else ''))
+            lines.append('}' + tail)
+        else:
+            lines.append('"%s": %s%s' % (k, _line(v), tail))
+    lines.append('}')
+    return '\n'.join(lines) + '\n'
+
+
+if __name__ == '__main__':
+    if len(sys.argv) == 3 and sys.argv[1] == '--canon':
+        with open(sys.argv[2]) as f:
+            J = json.load(f)
+        with open(sys.argv[2], 'w') as f:
+            f.write(dumps(J))
+    else:
+        print('usage: stage_json.py --canon FILE')
+        sys.exit(2)

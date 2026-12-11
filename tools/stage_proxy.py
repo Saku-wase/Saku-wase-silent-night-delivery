@@ -1,0 +1,107 @@
+"""Proxy meshes for stage/market.blend (bpy side). A proxy is the visual bounding shape of a prop in Blender local axes:
+local -Y is the front (three +z), every proxy carries a small wedge (0.15 m) on its front so the facing is visible."""
+import math
+import bpy
+
+COLORS = {   # viewport colour by type (Solid shading "Object")
+    'stall': (0.45, 0.28, 0.14, 1), 'cart': (0.45, 0.28, 0.14, 1), 'crate': (0.75, 0.62, 0.38, 1), 'barrel': (0.75, 0.62, 0.38, 1), 'sack': (0.75, 0.62, 0.38, 1),
+    'post': (0.5, 0.5, 0.5, 1), 'chestnut': (0.6, 0.4, 0.2, 1), 'hay': (0.8, 0.7, 0.3, 1), 'planks': (0.5, 0.4, 0.3, 1), 'cluster': (0.75, 0.62, 0.38, 1),
+    'lamp': (1.0, 0.85, 0.2, 1), 'barrow': (0.6, 0.3, 0.8, 1), 'hideBarrel': (0.6, 0.3, 0.8, 1), 'npcStart': (0.2, 0.8, 0.3, 1), 'npcPost': (0.2, 0.8, 0.3, 1),
+    'building': (0.45, 0.45, 0.47, 1), 'cover': (1.0, 0.5, 0.1, 1),
+}
+
+
+class M:
+    def __init__(self):
+        self.v, self.f = [], []
+
+    def box(self, x0, x1, y0, y1, z0, z1):
+        b = len(self.v)
+        self.v += [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0), (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)]
+        self.f += [(b, b + 3, b + 2, b + 1), (b + 4, b + 5, b + 6, b + 7), (b, b + 1, b + 5, b + 4), (b + 1, b + 2, b + 6, b + 5), (b + 2, b + 3, b + 7, b + 6), (b + 3, b, b + 4, b + 7)]
+
+    def cyl(self, r, h, n, z0=0.0, cx=0.0, cy=0.0):
+        b = len(self.v)
+        for z in (z0, z0 + h):
+            for i in range(n):
+                a = 2 * math.pi * i / n
+                self.v.append((cx + r * math.cos(a), cy + r * math.sin(a), z))
+        self.f.append(tuple(reversed(range(b, b + n))))
+        self.f.append(tuple(range(b + n, b + 2 * n)))
+        for i in range(n):
+            j = (i + 1) % n
+            self.f.append((b + i, b + j, b + n + j, b + n + i))
+
+    def wedge(self, yfront, z0=0.0, z1=0.12):
+        """small prism pointing out of the -Y face"""
+        b = len(self.v)
+        self.v += [(-0.15, yfront, z0), (0.15, yfront, z0), (0.0, yfront - 0.15, z0), (-0.15, yfront, z1), (0.15, yfront, z1), (0.0, yfront - 0.15, z1)]
+        self.f += [(b, b + 1, b + 2), (b + 5, b + 4, b + 3), (b, b + 3, b + 4, b + 1), (b + 1, b + 4, b + 5, b + 2), (b + 2, b + 5, b + 3, b)]
+
+
+def build(t, p, col=None):
+    """-> (key, M) for a proxy of type t with params p (only the size params matter)"""
+    m = M()
+    if t == 'stall':
+        w = float(p.get('w', 2.4)); key = 'stall.w%g' % w
+        m.box(-w / 2, w / 2, -0.4, 0.4, 0, 1.05)
+        for sx in (-1, 1):
+            m.box(sx * (w / 2 - 0.05) - 0.03, sx * (w / 2 - 0.05) + 0.03, 0.34, 0.4, 0, 2.3)
+        m.wedge(-0.4)
+    elif t == 'cart':
+        key = 'cart'; m.box(-0.7, 0.7, -0.46, 0.46, 0.34, 0.8); m.box(0.7, 2.0, -0.33, 0.33, 0.34, 0.39); m.wedge(-0.46, 0.34, 0.5)
+    elif t == 'crate':
+        s = float(p.get('s', 0.6)); key = 'crate.s%g' % s; m.box(-s / 2, s / 2, -s / 2, s / 2, 0, 0.9 * s); m.wedge(-s / 2, 0, min(0.12, 0.9 * s))
+    elif t == 'barrel':
+        h = float(p.get('h', 0.9)); key = 'barrel.h%g' % h; m.cyl(0.37, h, 8); m.wedge(-0.37)
+    elif t == 'sack':
+        key = 'sack'; m.box(-0.26, 0.26, -0.22, 0.22, 0, 0.34); m.wedge(-0.22, 0, 0.1)
+    elif t == 'post':
+        h, r = float(p.get('h', 4.5)), float(p.get('r', 0.05)); key = 'post.h%g.r%g' % (h, r); m.cyl(r, h, 5)
+    elif t == 'lamp':
+        key = 'lamp'; m.cyl(0.075, 3.2, 6); m.box(-0.11, 0.11, -0.11, 0.11, 3.1, 3.42); m.wedge(-0.11, 3.1, 3.2)
+    elif t == 'chestnut':
+        key = 'chestnut'; m.box(-0.5, 0.5, -0.34, 0.34, 0, 1.0); m.wedge(-0.34)
+    elif t == 'hay':
+        key = 'hay'; m.box(-0.4, 1.2, -0.25, 0.25, 0, 0.8); m.wedge(-0.25)
+    elif t == 'planks':
+        key = 'planks'; m.box(0, 2.0, -1.2, 0, 0, 0.1); m.wedge(-1.2, 0, 0.1)
+    elif t == 'barrow':
+        key = 'barrow'; m.box(-0.75, 0.75, -0.5, 0.5, 0, 1.2); m.box(0.75, 2.1, -0.4, 0.4, 0.3, 0.36); m.wedge(-0.5)
+    elif t == 'hideBarrel':
+        r, h = float(p.get('r', 0.52)), float(p.get('h', 1.5)); key = 'hide.r%g.h%g' % (r, h); m.cyl(r, h, 8); m.wedge(-r)
+    elif t in ('npcStart', 'npcPost'):
+        key = 'npc'; m.box(-0.25, 0.25, -0.15, 0.15, 0, 1.75); m.wedge(-0.15, 0.9, 1.1)
+    elif t == 'cluster':
+        b = col
+        key = 'cluster.' + ','.join('%g' % v for v in b)
+        m.box(b[0], b[1], -b[3], -b[2], 0, b[4])
+    else:
+        raise ValueError('no proxy for type ' + t)
+    return 'px.' + key, m
+
+
+def proxy_mesh(t, p, col=None, unique=None):
+    name, m = build(t, p, col)
+    if unique:
+        name = 'px.' + unique
+    me = bpy.data.meshes.get(name)
+    if me is None or unique:
+        if me is None:
+            me = bpy.data.meshes.new(name)
+        else:
+            me.clear_geometry()
+        me.from_pydata(m.v, [], m.f)
+        me.update()
+    return me
+
+
+def building_mesh(name, w, d, h, front_mat, wall_mat):
+    """box w (local X) x d (local Y) x h, origin at the footprint centre at ground level; faces looking -Y use material slot 1 (front)"""
+    me = bpy.data.meshes.new(name)
+    m = M(); m.box(-w / 2, w / 2, -d / 2, d / 2, 0, h)
+    me.from_pydata(m.v, [], m.f); me.update()
+    me.materials.append(wall_mat); me.materials.append(front_mat)
+    for poly in me.polygons:
+        poly.material_index = 1 if poly.normal.y < -0.5 else 0
+    return me

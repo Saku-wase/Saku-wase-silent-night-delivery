@@ -1,0 +1,57 @@
+"""Shared helpers for the stage scripts (bpy side). Axes: Blender X = three x, Blender Y = -three z, Blender Z = three y; 1 BU = 1 m."""
+import json, math, os, sys
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+sys.path.insert(0, os.path.join(ROOT, 'tools'))
+
+
+def script_args():
+    a = sys.argv
+    return a[a.index('--') + 1:] if '--' in a else []
+
+
+def parse(argv, spec):
+    """spec: {'--flag': default}; bool defaults are switches, others take one value."""
+    out = dict(spec)
+    i = 0
+    while i < len(argv):
+        k = argv[i]
+        if k not in spec:
+            raise SystemExit('unknown argument ' + k)
+        if isinstance(spec[k], bool):
+            out[k] = True
+        else:
+            i += 1
+            out[k] = type(spec[k])(argv[i]) if spec[k] is not None else argv[i]
+        i += 1
+    return out
+
+
+def to_bl(x, y, z):      # three (x, y up, z south) -> Blender
+    return (x, -z, y)
+
+
+def from_bl(v):          # Blender -> three (x, y, z)
+    return (v[0], v[2], -v[1])
+
+
+TYPES = 'building stall cart crate barrel sack post chestnut hay planks cluster lamp festoon lanternString barrow hideBarrel npcStart npcPost path'.split()
+REQUIRED = ['tut.barrow', 'tut.barrel', 'npc.tut_start', 'npc.drunk_post', 'path.drunk_wander']
+# params per type: name -> default (None = no default / list)
+PARAMS = {
+    'stall': {'w': 2.4, 'broken': False, 'cloth': '#5a3a2a', 'stripes': '', 'goods': '', 'lanterns': [], 'snowRing': False},
+    'cart': {'hex': '#5a4632', 'snowRing': False},
+    'crate': {'s': 0.6, 'hex': '#6a5438'},
+    'barrel': {'h': 0.9, 'hex': '#4a3420', 'tilt': 0.0},
+    'sack': {'hex': '#6a5a3a', 's': 1.0},
+    'post': {'h': 4.5, 'r': 0.05},
+    'lamp': {'pool': 7.0, 'lit': True, 'h': 3.2},
+    'festoon': {'n': 5, 'sag': 0.5},
+    'lanternString': {'n': 8, 'sag': 1.4, 'bunting': False},
+    'cluster': {'kind': ''},
+    'building': {'u0': 0.0, 'len': 0.0, 'style_json': '', 'shops_json': '', 'pipes': [], 'extra_json': ''},
+    'path': {'speed': 0.9, 'pause': 2.4},
+    'hideBarrel': {'r': 0.52, 'h': 1.5},
+    'chestnut': {}, 'hay': {}, 'planks': {}, 'barrow': {}, 'npcStart': {}, 'npcPost': {},
+}
+COMMON = ('type', 'col', 'cover')

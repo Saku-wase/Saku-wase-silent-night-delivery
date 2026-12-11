@@ -8,7 +8,13 @@
     "build": "vite build",
     "preview": "vite preview",
     "fonts": "python3 scripts/subset-fonts.py",
-    "fonts:check": "python3 scripts/subset-fonts.py --check"
+    "fonts:check": "python3 scripts/subset-fonts.py --check",
+    "stage:env": "bash tools/stage_env.sh",
+    "stage:bootstrap": "bash tools/stage_run.sh tools/stage_bootstrap.py",
+    "stage:export": "bash tools/stage_run.sh tools/stage_export.py --save",
+    "stage:check": "node tools/stage_check.mjs && bash tools/stage_run.sh tools/stage_export.py --check",
+    "stage:check:fast": "node tools/stage_check.mjs",
+    "stage:test": "node detail_loop/stage_rules_test.mjs"
   },
   "dependencies": {
     "three": "0.160.0"

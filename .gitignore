@@ -10,3 +10,5 @@ critique_whitechapel/
 public/models/*.json
 __pycache__/
 scripts/.fontcache/
+*.blend1
+*.blend@
