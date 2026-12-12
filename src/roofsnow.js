@@ -42,14 +42,14 @@ float rsN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); r
     vec3 wn = normalize(normal * mat3(viewMatrix));            // view-space -> world-space normal
     vec2 sp = vRW.xz + vRW.y * 0.37;
     float nz = rsN(sp * 2.3) * 0.6 + rsN(sp * 9.0) * 0.4;      // drifts
-    float up = smoothstep(0.55 + (nz - 0.5) * 0.12, 0.8 + (nz - 0.5) * 0.12, wn.y);
+    float up = smoothstep(0.50 + (nz - 0.5) * 0.12, 0.76 + (nz - 0.5) * 0.12, wn.y);
     float cov = up * hg * (0.74 + 0.22 * smoothstep(0.3, 0.7, nz));
     // R8: the dark ridge band is gone (it read as a stripe down the player's roof)
     float grain = 0.86 + 0.14 * rsN(sp * 31.0);
-    vec3 sc = vec3(0.54, 0.60, 0.72) * grain * (0.8 + 0.4 * nz);
+    vec3 sc = vec3(0.60, 0.66, 0.78) * grain * (0.8 + 0.4 * nz);
     float spk = step(0.992, rsH(floor(sp * 70.0))) * up * hg;   // a few frosty glints
     diffuseColor.rgb = mix(diffuseColor.rgb, sc, cov);
-    totalEmissiveRadiance += vec3(0.020, 0.024, 0.034) * cov + vec3(0.05, 0.06, 0.08) * spk;
+    totalEmissiveRadiance += vec3(0.024, 0.029, 0.040) * cov + vec3(0.05, 0.06, 0.08) * spk;
   } }`);
     };
     m.customProgramCacheKey = () => key;
