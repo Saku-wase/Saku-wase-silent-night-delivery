@@ -31,3 +31,14 @@ Vertex counts of `snowDust` / `snowDustLod` change (expected).
 
 ## Screenshots (`detail_loop/snow_real/`)
 before: `before_lane_shot.png`, `before_ledges_shot.png`, `before_market_shot.png`; after: `after_lane.png`, `after_ledges.png`, `after_market.png`.
+
+## Round 2
+- Programs stay 556 WITH a shader on `snowMat`: the old snowMat shared its programs with every plain Lambert+map+alphaTest material, so `roofSnow()` now applies the same
+  `snowProgram` patch (same key `snowsoft1`, `uSnowOn = 0`, shading skipped) to all of those; each old program is replaced 1:1 (verified in every state, normal + tut, shots and op2_perf).
+  Settled snow now has warm lamp wrap (`flakeLamps`), a blue darker shadow side and a faint sparkle.
+- Ledges: `slabH` 3.4, `padH` 2.6, `lip` 3 cm, `lipDrop` 2.2 cm, emissive 0x8696b0: clear rounded white lips on sills, lintels and string courses (see `after_lane.png`, `after_ledge_close.png`).
+- Near blob: it was the breath puff sprite (not a flake). Puff is now smaller and fainter (0.16 opacity, 0.12-0.32 scale). Flakes also fade in from 0.4-1.0 m and the point cap is 13 px (at 540p).
+- Ground patches (item 3) NOT changed. Source: `src/stagedeco.js` `groundBreakup()` (hard-edged 7-9 sided `CircleGeometry` decals on the shared vertex-colour material; pale rut ridges 0x9aa0aa).
+  They are stage files, outside this branch's allowed scope (and the road branch is working there), so I did not edit them. Suggested fix after the road merge: three stacked 12-gon discs (dim skirt, body, small crown) at +1.4 mm steps with darker tones, ruts ridge colour about 0x6e747e.
+- Results: opening peak 442 calls / 487k tris; kitchen 394; all tests pass (drunk, tut_train, markers 0 fails, op2_t7 both, op2_perf both); seeded rnd identical (23624, 2561802817).
+- Shots: `after_{lane,ledges,market,ledge_close}.png` (ledge_close is from the lane, 0.5,-2.1, yaw 0, pitch 0.4).

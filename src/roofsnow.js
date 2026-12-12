@@ -6,6 +6,7 @@
 //  - the colour is a dim blue-white albedo, so the existing lamp / window / moon lights decide how bright it gets; a tiny emissive floor
 //    (about 5 %) keeps it from collapsing to black under the night grade, it never glows
 import * as THREE from 'three';
+import { snowProgram } from './snow.js';
 
 const KEY = 'roofsnow1';
 const BLOCK = new Set(['interior', 'dread', 'sleigh']);   // roots whose materials must never get snow (rooms); a material shared with them is skipped too
@@ -18,6 +19,8 @@ export function roofSnow(scene) {
     const ms = Array.isArray(o.material) ? o.material : [o.material], blocked = underBlocked(o);
     for (const m of ms) { if (!m) continue; if (blocked) bad.add(m); else cand.add(m); }
   });
+  // the settled-snow material shares its programs with every plain Lambert+map+alphaTest material: patch those identically (shading off) so the program count is unchanged
+  for (const m of [...cand, ...bad]) if (m.isMeshLambertMaterial && m.alphaTest > 0 && !m.userData.roofSnow && !Object.prototype.hasOwnProperty.call(m, 'onBeforeCompile')) snowProgram(m);
   let n = 0;
   for (const m of cand) {
     if (bad.has(m) || !m.isMeshLambertMaterial || m.userData.roofSnow || m.transparent || m.emissiveMap || m.alphaTest > 0) continue;

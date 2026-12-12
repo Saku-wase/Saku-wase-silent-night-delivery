@@ -16,6 +16,7 @@ const port = process.argv[2] || 5391, out = process.argv[3] || '.', pre = proces
     ['lane', lp[0] - 7, lp[2] + 1.2, null, 0.08, [lp[0], lp[2]]],
     ['ledges', 4, -2.2, Math.PI, 0.35, null],   // No. 28 door, fanlight and window heads from below
     ['market', -30, -79, 135 * Math.PI / 180, 0.02, null],
+    ['ledge_close', 0.5, -2.1, 0, 0.4, null],
   ];
   for (const [n, x, z, yaw0, pitch, look] of spots) {
     const yaw = look ? Math.atan2(-(look[0] - x), -(look[1] - z)) : yaw0;

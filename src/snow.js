@@ -17,10 +17,10 @@ const vnoise = (x, y) => { const ix = Math.floor(x), iy = Math.floor(y), fx = x 
 
 // tuning block for the settled snow (rounded profiles, no alpha holes)
 export const SNOW = {
-  slabH: 2.3,      // sill/lintel thickness multiplier (was the hard-coded 1.5)
-  padH: 2.0,       // pads / chimney caps / flat tops
-  lip: 0.014,      // front lip overhang past the ledge edge (m)
-  lipDrop: 0.010,  // how far the lip curls below the ledge top (m)
+  slabH: 3.4,      // sill/lintel thickness multiplier (was the hard-coded 1.5)
+  padH: 2.6,       // pads / chimney caps / flat tops
+  lip: 0.030,      // front lip overhang past the ledge edge (m)
+  lipDrop: 0.022,  // how far the lip curls below the ledge top (m)
   driftH: 1.5, driftD: 1.15, driftGaps: 0.30,
   colNoise: 0.30,  // per-column height noise (was 0.5)
   slabStep: 0.25,  // column step for slab ridges (smooth normals hide the coarser columns)
@@ -44,7 +44,37 @@ const powderTex = canvasTex(64, 64, (g, w, h) => {
   }
   g.putImageData(id, 0, 0);
 });
-export const snowMat = new THREE.MeshLambertMaterial({ map: powderTex, alphaTest: 0.5, color: 0xeef3fb, emissive: 0x7a8aa4, side: THREE.DoubleSide });
+export const snowMat = new THREE.MeshLambertMaterial({ map: powderTex, alphaTest: 0.5, color: 0xeef3fb, emissive: 0x8696b0, side: THREE.DoubleSide });
+snowMat.userData.roofSnow = true; snowMat.userData.isSnow = true;   // keep roofSnow() from patching it again
+
+// Warm lamp wrap, a blue shadow side and a faint sparkle for the settled snow. Program count stays put: the old snowMat shared its programs with every plain
+// "Lambert + map + alphaTest" material, so roofSnow() applies THIS SAME patch (same cache key, uSnowOn = 0, shading skipped) to all of those, and each old program
+// is replaced 1:1 by a 'snowsoft1' one.
+export function snowProgram(m) {
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uLamps = flakeLamps; sh.uniforms.uSnowOn = { value: m.userData.isSnow ? 1 : 0 };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSWp;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSWp=(modelMatrix*vec4(transformed,1.)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vSWp; uniform vec3 uLamps[6]; uniform float uSnowOn;`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+if (uSnowOn > 0.5) {
+  vec3 wn = normalize(normal * mat3(viewMatrix));
+  float up = clamp(wn.y * 0.5 + 0.5, 0., 1.);
+  totalEmissiveRadiance *= mix(vec3(0.42, 0.52, 0.72), vec3(1.0, 1.0, 1.0), up);
+  float lw = 0.; vec3 V = normalize(cameraPosition - vSWp);
+  for (int i = 0; i < 6; i++) { vec3 d = uLamps[i] - vSWp; float d2 = dot(d, d);
+    lw += step(0., uLamps[i].y) * (0.55 + 0.45 * dot(wn, d * inversesqrt(d2 + 1e-4))) / (1. + d2 * 0.22); }
+  totalEmissiveRadiance += vec3(1.0, 0.70, 0.40) * 0.055 * lw;
+  vec3 cl = floor(vSWp * 55.); float hh = fract(sin(dot(cl, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+  float fc = fract(hh * 13.7 + dot(V, vec3(3.1, 1.7, 2.3)) * 1.6);
+  float spk = step(0.985, hh) * smoothstep(0.92, 1., fc) * (0.4 + 0.6 * up) * (1. - smoothstep(3., 11., length(cameraPosition - vSWp)));
+  totalEmissiveRadiance += vec3(0.85, 0.92, 1.0) * spk * (0.07 + 0.8 * min(lw, 1.));
+}`);
+  };
+  m.customProgramCacheKey = () => 'snowsoft1'; m.needsUpdate = true; return m;
+}
+snowProgram(snowMat);
 
 // ---------- geometry builders (collected, merged once) ----------
 const bucket = [], parts = [];
@@ -235,7 +265,7 @@ vec3 transformed = p;`)
   px *= 1. + 0.8 * nearK;
   vStr = (uQ > 0.5) ? clamp(vLg - 0.25, 0., 1.) * clamp(sp * 0.9, 0., 1.4) : 0.;
   float pxc = clamp(px * (1. + 1.4 * vStr), uPx.x, uPx.y);
-  vA = vEdge * smoothstep(0.25, 0.7, vz) * min(1., (px * px) / (uPx.x * uPx.x * 0.5)) * (1. - 0.55 * nearK);
+  vA = vEdge * smoothstep(0.4, 1.0, vz) * min(1., (px * px) / (uPx.x * uPx.x * 0.5)) * (1. - 0.55 * nearK);
   vRot = ph * 6.283 + aG.y * uFT; vCell = aG.x;
   vGl = (uQ > 0.5) ? pow(max(0., sin(uFT * (3. + 5. * fract(ph * 3.7)) + ph * 40.)), 24.) : 0.;
   gl_PointSize = pxc; }`);
@@ -290,7 +320,7 @@ export function makeFlakes() {
     if (window.__quality !== lastQ) applyQ();
     const gust = 0.32 * (vn1(t * 0.13) - 0.5);
     flakeU.uWind.value.x += (0.14 + gust) * dt; flakeU.uWind.value.y += (0.04 + 0.4 * gust) * dt;
-    if (t - pxT > 1 || t < pxT) { pxT = t; flakeU.uPx.value.set(1.5, 22 * Math.max(240, window.innerHeight * (window.devicePixelRatio || 1)) / 540); }
+    if (t - pxT > 1 || t < pxT) { pxT = t; flakeU.uPx.value.set(1.5, 13 * Math.max(240, window.innerHeight * (window.devicePixelRatio || 1)) / 540); }
     // breath: a soft puff in front of the mouth about every 3 s
     nextBreath -= dt;
     if (camera && nextBreath <= 0) {
@@ -301,7 +331,7 @@ export function makeFlakes() {
       if (!s.visible) continue; const u = s.userData; u.age += dt; const k = u.age / u.life;
       if (k >= 1) { s.visible = false; continue; }
       s.position.x += u.vx * dt; s.position.z += u.vz * dt; s.position.y += 0.12 * dt;
-      const sc = 0.16 + 0.32 * Math.sqrt(k); s.scale.set(sc, sc * 0.8, 1); s.material.opacity = 0.3 * Math.sin(Math.min(1, k * 3.2) * Math.PI / 2) * (1 - k) ** 1.2;
+      const sc = 0.12 + 0.2 * Math.sqrt(k); s.scale.set(sc, sc * 0.8, 1); s.material.opacity = 0.16 * Math.sin(Math.min(1, k * 3.2) * Math.PI / 2) * (1 - k) ** 1.2;
     }
   };
   return root;
