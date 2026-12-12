@@ -12,7 +12,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)) if '__file__' in globals() els
 if HERE is None or not os.path.exists(os.path.join(HERE, 'stage_common.py')):   # run from the GUI text editor
     HERE = os.path.join(os.path.dirname(bpy.data.filepath), '..', 'tools')
 sys.path.insert(0, HERE)
-from stage_common import ROOT, script_args, parse, from_bl, TYPES, REQUIRED, PARAMS, registry, refs, chunk_of as _chunk_of, ANCHOR_X
+from stage_common import ROOT, script_args, parse, from_bl, TYPES, REQUIRED, PARAMS, registry, refs, chunk_of as _chunk_of, ANCHOR_X, LIGHT_STATES
 from stage_proxy import proxy_mesh
 import stage_json
 
@@ -122,6 +122,11 @@ def params_of(o, t, skip=()):
             v = str(v)
         if v != d:
             out[k] = v
+    if t in ('lamp', 'lantern'):   # the look of the lamp: always written, so the JSON shows every state
+        lv = str(val(o, 'light', 'steady'))
+        if lv not in LIGHT_STATES:
+            err('%s: light must be one of %s (now "%s")' % (o.name, ' / '.join(LIGHT_STATES), lv))
+        out['light'] = lv
     return out
 
 

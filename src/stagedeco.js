@@ -83,8 +83,8 @@ const sootTex = clampTex(tex(64, 64, (g) => { const r = g.createRadialGradient(3
 export function extendMats(M) {
   M.glassS = new THREE.MeshBasicMaterial({ map: winAtlas });
   M.fascia = new THREE.MeshLambertMaterial({ map: fasciaAtlas, emissive: 0xffffff, emissiveMap: fasciaAtlas, emissiveIntensity: 0.4, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
-  M.addSoft = new THREE.MeshBasicMaterial({ map: poolTex, color: 0xffa860, blending: THREE.AdditiveBlending, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
-  M.addFaint = new THREE.MeshBasicMaterial({ map: poolTex, color: 0xffa860, blending: THREE.AdditiveBlending, transparent: true, opacity: 0.26, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+  M.addSoft = new THREE.MeshBasicMaterial({ map: poolTex, vertexColors: true, color: 0xffa860, blending: THREE.AdditiveBlending, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+  M.addFaint = new THREE.MeshBasicMaterial({ map: poolTex, vertexColors: true, color: 0xffa860, blending: THREE.AdditiveBlending, transparent: true, opacity: 0.26, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
   M.haloSm = M.halo.clone(); M.haloSm.size = 0.75; M.haloSm.opacity = 0.4;
   return M;
 }

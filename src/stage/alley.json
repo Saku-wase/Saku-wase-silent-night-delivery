@@ -1,7 +1,7 @@
 {
 "version": 2,
 "area": "alley",
-"source": {"blend": "stage/alley.blend", "sha256": "8a51e803cac2ab89facbb05583fd53d913d4a112d69914e813f04bade5904b64"},
+"source": {"blend": "stage/alley.blend", "sha256": "013b3864e394b21a1c84e07eb533973b2115d6e77d35775e31f27a2e17cace16"},
 "bounds": {"x0": -57, "x1": -34.5, "z0": -52, "z1": -9},
 "props": [
   {"id": "prop.cluster.a01", "type": "cluster", "x": -56.45, "y": 0, "z": -47.1, "ry": 0, "chunk": "alleyN", "p": {}, "col": [-0.55, 0.55, -1.1, 1.1, 1], "parts": [{"type": "barrel", "x": -56.5, "y": 0, "z": -47.6, "ry": 0, "p": {}}, {"type": "barrel", "x": -56.4, "y": 0, "z": -46.6, "ry": 0, "p": {"hex": "#3a2c1c"}}]},
@@ -17,10 +17,10 @@
   {"id": "prop.litter.t04", "type": "litter", "x": -45, "y": 0, "z": -11, "ry": 0, "chunk": "alleyS", "p": {"n": 14, "seed": 7}}
 ],
 "lamps": [
-  {"id": "lamp.a1", "x": -53.55, "z": -43, "chunk": "alleyN", "p": {"h": 3, "pool": 5.5}},
-  {"id": "lamp.a2", "x": -56.5, "z": -19.5, "chunk": "alleyS", "p": {"h": 3, "pool": 5.5}},
-  {"id": "lamp.a3", "x": -45, "z": -12.6, "chunk": "alleyS", "p": {"h": 3, "pool": 6}},
-  {"id": "lamp.a4", "x": -36.3, "z": -9.6, "chunk": "alleyS", "p": {"h": 3, "pool": 6}}
+  {"id": "lamp.a1", "x": -53.55, "z": -43, "chunk": "alleyN", "p": {"h": 3, "light": "pulse", "pool": 5.5}},
+  {"id": "lamp.a2", "x": -56.5, "z": -19.5, "chunk": "alleyS", "p": {"h": 3, "light": "steady", "pool": 5.5}},
+  {"id": "lamp.a3", "x": -45, "z": -12.6, "chunk": "alleyS", "p": {"h": 3, "light": "pulse", "pool": 6}},
+  {"id": "lamp.a4", "x": -36.3, "z": -9.6, "chunk": "alleyS", "p": {"h": 3, "light": "flicker", "pool": 6}}
 ],
 "strings": [
   {"id": "str.laundry.w1", "type": "laundry", "a": [-56.96, 4.7, -45], "b": [-53.04, 4.7, -45.3], "chunk": "alleyN", "p": {}},

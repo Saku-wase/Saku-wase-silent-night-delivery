@@ -7,6 +7,7 @@ import { pbr } from './pbr.js';
 import { tex } from './textures.js';
 import * as SN from './snow.js';
 import { FONT, fitFont } from './fonts.js';
+import * as LS from './lampstate.js';
 
 export const hash = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 export const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -58,10 +59,10 @@ export function makeMats() {
     flags: pbr('stone_tiles_02', { tile: 0.8, tint: 0x9a9284, normalScale: 1.6 }),
     vc: L({ vertexColors: true }),
     glassD: B({ map: winTex(false) }), glassL: B({ map: winTex(true) }),
-    lampG: B({ color: 0xffcf86 }),
+    lampG: B({ color: 0xffcf86, vertexColors: true }),   // vertexColors on lampG / add* / halo: the per-lamp factor (src/lampstate.js) is the colour
     sign: L({ map: signAtlas, emissive: 0x241c12 }),
-    add: new THREE.MeshBasicMaterial({ map: poolTex, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
-    halo: new THREE.PointsMaterial({ map: glowTex, size: 1.5, sizeAttenuation: true, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }),
+    add: new THREE.MeshBasicMaterial({ map: poolTex, vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+    halo: new THREE.PointsMaterial({ map: glowTex, vertexColors: true, size: 1.5, sizeAttenuation: true, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }),
     glassRoof: B({ color: 0x6f9696, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }),
   };
 }
@@ -69,6 +70,8 @@ export function makeMats() {
 const WUV = new Set(['brick', 'dkbrick', 'stone', 'plank', 'ground', 'flags']);
 const VCK = new Set(['vc']);
 const SHADE = new Set(['brick', 'dkbrick']);
+const LAMPK = new Set(['lampG', 'add', 'addSoft', 'addFaint']);   // materials whose vertex colour is a lamp's factor (white = unmodulated)
+const LAMP_FLOOR = { lampG: 0.05 };                                    // the glass keeps 5 % of its colour when the lamp is out
 function worldUV(g) {
   const p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv;
   for (let i = 0; i < p.count; i++) {
@@ -92,7 +95,7 @@ function shadeBrick(g, tone, wet) {
 
 // ---------- chunk: a merged piece of world with its own visibility rule ----------
 export class Chunk {
-  constructor(name, vis, mats) { this.name = name; this.vis = vis; this.mats = mats; this.buf = {}; this.group = new THREE.Group(); this.group.name = name; this.halos = []; this.halos2 = []; this.colliders = []; this.chimneys = []; this.tris = 0; }
+  constructor(name, vis, mats) { this.name = name; this.vis = vis; this.mats = mats; this.buf = {}; this.group = new THREE.Group(); this.group.name = name; this.halos = []; this.halos2 = []; this.haloTag = []; this.halo2Tag = []; this.tags = {}; this.curLamp = null; this.colliders = []; this.chimneys = []; this.tris = 0; }
   put(key, g, hex = 0x808080, o = {}) {
     if (g.index) g = g.toNonIndexed();
     for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
@@ -100,6 +103,7 @@ export class Chunk {
     if (WUV.has(key)) worldUV(g);
     if (SHADE.has(key)) shadeBrick(g, o.tone || 1, o.wet);
     else if (VCK.has(key)) { const [r, gg, b] = col3(hex), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = r; a[i * 3 + 1] = gg; a[i * 3 + 2] = b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); }
+    if (LAMPK.has(key)) { const n = g.attributes.position.count; g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3)); (this.tags[key] ||= []).push(this.curLamp); }
     (this.buf[key] ||= []).push(g);
   }
   // world axis-aligned box (optionally with segments along y so brick shading has vertices to work with)
@@ -112,21 +116,24 @@ export class Chunk {
   cyl(key, x, y0, y1, z, r0, r1, hex, seg = 6) { const g = new THREE.CylinderGeometry(r1, r0, y1 - y0, seg); g.translate(x, (y0 + y1) / 2, z); this.put(key, g, hex); }
   plane(key, g, x, y, z, hex) { g.translate(x, y, z); this.put(key, g, hex); }
   solid(x0, z0, x1, z1, y1 = 30) { this.colliders.push({ x0, x1, z0, z1, y0: 0, y1 }); }
-  halo(x, y, z) { this.halos.push(x, y, z); }
-  halo2(x, y, z) { this.halos2.push(x, y, z); }   // small dim halo (garland / stall lanterns)
+  halo(x, y, z) { this.halos.push(x, y, z); this.haloTag.push(this.curLamp); }
+  halo2(x, y, z) { this.halos2.push(x, y, z); this.halo2Tag.push(this.curLamp); }   // small dim halo (garland / stall lanterns)
   flush(parent) {
     for (const k in this.buf) {
       const g = mergeGeometries(this.buf[k]); if (!g) continue;
+      if (LAMPK.has(k)) { let o = 0; this.buf[k].forEach((q, i) => { const n = q.attributes.position.count, l = this.tags[k][i]; if (l) LS.bindColor(l, g.attributes.color, o, n, LAMP_FLOOR[k] || 0); o += n; }); }
       const m = new THREE.Mesh(g, this.mats[k]); m.name = this.name + ':' + k; m.matrixAutoUpdate = false;
       if (k === 'add' || k === 'addSoft' || k === 'addFaint') m.renderOrder = 2; if (k === 'glassRoof') m.renderOrder = 3;
       this.tris += g.attributes.position.count / 3; this.group.add(m);
     }
     if (this.halos.length) {
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.halos, 3)); g.computeBoundingSphere();
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.halos, 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(this.halos.length).fill(1), 3)); g.computeBoundingSphere();
+      this.haloTag.forEach((l, i) => LS.bindColor(l, g.attributes.color, i, 1));
       const p = new THREE.Points(g, this.mats.halo); p.renderOrder = 4; this.group.add(p);
     }
     if (this.halos2.length) {
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.halos2, 3)); g.computeBoundingSphere();
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.halos2, 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(this.halos2.length).fill(1), 3)); g.computeBoundingSphere();
+      this.halo2Tag.forEach((l, i) => LS.bindColor(l, g.attributes.color, i, 1));
       const p = new THREE.Points(g, this.mats.haloSm || this.mats.halo); p.renderOrder = 4; this.group.add(p);
     }
     SN.flush(this.group);

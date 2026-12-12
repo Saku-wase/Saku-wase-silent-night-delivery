@@ -14,9 +14,9 @@ export function worldBox(x, z, ry, b) {
 export const DEFAULTS = {
   stall: { w: 2.4, broken: false, cloth: '#5a3a2a', lanterns: [], snowRing: false }, cart: { hex: '#5a4632', snowRing: false },
   crate: { s: 0.6, hex: '#6a5438' }, barrel: { h: 0.9, hex: '#4a3420', tilt: 0 }, sack: { hex: '#6a5a3a', s: 1 }, post: { h: 4.5, r: 0.05 },
-  lamp: { pool: 7, lit: true, h: 3.2 },
+  lamp: { pool: 7, lit: true, h: 3.2, light: 'steady' },
   litter: { r: 3, n: 12, seed: 1 }, laundry: { seed: 1 }, constable: { scan0: 2.2, scanN: 2.6, vN: 2.0, v: 2.6, sway: 0.15 },
-  lbarrel: { tilt: false }, lcrate: { up: false }, handcart: {}, litterLane: { kind: 'cluster', jit: false, dir: 1 }, lantern: { side: 1, lit: true }, signPost: { idx: 0, w: 0.9, h: 0.28, y: 2.3 }, festoon: { n: 5, sag: 0.5 }, lanternString: { n: 8, sag: 1.4, bunting: false }, cluster: { kind: '' },
+  lbarrel: { tilt: false }, lcrate: { up: false }, handcart: {}, litterLane: { kind: 'cluster', jit: false, dir: 1 }, lantern: { side: 1, lit: true, light: 'steady' }, signPost: { idx: 0, w: 0.9, h: 0.28, y: 2.3 }, festoon: { n: 5, sag: 0.5 }, lanternString: { n: 8, sag: 1.4, bunting: false }, cluster: { kind: '' },
 };
 const P_ = it => ({ ...(DEFAULTS[it.type] || {}), ...(it.p || {}) });
 // default local collider per type (null = none); p = params with defaults, it = the item

@@ -152,3 +152,20 @@
 - Blender なしで検査：`npm run stage:check:fast`。bpy があれば `npm run stage:check`（全エリアの .blend と JSON の完全一致まで見ます）。
 - bpy は `npm run stage:env`（uv で `bpy==4.5.17`、Python 3.11、約1 GB）。`BLENDER=/path/to/blender` を設定するとそのバイナリを使います。
 - 作り直し：`npm run stage:bootstrap -- --area lane`（JSON から .blend を生成。`--area market`、`--area alley`、`--area road` も同じです）。`.blend` が衝突したら、手でマージせず JSON から作り直して書き出してください。
+
+## ガス灯の「灯り方」（`light`）
+
+屋外のガス灯・壁のランタンには、カスタムプロパティ `light` があります（market の `lamp`、alley / road の `lamp`、lane の `lantern`）。**見た目だけ**で、当たり判定や見つかりやすさは変わりません。
+
+| `light` の値 | 見た目 |
+|---|---|
+| `steady` | ふつうに点いている（今までどおり） |
+| `pulse` | 明るさがゆっくり強くなったり弱くなったりする（2.5～5秒） |
+| `flicker` | 切れかけのマントルのようにちらつき、ときどき一瞬消える |
+| `off` | 消えている（ガラスは暗く、光も地面の光だまりも出ません） |
+
+変え方：Blender でガス灯を選び、Object プロパティの Custom Properties で `light` の文字を書き換えます（上の4つのどれか。ほかの文字だと書き出しがエラーになります）。そのあと「書き出しと push」の手順で書き出してください。`lit = 0`（もともと点かない灯り）には効きません。
+
+- 駅前の3つの灯りと、裏路地の曲がり角の壁の灯りは Blender にないので、`src/lampcode.js` の表で変えます。
+- アーチの灯り（電車が通ると揺れる）、タイトルで消える大通りの灯り（`lamp.r03`）は、`steady` のままにしてください。
+- 自動で振り分け直すときは `node tools/lamp_assign.mjs --write`、そのあと `bash tools/stage_run.sh tools/lamp_apply.py` と `npm run stage:export` です。

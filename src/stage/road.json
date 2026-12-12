@@ -1,7 +1,7 @@
 {
 "version": 2,
 "area": "road",
-"source": {"blend": "stage/road.blend", "sha256": "13dbaeaaa180ba288d0d1d8b2bd704273fb7ec1f3d28e7c7e97e72df3f0848e0"},
+"source": {"blend": "stage/road.blend", "sha256": "478080a754288f635889c7d5e91ec1dad2a4d337857c4bb2d77237e839d3c32b"},
 "bounds": {"x0": -34.5, "x1": -21.3, "z0": -57, "z1": 26},
 "props": [
   {"id": "prop.cab.c01", "type": "cab", "x": -26.7, "y": 0, "z": 16.6, "ry": 0, "chunk": "road3", "p": {}},
@@ -17,15 +17,15 @@
   {"id": "prop.trough.r02", "type": "trough", "x": -27, "y": 0, "z": 22.4, "ry": 0, "chunk": "road3", "p": {}}
 ],
 "lamps": [
-  {"id": "lamp.r01", "x": -33.6, "z": -53.4, "chunk": "road1", "p": {}},
-  {"id": "lamp.r02", "x": -25.4, "z": -44, "chunk": "road1", "p": {}},
-  {"id": "lamp.r03", "x": -33.6, "z": -28, "chunk": "road2", "p": {}},
-  {"id": "lamp.r04", "x": -25.4, "z": -17, "chunk": "road2", "p": {}},
-  {"id": "lamp.r05", "x": -25.4, "z": -9.5, "chunk": "road2", "p": {"lit": false, "pool": 6}},
-  {"id": "lamp.r06", "x": -33.6, "z": 0.5, "chunk": "road3", "p": {}},
-  {"id": "lamp.r07", "x": -25.4, "z": 7.5, "chunk": "road3", "p": {}},
-  {"id": "lamp.r08", "x": -33.6, "z": 17, "chunk": "road3", "p": {}},
-  {"id": "lamp.r09", "x": -25.4, "z": 21.5, "chunk": "road3", "p": {}}
+  {"id": "lamp.r01", "x": -33.6, "z": -53.4, "chunk": "road1", "p": {"light": "steady"}},
+  {"id": "lamp.r02", "x": -25.4, "z": -44, "chunk": "road1", "p": {"light": "flicker"}},
+  {"id": "lamp.r03", "x": -33.6, "z": -28, "chunk": "road2", "p": {"light": "steady"}},
+  {"id": "lamp.r04", "x": -25.4, "z": -17, "chunk": "road2", "p": {"light": "steady"}},
+  {"id": "lamp.r05", "x": -25.4, "z": -9.5, "chunk": "road2", "p": {"light": "steady", "lit": false, "pool": 6}},
+  {"id": "lamp.r06", "x": -33.6, "z": 0.5, "chunk": "road3", "p": {"light": "off"}},
+  {"id": "lamp.r07", "x": -25.4, "z": 7.5, "chunk": "road3", "p": {"light": "steady"}},
+  {"id": "lamp.r08", "x": -33.6, "z": 17, "chunk": "road3", "p": {"light": "pulse"}},
+  {"id": "lamp.r09", "x": -25.4, "z": 21.5, "chunk": "road3", "p": {"light": "steady"}}
 ],
 "strings": [
   {"id": "str.festoon.r01", "type": "festoon", "a": [-34.3, 5.2, -41], "b": [-25.4, 5.2, -41.5], "chunk": "road1", "p": {"n": 6, "sag": 0.9}}

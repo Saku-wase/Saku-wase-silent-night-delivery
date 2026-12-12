@@ -1,0 +1,44 @@
+{
+ "note": "written by tools/lamp_assign.mjs --write; read by tools/lamp_apply.py",
+ "states": {
+  "stn.01": "pulse",
+  "stn.02": "steady",
+  "stn.03": "flicker",
+  "lamp.01": "steady",
+  "lamp.03": "off",
+  "lamp.02": "steady",
+  "lamp.a1": "pulse",
+  "lamp.a2": "steady",
+  "lamp.a3": "pulse",
+  "alley.bend": "steady",
+  "lamp.a4": "flicker",
+  "lamp.r01": "steady",
+  "lamp.r02": "flicker",
+  "lamp.r03": "steady",
+  "lamp.r04": "steady",
+  "lamp.r06": "off",
+  "lamp.r07": "steady",
+  "lamp.r08": "pulse",
+  "lamp.r09": "steady",
+  "prop.lantern.l1": "flicker",
+  "prop.lantern.l3": "steady",
+  "prop.lantern.l4": "pulse",
+  "prop.lantern.l6": "steady",
+  "prop.lantern.l7": "flicker",
+  "lamp.04": "steady",
+  "lamp.r05": "steady",
+  "prop.lantern.l2": "steady",
+  "prop.lantern.l5": "steady",
+  "arch": "steady"
+ },
+ "excluded": {
+  "arch": "the arch lamp: archtrain.js already shudders it when the train passes",
+  "lamp.r03": "the title flythrough (dread.js) puts this lamp out on a script"
+ },
+ "dead": [
+  "lamp.04",
+  "lamp.r05",
+  "prop.lantern.l2",
+  "prop.lantern.l5"
+ ]
+}

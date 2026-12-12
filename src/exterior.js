@@ -11,6 +11,7 @@ import { winAtlas, winUV, winCell, hearthFlicker } from './winatlas.js';
 import { buildLane, roundSign, policeNotice } from './lane.js';
 import { LANE_Z, FZ, START } from './stageconst.js';
 import { LANE } from './stagedata.js';
+import * as LS from './lampstate.js';
 export { START };   // one source: src/stageconst.js
 export const ROOF_Y = 6.4, RIDGE_Y = 8.4, RIDGE_Z = 5.5;
 export const roofY = (z) => z < RIDGE_Z ? ROOF_Y + z / RIDGE_Z * (RIDGE_Y - ROOF_Y) : RIDGE_Y - (z - RIDGE_Z) / (11 - RIDGE_Z) * (RIDGE_Y - ROOF_Y);
@@ -130,16 +131,18 @@ export function buildExterior(scene, colliders, interact) {
   // ---------- A1 ground ----------
   // lit lantern positions (x, z of the lamp head): warm pools are baked into road + flag colour
   // data: stage/lane.blend (prop.lantern.*): [x, side, lit]; the wall of `side` fixes z. The count of LIT ones is the PointLight count (fixed at 5 by the exporter)
-  const lanterns = LANE.byType('lantern').map((it) => [it.x, it.p && it.p.side !== undefined ? it.p.side : 1, it.p && it.p.lit === false ? 0 : 1]);
+  const lanterns = LANE.byType('lantern').map((it) => [it.x, it.p && it.p.side !== undefined ? it.p.side : 1, it.p && it.p.lit === false ? 0 : 1, it.id, it.p && it.p.light]);   // + id and the `light` state (src/lampstate.js)
   const nLit = lanterns.filter((l) => l[2]).length;
   const lampXZ = lanterns.map(([x, side]) => [x, side > 0 ? Fz - 0.55 : LANE_Z + 0.75 + 0.55]);
   const litXZ = lampXZ.filter((_, i) => lanterns[i][2]);
+  lanterns.forEach(([x, , lit, id, light], i) => { if (lit) LS.register({ id, area: 'lane', x, y: 3.0, z: lampXZ[i][1], light: light || 'steady' }); });   // looks only: every visual of a lit lantern follows its factor
+  const roadF = litXZ.map(() => 1); let roadDirty = false;   // the lit lanterns' factors as the baked road pools see them
   const pool = (x, z) => { let g = 0; for (const [lx, lz] of litXZ) { const d2 = (x - lx) ** 2 + (z - lz) ** 2; g += Math.exp(-d2 / 2.56); } return Math.min(g, 1.4); };
   // crown profile, s = |distance from road centre|
   const roadH = (s) => s < 0.16 ? -0.04 + 0.02 * (s / 0.16) ** 2 : -0.02 + 0.055 * sm(0.16, 0.75, s) - 0.015 * sm(0.75, 1.3, s);
   // crowned carriageway with a rounded kennel down the middle; r,g = dark wet cobble albedo (+ lamp pools), b = wheel-track wetness mask
   const rg = new THREE.PlaneGeometry(56, 2.6, 224, 26); rg.rotateX(-Math.PI / 2);
-  { const rp = rg.attributes.position, rc = new Float32Array(rp.count * 3);
+  { const rp = rg.attributes.position, rc = new Float32Array(rp.count * 3), roadK = new Float64Array(rp.count), roadG = litXZ.map(() => new Float64Array(rp.count));
     for (let i = 0; i < rp.count; i++) {
       const zl = rp.getZ(i), s = Math.abs(zl), x = rp.getX(i), wx = x + 4, wz = zl - 2.3;
       rp.setY(i, roadH(s));
@@ -149,10 +152,17 @@ export function buildExterior(scene, colliders, interact) {
       const patch = hash(Math.floor(wx * 0.7), zl > 0 ? 1 : 2) > 0.55 ? 1 : 0;
       k += 0.25 * sm(1.05, 1.3, s) * patch;
       k *= 0.9 + 0.1 * hash(Math.floor(x * 4), Math.floor(zl * 4));
-      const pl = pool(wx, wz), cool = 1 - Math.min(1, pl);
-      const f = 1 + 0.9 * pl;
-      rc[i * 3] = k * f * (1.0 * Math.min(1, pl) + 0.85 * cool + 0.0); rc[i * 3 + 1] = k * f * (0.75 * Math.min(1, pl) + 0.9 * cool); rc[i * 3 + 2] = track;
+      roadK[i] = k; litXZ.forEach(([lx, lz], q) => { roadG[q][i] = Math.exp(-((wx - lx) ** 2 + (wz - lz) ** 2) / 2.56); }); rc[i * 3 + 2] = track;
     }
+    // the warm pools under the lit lanterns are baked into the vertex colour (r, g): repainted when a lantern's factor changes (same formula as before, factor 1 = the old values)
+    const roadPaint = () => {
+      for (let i = 0; i < rp.count; i++) {
+        let g = 0; for (let q = 0; q < roadG.length; q++) g += roadF[q] * roadG[q][i];
+        const pl = Math.min(g, 1.4), cool = 1 - Math.min(1, pl), f = 1 + 0.9 * pl, k = roadK[i];
+        rc[i * 3] = k * f * (1.0 * Math.min(1, pl) + 0.85 * cool + 0.0); rc[i * 3 + 1] = k * f * (0.75 * Math.min(1, pl) + 0.9 * cool);
+      }
+    };
+    roadPaint(); LS.onAfter(() => { if (roadDirty) { roadDirty = false; roadPaint(); rg.attributes.color.needsUpdate = true; } });
     rg.setAttribute('color', new THREE.BufferAttribute(rc, 3)); rg.computeVertexNormals(); metricUV(rg, 'y'); }
   const roadMat = pbr('square_cobblestone', { tile: 0.6, standard: true, rough: true, roughness: 0.42, vertexColors: true, normalScale: 1.8 }).clone();
   roadMat.onBeforeCompile = (sh) => {
@@ -508,12 +518,14 @@ float rvn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh2(
     const reflI = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.25, 1.6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: streak, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.35, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), Math.max(1, nLit)); let nRef = 0;
     // faint light cone in the fog under every lit lantern: one instanced open cone, additive, soft edges (fresnel) and a fade toward the ground and toward the eye
     const coneM = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false,
-      uniforms: { uT: { value: 0 } },
-      vertexShader: 'varying float vH;varying vec3 vN;varying vec3 vV;void main(){vH=-position.y/3.;vec4 wp=modelMatrix*instanceMatrix*vec4(position,1.);vN=normalize(mat3(modelMatrix)*mat3(instanceMatrix)*normal);vV=cameraPosition-wp.xyz;gl_Position=projectionMatrix*viewMatrix*wp;}',
-      fragmentShader: 'uniform float uT;varying float vH;varying vec3 vN;varying vec3 vV;void main(){float dv=length(vV);float f=pow(abs(dot(normalize(vN),vV/dv)),1.6);float a=f*(1.-vH*.75)*smoothstep(.0,.12,vH)*smoothstep(.5,2.5,dv)*(1.-smoothstep(5.,14.,dv))*(.9+.1*sin(uT*7.+vH*3.));gl_FragColor=vec4(vec3(1.,.7,.36)*a*.075,1.);}' });
+      uniforms: { uT: { value: 0 }, uK: { value: new Float32Array(8).fill(1) } },   // uK: each lantern's factor (indexed by instance)
+      vertexShader: 'uniform float uK[8];varying float vK;varying float vH;varying vec3 vN;varying vec3 vV;void main(){vK=uK[gl_InstanceID];vH=-position.y/3.;vec4 wp=modelMatrix*instanceMatrix*vec4(position,1.);vN=normalize(mat3(modelMatrix)*mat3(instanceMatrix)*normal);vV=cameraPosition-wp.xyz;gl_Position=projectionMatrix*viewMatrix*wp;}',
+      fragmentShader: 'uniform float uT;varying float vK;varying float vH;varying vec3 vN;varying vec3 vV;void main(){float dv=length(vV);float f=pow(abs(dot(normalize(vN),vV/dv)),1.6);float a=f*(1.-vH*.75)*smoothstep(.0,.12,vH)*smoothstep(.5,2.5,dv)*(1.-smoothstep(5.,14.,dv))*(.9+.1*sin(uT*7.+vH*3.));gl_FragColor=vec4(vec3(1.,.7,.36)*a*.075*vK,1.);}' });
     const coneI = new THREE.InstancedMesh(new THREE.ConeGeometry(2.1, 3.0, 20, 1, true).translate(0, -1.5, 0), coneM, Math.max(1, nLit)); let nCone = 0;
     coneI.renderOrder = 3; coneI.onBeforeRender = () => { coneM.uniforms.uT.value = performance.now() / 1000; };
-    lanterns.forEach(([x, side, light], i) => {
+    const white = new THREE.Color(1, 1, 1), tmpC = new THREE.Color(), q0 = new THREE.Quaternion(), p0 = new THREE.Vector3(), s0 = new THREE.Vector3();
+    for (let i = 0; i < lanterns.length; i++) { glI.setColorAt(i, white); maI.setColorAt(i, white); }   // instance colour = the lamp factor (glass keeps 5 % when out)
+    lanterns.forEach(([x, side, light, lid], i) => {
       const wz = side > 0 ? Fz : LANE_Z + 0.75, out = side > 0 ? -0.55 : 0.55, y = 3.1;
       m4.compose(new THREE.Vector3(x, y, wz + out), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), side > 0 ? Math.PI : 0), new THREE.Vector3(1, 1, 1)); ironI.setMatrixAt(i, m4); glI.setMatrixAt(i, m4); maI.setMatrixAt(i, m4);
       SN.add(new THREE.CylinderGeometry(0.02, 0.125, 0.058, 4).rotateY(Math.PI / 4), x, y + 0.254, wz + out);
@@ -522,7 +534,14 @@ float rvn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh2(
       const lz = wz + out, dir = lz > -2.3 ? -1 : 1, rz = lz + dir * 0.85, ry = roadH(Math.min(1.25, Math.abs(rz + 2.3))) + 0.006;   // reflection streak lies on the road, long axis toward the road centre
       m4.compose(new THREE.Vector3(x, ry, rz), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1)); if (light) reflI.setMatrixAt(nRef++, m4);
       if (light) { m4.compose(new THREE.Vector3(x, y - 0.1, wz + out), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1)); coneI.setMatrixAt(nCone++, m4); }
-      if (light) { const l = new THREE.PointLight(0xffb060, 8, 12, 1.4); l.position.set(x, y - 0.1, wz + out); scene.add(l); lamps.push(l); }
+      if (light) { const l = new THREE.PointLight(0xffb060, 8, 12, 1.4); l.position.set(x, y - 0.1, wz + out); scene.add(l); lamps.push(l);
+        const ri = nRef - 1, ci = nCone - 1;   // this lantern's slot in the streak and cone instances (= its place among the lit ones)
+        LS.bindFn(LS.get(lid), (f) => {   // everything of this lantern follows one factor: glass, mantle, halo sprite, streak, cone, the PointLight (intensity only: the light stays), the baked pool
+          tmpC.setScalar(0.05 + 0.95 * f); glI.setColorAt(i, tmpC); glI.instanceColor.needsUpdate = true; tmpC.setScalar(f); maI.setColorAt(i, tmpC); maI.instanceColor.needsUpdate = true;
+          s.material.opacity = 0.65 * f;
+          const k = Math.max(f, 1e-3); reflI.setMatrixAt(ri, m4.compose(p0.set(x, ry, rz), q0, s0.set(k, 1, k))); reflI.instanceMatrix.needsUpdate = true;
+          coneM.uniforms.uK.value[ci] = f; l.intensity = 8 * f; roadF[ci] = f; roadDirty = true;
+        }); }
     });
     reflI.count = nRef; coneI.count = nCone; scene.add(coneI); ironI.layers.enable(2); glI.layers.enable(2); maI.layers.enable(2); scene.add(ironI, glI, maI, reflI); }
 

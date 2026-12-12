@@ -68,7 +68,7 @@ PARAMS = {
     'barrel': {'h': 0.9, 'hex': '#4a3420', 'tilt': 0.0},
     'sack': {'hex': '#6a5a3a', 's': 1.0},
     'post': {'h': 4.5, 'r': 0.05},
-    'lamp': {'pool': 7.0, 'lit': True, 'h': 3.2},
+    'lamp': {'pool': 7.0, 'lit': True, 'h': 3.2, 'light': 'steady'},
     'festoon': {'n': 5, 'sag': 0.5},
     'lanternString': {'n': 8, 'sag': 1.4, 'bunting': False},
     'cluster': {'kind': ''},
@@ -78,13 +78,14 @@ PARAMS = {
     'chestnut': {}, 'hay': {}, 'planks': {}, 'barrow': {}, 'npcStart': {}, 'npcPost': {},
 }
 COMMON = ('type', 'col', 'cover')
+LIGHT_STATES = ('steady', 'pulse', 'flicker', 'off')   # custom property `light` of a lamp / lantern (looks only: see detail_loop/lamp_states.md)
 # ---- v2 (lane kit) types: params per type; name -> default
 PARAMS.update({
     'lbarrel': {'tilt': False},
     'lcrate': {'up': False},
     'handcart': {},
     'litterLane': {'kind': 'cluster', 'jit': False, 'dir': 1.0},
-    'lantern': {'lit': True},
+    'lantern': {'lit': True, 'light': 'steady'},
     'washLine': {'phase': 0.0},
     'stranger': {}, 'passerby': {}, 'stash': {},
 })
