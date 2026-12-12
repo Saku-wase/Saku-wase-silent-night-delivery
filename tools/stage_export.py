@@ -12,7 +12,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)) if '__file__' in globals() els
 if HERE is None or not os.path.exists(os.path.join(HERE, 'stage_common.py')):   # run from the GUI text editor
     HERE = os.path.join(os.path.dirname(bpy.data.filepath), '..', 'tools')
 sys.path.insert(0, HERE)
-from stage_common import ROOT, script_args, parse, from_bl, TYPES, REQUIRED, PARAMS, registry, refs
+from stage_common import ROOT, script_args, parse, from_bl, TYPES, REQUIRED, PARAMS, registry, refs, chunk_of as _chunk_of, ANCHOR_X
 from stage_proxy import proxy_mesh
 import stage_json
 
@@ -38,7 +38,7 @@ def need_open(blend):
     bpy.ops.wm.open_mainfile(filepath=blend)
 
 
-PROXY_TYPES = set('stall cart crate barrel sack post chestnut hay planks cluster lamp hideBarrel lbarrel lcrate handcart litterLane lantern stranger stash litter'.split())
+PROXY_TYPES = set('stall cart crate barrel sack post chestnut hay planks cluster lamp hideBarrel lbarrel lcrate handcart litterLane lantern stranger stash litter trough signPost pillarBox cab dray'.split())
 
 
 def refresh_proxies():
@@ -74,7 +74,7 @@ def custom(o, allowed):
 
 
 def check_keys(o, t):
-    allowed = set(PARAMS.get(t, {})) | {'type', 'col', 'cover'}
+    allowed = set(PARAMS.get(t, {})) | {'type', 'col', 'cover', 'chunk'}
     if t in ('crate', 'stall') or t not in ('building',):
         pass
     for k in o.keys():
@@ -340,15 +340,14 @@ def prop_v2(o, t, cfg):
     return d
 
 
-def chunk_of(cfg, z):
-    """chunk of an item (kit chunk, several chunks): by z, the rectangles of the registry; the stage builds each chunk from its own items"""
-    ch = cfg.get('chunks')
-    if not ch or len(ch) < 2:
-        return None
-    for n, r in ch.items():
-        if r['z0'] <= z < r['z1']:
-            return n
-    return list(ch)[-1]
+def chunk_of(cfg, z, o=None):
+    """chunk of an item (kit chunk, several chunks): the custom property `chunk` of the object if it has one (membership that differs from the z rule, e.g. the road's pillar box
+    is built in road2), else by z, the rectangles of the registry; the stage builds each chunk from its own items"""
+    if o is not None and 'chunk' in o.keys():
+        if not cfg.get('chunks') or str(o['chunk']) not in cfg['chunks']:
+            err('%s: chunk "%s" is not a chunk of this area' % (o.name, o['chunk']))
+        return str(o['chunk'])
+    return _chunk_of(cfg, z)
 
 
 def constable_ok(pts):
@@ -390,31 +389,31 @@ def export_v2(name, cfg):
             err('%s: type "%s" is not allowed in %s (allowed: %s)' % (o.name, t, name, ', '.join(sorted(allowed)))); continue
         if t in PROPS:
             J['props'].append(prop_v2(o, t, cfg))
-        elif t in ('cluster', 'litter'):
+        elif t in ('cluster', 'litter', 'trough', 'signPost', 'pillarBox', 'cab', 'post'):
             d = prop_of(o)
             if d:
-                if t == 'litter':
+                if t in ('litter', 'pillarBox', 'cab'):
                     if abs(((d['ry'] + 180) % 360) - 180) > 0.01:
-                        warn('%s: rotation is ignored for litter' % o.name)
+                        warn('%s: rotation is ignored for %s' % (o.name, t))
                     d['ry'] = 0
                 d['y'] = 0
-                ch = chunk_of(cfg, d['z'])
+                ch = chunk_of(cfg, d['z'], o)
                 if ch:
                     d['chunk'] = ch
                 J['props'].append(d)
         elif t == 'lamp':
             check_keys(o, t); x, y, z, ry = pose(o)
             d = {'id': o.name, 'x': x, 'z': z, 'p': params_of(o, t)}
-            if chunk_of(cfg, z):
-                d['chunk'] = chunk_of(cfg, z)
+            if chunk_of(cfg, z, o):
+                d['chunk'] = chunk_of(cfg, z, o)
             J['lamps'].append(d)
-        elif t == 'laundry':
+        elif t in ('laundry', 'festoon'):
             check_keys(o, t); pts = curve_pts(o)
             if len(pts) != 2:
                 err('%s: a string needs exactly 2 points' % o.name); continue
             d = {'id': o.name, 'type': t, 'a': list(pts[0]), 'b': list(pts[1]), 'p': params_of(o, t)}
-            if chunk_of(cfg, pts[0][2]):
-                d['chunk'] = chunk_of(cfg, pts[0][2])
+            if chunk_of(cfg, pts[0][2], o):
+                d['chunk'] = chunk_of(cfg, pts[0][2], o)
             J['strings'].append(d)
         elif t == 'hideBarrel':
             check_keys(o, t); x, y, z, ry = pose(o)
@@ -439,6 +438,11 @@ def export_v2(name, cfg):
             if len(pts) != 2:
                 err('%s: the passer-by path needs exactly 2 points (from, to)' % o.name); continue
             J['paths']['passerby'] = {'pts': [[q[0], q[2]] for q in pts], 'closed': False, 'p': {}}
+        elif t == 'dray':   # the overturned dray: only its z is data (x and the width are the road's)
+            check_keys(o, t); x, y, z, ry = pose(o, 'npc')
+            if abs(x - ANCHOR_X['dray']) > 0.01:
+                warn('%s: x is fixed to the road (%g); only z is exported' % (o.name, ANCHOR_X['dray']))
+            J['anchors']['dray'] = {'z': z}
         elif t == 'stash':
             check_keys(o, t); x, y, z, ry = pose(o, 'npc'); J['anchors']['stash'] = {'x': x, 'z': z}
         else:

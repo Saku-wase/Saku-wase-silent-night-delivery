@@ -129,5 +129,46 @@
       "tutSpot3",
       "constable"
     ]
+  },
+  "road": {
+    "blend": "stage/road.blend",
+    "json": "src/stage/road.json",
+    "kit": "chunk",
+    "version": 2,
+    "bounds": {
+      "x0": -34.5,
+      "x1": -21.3,
+      "z0": -57,
+      "z1": 26
+    },
+    "chunks": {
+      "road1": {
+        "z0": -999,
+        "z1": -33
+      },
+      "road2": {
+        "z0": -33,
+        "z1": -9
+      },
+      "road3": {
+        "z0": -9,
+        "z1": 999
+      }
+    },
+    "required": [
+      "anchor.dray"
+    ],
+    "types": [
+      "trough",
+      "signPost",
+      "pillarBox",
+      "cab",
+      "post",
+      "litter",
+      "cluster",
+      "lamp",
+      "festoon",
+      "dray"
+    ]
   }
 }

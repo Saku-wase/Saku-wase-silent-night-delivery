@@ -5,7 +5,7 @@ import sys
 import numpy as np
 from PIL import Image
 d, a, b = sys.argv[1:4]
-VIEWS = {'lane': ['ln_west', 'ln_mid', 'ln_east', 'ln_end'], 'alley': ['al_in', 'al_mid', 'al_bend', 'al_back']}
+VIEWS = {'lane': ['ln_west', 'ln_mid', 'ln_east', 'ln_end'], 'alley': ['al_in', 'al_mid', 'al_bend', 'al_back'], 'road': ['rd_dray', 'rd_mid', 'rd_mouth', 'rd_cabs']}
 views = VIEWS.get(sys.argv[4] if len(sys.argv) > 4 else '', ['mk_south', 'mk_nw', 'mk_east', 'mk_north'])
 for v in views:
     A = np.asarray(Image.open(f'{d}/{a}_{v}.png').convert('RGB')).astype(int)

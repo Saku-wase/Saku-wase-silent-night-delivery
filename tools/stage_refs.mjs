@@ -32,6 +32,13 @@ export function buildRefs() {
       points: { 'ref.alley_in': { x: C.ALLEY_X, z: -49.2 } },
     };
   }
+  if (registry.road) {
+    const b = registry.road.bounds, R = C.ROAD;
+    out.areas.road = {
+      outlines: { 'ref.road': rect(R.w0, R.e1, b.z0, b.z1), 'ref.carriageway': rect(R.w1, R.e0, b.z0, b.z1), 'ref.house2': rect(-46.5, -34.5, -8.5, 13.5), 'ref.dray_span': rect(R.w0, R.e1, -51.5, -48.5) },
+      points: { 'ref.house2_door': { x: -34.4, z: 4 } },
+    };
+  }
   return JSON.parse(JSON.stringify(out), (k, v) => typeof v === 'number' ? r4(v) : v);
 }
 export function buildRules() {

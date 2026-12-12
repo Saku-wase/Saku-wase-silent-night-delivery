@@ -16,7 +16,7 @@ export const DEFAULTS = {
   crate: { s: 0.6, hex: '#6a5438' }, barrel: { h: 0.9, hex: '#4a3420', tilt: 0 }, sack: { hex: '#6a5a3a', s: 1 }, post: { h: 4.5, r: 0.05 },
   lamp: { pool: 7, lit: true, h: 3.2 },
   litter: { r: 3, n: 12, seed: 1 }, laundry: { seed: 1 }, constable: { scan0: 2.2, scanN: 2.6, vN: 2.0, v: 2.6, sway: 0.15 },
-  lbarrel: { tilt: false }, lcrate: { up: false }, handcart: {}, litterLane: { kind: 'cluster', jit: false, dir: 1 }, lantern: { side: 1, lit: true }, festoon: { n: 5, sag: 0.5 }, lanternString: { n: 8, sag: 1.4, bunting: false }, cluster: { kind: '' },
+  lbarrel: { tilt: false }, lcrate: { up: false }, handcart: {}, litterLane: { kind: 'cluster', jit: false, dir: 1 }, lantern: { side: 1, lit: true }, signPost: { idx: 0, w: 0.9, h: 0.28, y: 2.3 }, festoon: { n: 5, sag: 0.5 }, lanternString: { n: 8, sag: 1.4, bunting: false }, cluster: { kind: '' },
 };
 const P_ = it => ({ ...(DEFAULTS[it.type] || {}), ...(it.p || {}) });
 // default local collider per type (null = none); p = params with defaults, it = the item
@@ -37,6 +37,8 @@ export const TYPES = {
   lcrate: p => [-0.25, 0.25, -0.2, 0.2, p.up ? 0.8 : 0.4],
   handcart: () => [-0.8, 1.8, -0.45, 0.45, 0.9],
   litterLane: () => null, lantern: () => null, litter: () => null,   // alley litter is ground scatter
+  // road (v2) props: the default boxes equal most legacy solids; the others carry an explicit `col`
+  trough: () => [-1.1, 1.1, -0.5, 0.5, 0.9], signPost: () => [-0.1, 0.1, -0.1, 0.1, 3], pillarBox: () => [-0.4, 0.4, -0.5, 0.5, 1.7], cab: () => [-1.2, 1.2, -3.6, 1.6, 1.8],
   cluster: () => null,   // handled in colliderOf: the world union of the parts' own default boxes
 };
 const FRONT = { S: [0, 1], E: [1, 0], N: [0, -1], W: [-1, 0] };

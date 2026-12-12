@@ -5,7 +5,7 @@ import { Chunk, Frame, makeMats, facade, windowAt, doorAt, wreathAt, signTexture
 import * as SN from './snow.js';
 import * as D from './stagedeco.js';
 import { VIEW } from './drunkview.js';
-import { MARKET as MK, ALLEY as AL } from './stagedata.js';
+import { MARKET as MK, ALLEY as AL, ROADA as RD } from './stagedata.js';
 import { R, hex, DEFAULTS } from './stagerules.js';
 
 export const TUT_START = MK.TUT_START;           // under the station canopy, looking south-west (data: stage/market.blend -> src/stage/market.json)
@@ -20,7 +20,7 @@ export const BARREL = { x: AL.tutorial.barrel.x, z: AL.tutorial.barrel.z, r: AL.
 export const DRUNK_WANDER = { ...MK.DRUNK_WANDER, half: VIEW.half, range: VIEW.range };   // view cone: opening_v3.md; the path itself comes from path.drunk_wander in the .blend
 export const DRUNK_POST = { ...MK.DRUNK_POST, half: DRUNK_WANDER.half, range: DRUNK_WANDER.range };   // (start heading; the drunk spawns at pts[0])
 export const MARKET_COVERS = MK.covers;   // low cover for the crouching test (box + height): derived from the props flagged cover:true in the layout data (src/stagerules.js)
-export const DRAY = { x: -28, z: -49.6, hint: 8, x0: -34.5, x1: -21.3 };          // the overturned brewer's dray that shuts the main road (z -50.15..-49.05 collider); the way south is square -> alley -> bend
+export const DRAY = { x: -28, z: RD.anchors.dray.z, hint: 8, x0: -34.5, x1: -21.3 };   // the overturned brewer's dray that shuts the main road (collider z +-0.55 about DRAY.z); the way south is square -> alley -> bend. z is data: anchor.dray in stage/road.blend (x and the width stay the road's)
 export const MOUTH = { x: AL.npc.tutSpot3.x, z: AL.npc.tutSpot3.z };       // where the alley opens on the main road (data: npc.tut_spot3 in stage/alley.blend)
 export const ALLEY_SPOT2 = { x: AL.npc.tutSpot2.x, z: AL.npc.tutSpot2.z, yaw: R(AL.npc.tutSpot2.yaw) };   // tutorial step 2 start (data: npc.tut_spot2)
 export const CONSTABLE = { pts: AL.paths.constable.pts, ...DEFAULTS.constable, ...(AL.paths.constable.p || {}) };   // the alley patrol (data: path.constable + its params; the mode machine stays in tutorial.js)
@@ -82,6 +82,10 @@ export function buildStage(scene, colliders, interact) {
       case 'planks': for (let k = 0; k < 5; k++) { const g = new THREE.BoxGeometry(1.6, 0.05, 0.16); g.rotateY(0.6 + k * 0.5 + ry); const ox = k * 0.5, oz = k * 0.3; g.translate(x + ox * Math.cos(ry) + oz * Math.sin(ry), 0.03 + (k % 2) * 0.04, z - ox * Math.sin(ry) + oz * Math.cos(ry)); c.put('vc', g, 0x4a3a28); } break;
       case 'litter': P.litter(c, x, z, p.r, p.n, p.seed); break;
       case 'cluster': (it.parts || []).forEach(q => buildProp(c, q)); break;
+      case 'trough': P.trough(c, x, z, ry); break;
+      case 'signPost': P.signPost(c, x, z, p.idx, ry, p.w, p.h, p.y); break;
+      case 'pillarBox': P.pillarBox(c, x, z); break;
+      case 'cab': cab(c, x, z); break;
       default: console.warn('stage: unknown prop type', it.type);
     }
   };
@@ -90,6 +94,12 @@ export function buildStage(scene, colliders, interact) {
     AL.inChunk(AL.props, name).forEach((it) => { buildProp(c, it); if (it._col) c.colliders.push({ ...it._col }); });
     AL.inChunk(AL.strings, name).filter(q => q.type === 'laundry').forEach((q) => D.laundry(c, q.a[0], q.a[2], q.b[0], q.b[2], q.a[1], (q.p && q.p.seed) || 1));
     AL.inChunk(AL.lamps, name).forEach((l) => lampAt(c, l.x, l.z, { ...(l.p || {}) }));
+  };
+  // the main road's layout data (stage/road.blend -> src/stage/road.json) for one chunk: props (colliders derived), the festoon, lamps (lampAt pushes the collider and the light point)
+  const roadProps = (c, name) => {
+    RD.inChunk(RD.props, name).forEach((it) => { buildProp(c, it); if (it._col) c.colliders.push({ ...it._col }); });
+    RD.inChunk(RD.strings, name).filter(q => q.type === 'festoon').forEach((q) => { const p = { ...DEFAULTS.festoon, ...q.p }; P.festoon(c, q.a[0], q.a[2], q.b[0], q.b[2], q.a[1], p.n, p.sag); });
+    RD.inChunk(RD.lamps, name).forEach((l) => lampAt(c, l.x, l.z, { ...(l.p || {}) }));
   };
   // tutorial-prop positions the facades must leave free are handled by layout; here are the lamps / props of each zone
   const AX = ALLEY_X;
@@ -208,9 +218,7 @@ export function buildStage(scene, colliders, interact) {
     roadStrip(c, -57, -33); viaduct(c, -57, -33);
     const FE = Frame(c, -34.5, -33, 1, 0); facade(c, FE, 19, 12, { brick: 'brick', seed: 31, tone: 0.8, doors: [[7, 0x1c2a22, 0], [14.5, 0x3a1416, 1]], lit: 0.25, boards: 0.25, chimneys: 2, spacing: 2.6, shops: [[7, 3.0, 2, 0x7a2a22, 0xc8b890], [14.5, 3.0, 11, 0x2a4a2a, 0xc8c0a0], [2.5, 2.6, 8, 0x8a6a2a, 0xd8c8a0, false]] });
     c.solid(-53, -52, -34.5, -33);
-    lampAt(c, -33.6, -53.4, { pool: 7 }); lampAt(c, -25.4, -44, { pool: 7 }); P.trough(c, -33.3, -56.2, Math.PI / 2); c.solid(-33.8, -57.4, -32.8, -55.0, 0.9);
-    P.festoon(c, -34.3, -41, -25.4, -41.5, 5.2, 6, 0.9);
-    P.crate(c, -23.4, -52, 0.6, 0.2); P.crate(c, -23.1, -51.3, 0.5, -0.1); c.solid(-23.8, -52.4, -22.7, -50.8, 1);
+    roadProps(c, 'road1');   // data: stage/road.blend (trough, crates + colliders, festoon, 2 lamps); the dray's z is anchor.dray
     SN.drift(19, 0.3, 0.06, -34.45, 0.12, -42.5, { ry: Math.PI / 2 });
     dray(c);
     done(c);
@@ -222,10 +230,7 @@ export function buildStage(scene, colliders, interact) {
     roadStrip(c, -33, -9); viaduct(c, -33, -10.3);
     const FE = Frame(c, -34.5, -13, 1, 0); facade(c, FE, 20, 12, { brick: 'brick', seed: 32, tone: 0.85, doors: [[6.5, 0x2a1c14, 0], [13.5, 0x1a1a18, 0]], lit: 0.28, boards: 0.2, chimneys: 2, spacing: 2.6, shops: [[6.5, 3.0, 6, 0x20405a, 0xc8c0a0], [13.5, 3.0, 4, 0x4a2a3a, 0xb8a888], [19, 2.4, 3, 0x2a5a3a, 0xc8c0a0, false]] });
     c.solid(-53, -33, -34.5, -13);
-    lampAt(c, -33.6, -28, { pool: 7 }); lampAt(c, -25.4, -17, { pool: 7 }); lampAt(c, -25.4, -9.5, { pool: 6, lit: false });
-    P.signPost(c, -33.1, -13.4, 12, Math.PI, 0.9, 0.24, 2.6); c.solid(-33.2, -13.5, -33.0, -13.3, 3);
-    P.pillarBox(c, -33.7, -7.4); c.solid(-34.1, -7.9, -33.3, -6.9, 1.7);
-    P.barrel(c, -22.4, -22); P.crate(c, -22.3, -21.2, 0.55, 0.2); c.solid(-22.8, -22.5, -21.7, -20.8, 1);
+    roadProps(c, 'road2');   // data: stage/road.blend (3 lamps, sign post, pillar box, barrel + crate cluster)
     SN.drift(20, 0.3, 0.06, -34.45, 0.12, -23, { ry: Math.PI / 2 });
     done(c);
   }
@@ -251,16 +256,11 @@ export function buildStage(scene, colliders, interact) {
     ce.solid(-35, 25, -16.8, 29); ce.solid(-21.4, 10, -16.8, 29);
     done(ce);
     // cab rank on the east side of the carriageway
-    for (const [cz, hx] of [[16.6, 0], [11.0, 0.15]]) { cab(c, -26.7 + hx, cz); c.solid(-27.9, cz - 3.6, -25.5, cz + 1.6, 1.8); }
-    P.post(c, -25.3, 13.5, 1.0, 0.06); c.solid(-25.5, 13.3, -25.1, 13.7, 1);
-    P.signPost(c, -25.3, 8.6, 13, Math.PI, 0.9, 0.24, 2.4); c.solid(-25.4, 8.5, -25.2, 8.7, 3);
-    P.trough(c, -27.0, 22.4, 0); c.solid(-28.1, 21.9, -25.9, 22.9, 0.9);
-    P.litter(c, -27, 14, 3, 16, 9);
+    roadProps(c, 'road3');   // data: stage/road.blend (cab rank, post, sign post, trough, litter, 4 lamps)
     // cabbies' shelter against the viaduct
     c.box('vc', -23.4, 0, 14.2, -21.5, 2.6, 17.2, 0x1e3426); c.box('vc', -23.6, 2.6, 14.0, -21.3, 2.78, 17.4, 0x14181a); c.box('lampG', -23.45, 1.0, 15.0, -23.38, 1.7, 16.3, 0);
     c.solid(-23.6, 14.0, -21.3, 17.4, 2.8);
     SN.slab(1.9, 3.4, -22.45, 2.82, 15.7, { pad: true, h: 0.03 });
-    lampAt(c, -33.6, 0.5, { pool: 7 }); lampAt(c, -25.4, 7.5, { pool: 7 }); lampAt(c, -33.6, 17, { pool: 7 }); lampAt(c, -25.4, 21.5, { pool: 7 });
     SN.drift(22, 0.3, 0.06, -34.45, 0.12, 2.5, { ry: Math.PI / 2 });
     done(c);
   }

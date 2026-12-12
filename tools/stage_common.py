@@ -39,6 +39,17 @@ def refs():
         return json.load(f)
 
 
+def chunk_of(cfg, z):
+    """chunk of an item by z (kit chunk with several chunks: the registry rectangles); None when the area has one chunk or none"""
+    ch = cfg.get('chunks')
+    if not ch or len(ch) < 2:
+        return None
+    for n, r in ch.items():
+        if r['z0'] <= z < r['z1']:
+            return n
+    return list(ch)[-1]
+
+
 def to_bl(x, y, z):      # three (x, y up, z south) -> Blender
     return (x, -z, y)
 
@@ -47,7 +58,7 @@ def from_bl(v):          # Blender -> three (x, y, z)
     return (v[0], v[2], -v[1])
 
 
-TYPES = 'building stall cart crate barrel sack post chestnut hay planks cluster lamp festoon lanternString barrow hideBarrel npcStart npcPost path litter'.split()
+TYPES = 'building stall cart crate barrel sack post chestnut hay planks cluster lamp festoon lanternString barrow hideBarrel npcStart npcPost path litter trough signPost pillarBox cab'.split()
 REQUIRED = ['tut.barrow', 'npc.tut_start', 'npc.drunk_post', 'path.drunk_wander']   # (tut.barrel moved to alley.blend)
 # params per type: name -> default (None = no default / list)
 PARAMS = {
@@ -84,3 +95,9 @@ PARAMS.update({
     'constable': {'scan0': 2.2, 'scanN': 2.6, 'vN': 2.0, 'v': 2.6, 'sway': 0.15},
     'tutSpot2': {}, 'tutSpot3': {},
 })
+# ---- road (chunk kit, v2): trough / sign post / pillar box / cab props, the overturned dray (anchor: only its z is data)
+PARAMS.update({
+    'trough': {}, 'pillarBox': {}, 'cab': {}, 'dray': {},
+    'signPost': {'idx': 0, 'w': 0.9, 'h': 0.28, 'y': 2.3},
+})
+ANCHOR_X = {'dray': -28.0}   # an anchor that exports only z keeps this x (DRAY.x)

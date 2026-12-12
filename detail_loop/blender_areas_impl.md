@@ -102,3 +102,45 @@ Notes: a failed export of the constable shape (a point moved off the straight li
 - road and station (design steps 4 and 5).
 - The constable's speeds, pauses and sway are read from `path.constable`'s parameters (defaults in `src/stagerules.js`); the Blender curve has no custom properties for them until someone adds `scan0 scanN vN v sway` by hand (the exporter accepts them).
 - Litter and laundry draw from the stage's own hash streams (no global `rnd`), so no `rndRegion` was needed here: the seed after the build is unchanged.
+
+---
+
+# Step 4: the `road` area
+
+Implements design step 4 (`road`: main road z -57..26, house 2 frontage, the overturned dray). Branch `claude/blender-road`, base origin/main 6b2df44 (G + lane + alley merged). Station is not done.
+
+## What was built
+
+| Piece | File |
+|---|---|
+| Registry entry (`kit chunk`, v2, bounds x -34.5..-21.3 z -57..26, chunks road1 z < -33 / road2 / road3 z >= -9, required `anchor.dray`) | `tools/stage_areas.json` |
+| Legacy table -> JSON with self-check (every derived collider equals the legacy `c.solid` within 1e-9, no cover) | `tools/legacy/road.mjs` -> `src/stage/road.json` |
+| Data: 2 troughs, 2 sign posts, pillar box, 2 cabs, post, litter, 2 clusters (`r01`, `r02`), 9 lamps `lamp.r01..r09`, festoon `str.festoon.r01`, `anchors.dray {z}` | `src/stage/road.json` (v2) |
+| New types `trough signPost pillarBox cab` (default boxes; `col` only where the legacy solid differs: trough r01 turned 90 deg, cab 2, post) | `src/stagerules.js`, `tools/stage_common.py`, `stage_proxy.py` |
+| Game wiring | `src/stage.js`: `buildProp` gained the 4 types, `roadProps(c, chunk)` builds props + derived colliders, festoon and lamps for road1/2/3; `DRAY.z` = `anchor.dray` (x, width, hint stay code); `dray()`, `cab()`, roadStrip, viaduct, house 2 facade, shelter stay code. `src/stagedata.js`: `ROADA` |
+| Blender side | bootstrap v2 (chunk custom prop where it differs from the z rule, anchor x default), exporter (new types, festoon, `anchor.dray` z only, custom prop `chunk` override: the pillar box is built in road2 although z -7.4), `stage_json.py` (empty `npc`/`paths` omitted), `stage_refs.mjs` (road outlines), `stage_lint.mjs` (dray z range, nothing in the dray band, off-road items) |
+| Tests | `stage_rules_test.mjs` (road), `stage_roundtrip_road.cjs`, `stage_roundtrip_test.sh road`, `stage_shots.cjs --views road`, `stage_pixdiff.py ... road` |
+| Docs | `stage/README.md` (road.blend section, plain Japanese) |
+
+## NPCs and routes
+
+There are none on the road at origin/main. The "second constable" `WATCH` was unused and deleted in step G; step 3 of the tutorial has no watchman. So `road.json` has no `npc` / `paths`; the only constable data is `path.constable` in alley.json (patrol trace below covers it). The road has no constable trace to take.
+
+## Results (swiftshader, q=medium, baseline = origin/main 6b2df44 in a second worktree)
+
+| # | Test | Result |
+|---|---|---|
+| 1 | `npx vite build` | 0 errors |
+| 2 | Layout equality (`--chunks market,stn,alleyN,alleyS,road1,road2,road3,roadEnd --scene lane`): 302 meshes, **0 unmatched of 247 878 triangles**, colliders 290/290, 19 lamps in order, lampPos, 23 lights, 40 interact boxes, covers, spots, stranger, stash, **rnd seed 339365543 equal**, programs 556, 0 errors | PASS |
+| 2b | Pixel diff, 4 road views 960x540. Noise band baseline vs baseline 2.9 / 7.3 / 8.8 / 5.7 %. Branch vs baseline 2.1 / 5.1 / 5.5 / 7.2 %, vs second baseline 2.1 / 6.2 / 5.6 / 7.1 % | inside the band |
+| 3 | Market, lane, alley unchanged (`market.json`, `lane.json`, `alley.json` and their .blends untouched; their chunks are part of test 2; `stage:check` exports all four and matches) | PASS |
+| 4 | Programs 556 in ready / openingStart / play / playViews / pause / roof / inside (plain and `tut`). `op2_perf.cjs medium`: outside max 442 calls, inside kitchen 394; `tut`: kitchen 395 | PASS |
+| 5 | `drunk_test.mjs` ALL PASS; `tut_train_test.cjs` ALL PASS; `markers_test.cjs` 0 fails; `op2_t7.cjs` and `tut`: skip == natural end, 0 mismatches; `stage_patrol_trace.cjs` (alley constable): 2455 frames, max difference 0, spots equal | PASS |
+| 5b | `road_block.cjs` (port edited): FLOOD verdicts and all lines identical to the baseline run (the road stays shut, the alley route is open) | PASS |
+| 6 | Round trip (`tools/stage_roundtrip_test.sh road PORT`): `prop.trough.r01` +2 m in x, `anchor.dray` z -49.6 -> -47.6. Trough collider (-31.8..-30.8, -57.4..-55, h 0.9) exists, old one gone, a ray hits it at the new spot only, the player walking south along x -31.3 stops at z -57.67. Dray wall collider z -48.15..-47.05 and the 4 cask colliders follow, old ones gone, a ray hits the top rail (y 2.02) only at the new z, the player on x -30 passes the old barrier and stops at z -48.41. Seed equal, programs 556, 0 errors. JSON restored by the script | PASS |
+| 7 | `npm run stage:check` (check + lint + `export --check` for 4 areas), `npm run stage:test` | PASS |
+
+## Notes
+
+- The container restarted mid-run; the servers and the long tests were re-run. `walk` trials of `road_block.cjs` do not move the player in this headless setup (also at the baseline, equal output); the flood fill is the real reachability test.
+- Not done: station (step 5).

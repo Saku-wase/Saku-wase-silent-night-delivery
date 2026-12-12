@@ -97,5 +97,17 @@ ok(M.strings.filter(s => s.type === 'festoon').length === 4 && M.strings.filter(
   // a cluster moved 2 m south (the round trip) moves its collider
   const mv = deriveArea({ ...AJ, props: AJ.props.map(q => q.id === 'prop.cluster.a02' ? { ...q, z: q.z + 2 } : q) }, {}); ok(findBox(mv.propColliders, S(-53.95, -39.65, -53, -38.0, 1.2)) && !findBox(mv.propColliders, solids[1]), 'alley: moving a02 +2 m moves its collider');
 }
+// ---- road (v2): legacy literals of src/stage.js road1 / road2 / road3 at origin/main 6b2df44
+{
+  const RJ = JSON.parse(fs.readFileSync(new URL('../src/stage/road.json', import.meta.url))), A = deriveArea(RJ, {});
+  const solids = [S(-33.8, -57.4, -32.8, -55.0, 0.9), S(-23.8, -52.4, -22.7, -50.8, 1), S(-33.2, -13.5, -33.0, -13.3, 3), S(-34.1, -7.9, -33.3, -6.9, 1.7), S(-22.8, -22.5, -21.7, -20.8, 1),
+    S(-27.9, 13.0, -25.5, 18.2, 1.8), S(-27.9, 7.4, -25.5, 12.6, 1.8), S(-25.5, 13.3, -25.1, 13.7, 1), S(-25.4, 8.5, -25.2, 8.7, 3), S(-28.1, 21.9, -25.9, 22.9, 0.9)];
+  ok(A.propColliders.length === 10 && A.covers.length === 0, 'road: 10 prop colliders, no cover');
+  solids.forEach((b, i) => ok(findBox(A.propColliders, b), 'road collider ' + i));
+  ok(A.lamps.length === 9 && A.lamps.filter(l => !l.p || l.p.lit !== false).length === 8, 'road: 9 lamps, 8 lit');
+  ok(A.inChunk(A.props, 'road1').length === 2 && A.inChunk(A.props, 'road2').length === 3 && A.inChunk(A.props, 'road3').length === 6 && A.inChunk(A.lamps, 'road1').length === 2 && A.inChunk(A.lamps, 'road2').length === 3 && A.inChunk(A.lamps, 'road3').length === 4, 'road: chunk split (the pillar box is road2)');
+  near(A.anchors.dray.z, -49.6, 'dray z'); const mv = deriveArea({ ...RJ, props: RJ.props.map(q => q.id === 'prop.trough.r01' ? { ...q, x: q.x + 2 } : q) }, {});
+  ok(findBox(mv.propColliders, S(-31.8, -57.4, -30.8, -55.0, 0.9)) && !findBox(mv.propColliders, solids[0]), 'road: moving the trough +2 m in x moves its collider');
+}
 console.log(fails ? `stage_rules_test: ${fails} FAIL` : 'stage_rules_test: all PASS');
 process.exit(fails ? 1 : 0);
