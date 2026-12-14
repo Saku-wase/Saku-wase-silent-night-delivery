@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { deriveMarket, deriveArea, TYPES } from '../src/stagerules.js';
 import { buildRefs, buildRules, registry } from './stage_refs.mjs';
+import { LIGHT_STATES } from '../src/lampcode.js';
 const root = new URL('..', import.meta.url).pathname;
 const errs = [], summary = [];
 const err = (a, m) => errs.push(`[${a}] ${m}`);
@@ -21,6 +22,8 @@ for (const [name, cfg] of Object.entries(registry)) {
   const all = [...(J.buildings || []), ...(J.props || []), ...(J.lamps || []), ...(J.strings || [])].map(x => x.id);
   if (cfg.chunks) for (const x of [...(J.props || []), ...(J.lamps || []), ...(J.strings || [])]) if (Object.keys(cfg.chunks).length > 1 && !(x.chunk in cfg.chunks)) err(name, `${x.id} has no valid chunk`);
   if (new Set(all).size !== all.length) err(name, 'duplicate ids');
+  // lamp look (custom property `light`): every lamp and lantern carries one of the four states
+  for (const l of [...(J.lamps || []), ...(J.props || []).filter(p => p.type === 'lantern')]) { const v = l.p && l.p.light; if (!LIGHT_STATES.includes(v)) err(name, `${l.id}: light must be one of ${LIGHT_STATES.join(' / ')} (is ${JSON.stringify(v)})`); }
   if (cfg.version === 1) {
     if (J.tutorial.barrow.id !== 'tut.barrow') err(name, 'tut.barrow missing');
     if (J.tutorial.barrel) err(name, 'tut.barrel belongs to alley.json now');

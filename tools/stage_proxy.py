@@ -10,6 +10,7 @@ COLORS = {   # viewport colour by type (Solid shading "Object")
     'building': (0.45, 0.45, 0.47, 1), 'cover': (1.0, 0.5, 0.1, 1),
     'lbarrel': (0.75, 0.62, 0.38, 1), 'lcrate': (0.75, 0.62, 0.38, 1), 'handcart': (0.45, 0.28, 0.14, 1), 'litterLane': (0.5, 0.35, 0.2, 1),
     'lantern': (1.0, 0.85, 0.2, 1), 'unlit': (0.45, 0.4, 0.2, 1), 'stranger': (0.2, 0.8, 0.3, 1), 'stash': (0.6, 0.3, 0.8, 1),
+    'trough': (0.5, 0.5, 0.45, 1), 'signPost': (0.5, 0.5, 0.5, 1), 'pillarBox': (0.7, 0.1, 0.1, 1), 'cab': (0.3, 0.25, 0.2, 1), 'dray': (0.6, 0.3, 0.8, 1),
     'litter': (0.5, 0.35, 0.2, 1), 'tutSpot2': (0.2, 0.8, 0.3, 1), 'tutSpot3': (0.2, 0.8, 0.3, 1),
 }
 
@@ -92,6 +93,17 @@ def build(t, p, col=None):
         key = 'npc'; m.box(-0.25, 0.25, -0.15, 0.15, 0, 1.95); m.wedge(-0.15, 0.9, 1.1)
     elif t == 'stash':
         key = 'stash'; m.box(-0.8, 1.8, -0.4, 0.4, 0, 0.1); m.cyl(0.05, 4.4, 5, 0, 0, 0)
+    elif t == 'trough':
+        key = 'trough'; m.box(-1.0, 1.0, -0.35, 0.35, 0, 0.8); m.wedge(-0.35, 0, 0.1)
+    elif t == 'signPost':
+        w = float(p.get('w', 0.9)); h = float(p.get('h', 0.28)); y = float(p.get('y', 2.3)); key = 'signPost.%g.%g.%g' % (w, h, y)
+        m.cyl(0.04, y + h + 0.1, 6); m.box(-w / 2, w / 2, -0.04, 0.04, y, y + h)
+    elif t == 'pillarBox':
+        key = 'pillarBox'; m.cyl(0.3, 1.6, 10)
+    elif t == 'cab':   # the cab (x +-0.9, z -1.1..+0.9 behind) and the horse towards -z (Blender +Y)
+        key = 'cab'; m.box(-0.9, 0.9, -1.1, 1.0, 0, 2.3); m.box(-0.3, 0.3, 1.0, 4.5, 0, 2.3)
+    elif t == 'dray':   # the whole road, wall to wall, collider 3 m high (z +-0.55)
+        key = 'dray'; m.box(-6.5, 6.5, -0.55, 0.55, 0, 3.0)
     elif t == 'cluster':
         b = col
         key = 'cluster.' + ','.join('%g' % v for v in b)

@@ -47,6 +47,15 @@ if (A.alley) {
   for (const [n, q] of [['tut_spot2', sp.tutSpot2], ['tut_spot3', sp.tutSpot3]]) for (const k of cols) if (inside(k, q.x, q.z, 0.35)) errs.push(`npc.${n} (${q.x}, ${q.z}) is covered by a collider of alley`);
   for (const k of cols) if (inside(k, br.x, br.z, br.r)) errs.push(`tut.barrel is inside a collider of alley (${k.x0}..${k.x1}, ${k.z0}..${k.z1})`);
 }
+// road specifics: the overturned dray shuts the road at anchor.dray.z (its geometry and 5 colliders are derived from that z in stage.js); nothing else may stand in its band
+if (A.road) {
+  const dz = A.road.J.anchors.dray.z, ROADC = C.ROAD, band = { x0: ROADC.w0 - 0.3, x1: ROADC.e1 + 0.1, z0: dz - 1.0, z1: dz + 0.8 };
+  if (!(dz > -55.5 && dz < -36)) errs.push(`anchor.dray z ${dz} must lie in z -55.5..-36 (between the trough / square end and the alley mouth)`);
+  for (const k of A.road.D.propColliders) if (overlap(k, band)) warns.push(`a road prop collider (${k.x0}..${k.x1}, ${k.z0}..${k.z1}) lies inside the dray band (z ${band.z0.toFixed(1)}..${band.z1.toFixed(1)})`);
+  for (const l of A.road.J.lamps || []) if (l.z > band.z0 - 0.2 && l.z < band.z1 + 0.2) warns.push(`${l.id} (z ${l.z}) is inside the dray band`);
+  for (const it of A.road.J.props) if (it.x < ROADC.w0 || it.x > ROADC.e1) warns.push(`${it.id} (x ${it.x}) is off the road`);
+  if (Math.abs(dz - (-49.6)) > 3) warns.push(`anchor.dray z ${dz}: the title flythrough shot "dray" (flythrough.js) looks at z -49.6`);
+}
 warns.forEach(w => console.log('stage_lint warning:', w));
 if (errs.length) { errs.forEach(e => console.log('stage_lint FAIL:', e)); process.exit(1); }
 console.log('stage_lint OK (' + Object.keys(A).join(', ') + '; ' + warns.length + ' warnings)');

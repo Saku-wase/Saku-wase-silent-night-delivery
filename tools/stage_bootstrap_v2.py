@@ -4,7 +4,7 @@ import json, math, os, sys
 import bpy
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from mathutils import Matrix
-from stage_common import ROOT, to_bl, refs
+from stage_common import ROOT, to_bl, refs, chunk_of, ANCHOR_X
 from stage_proxy import COLORS, proxy_mesh, M
 
 COLLS = ['20_props', '22_litter', '23_lamps', '30_strings', '40_npc', '45_anchors', '50_tutorial', '90_reference']
@@ -56,6 +56,8 @@ def build(area, cfg, J, out):
             d['kind'] = p.get('kind', 'cluster')
         if 'col' in it:
             d['col'] = 0 if it['col'] is False else it['col']
+        if it.get('chunk') and it['chunk'] != chunk_of(cfg, it['z']):
+            d['chunk'] = it['chunk']   # membership that differs from the z rule (road: the pillar box is built in road2)
         setprops(o, d)
         if t == 'litter':
             o.display_type = 'WIRE'
@@ -74,7 +76,7 @@ def build(area, cfg, J, out):
     for l in J.get('lamps', []):   # alley street lamps (a post with a pool of light)
         o = bpy.data.objects.new(l['id'], proxy_mesh('lamp', {}))
         place(o, l['x'], 0, l['z'], 0, '23_lamps'); o.color = COLORS['lamp']
-        setprops(o, {'type': 'lamp', **(l.get('p') or {})})
+        setprops(o, {'type': 'lamp', **(l.get('p') or {}), **({'chunk': l['chunk']} if l.get('chunk') and l['chunk'] != chunk_of(cfg, l['z']) else {})})
 
     def curve(name, pts, coll, cyclic=False):
         cu = bpy.data.curves.new(name, 'CURVE'); cu.dimensions = '3D'
@@ -87,7 +89,7 @@ def build(area, cfg, J, out):
 
     for s in J.get('strings', []):
         o = curve(s['id'], [to_bl(*s['a']), to_bl(*s['b'])], '30_strings')
-        setprops(o, {'type': s['type'], **(s.get('p') or {})})
+        setprops(o, {'type': s['type'], **(s.get('p') or {}), **({'chunk': s['chunk']} if s.get('chunk') and s['chunk'] != chunk_of(cfg, s['a'][2]) else {})})
 
     snake = lambda n: ''.join('_' + ch.lower() if ch.isupper() else ch for ch in n)   # tutSpot2 -> tut_spot2 (the object names)
     for name, n in J.get('npc', {}).items():       # npc.<name> (stranger, tut_spot2 ...): x, z, h (spot 2: yaw = rotation + 180, spot 3: x, z only)
@@ -103,7 +105,7 @@ def build(area, cfg, J, out):
         o = bpy.data.objects.new('tut.barrel', proxy_mesh('hideBarrel', {'r': br['r'], 'h': br['h']})); place(o, br['x'], 0, br['z'], 0, '50_tutorial'); o.color = COLORS['hideBarrel']
         setprops(o, {'type': 'hideBarrel', 'r': br['r'], 'h': br['h']})
     for name, a in J.get('anchors', {}).items():   # anchor.<name>
-        o = bpy.data.objects.new('anchor.' + name, proxy_mesh(name, {})); place(o, a['x'], 0, a['z'], a.get('ry', 0), '45_anchors'); o.color = COLORS[name]
+        o = bpy.data.objects.new('anchor.' + name, proxy_mesh(name, {})); place(o, a.get('x', ANCHOR_X.get(name, 0.0)), 0, a['z'], a.get('ry', 0), '45_anchors'); o.color = COLORS[name]
         setprops(o, {'type': name})
 
     # ---- reference (hide_select, ignored by the export): outlines + points from tools/stage_refs.json

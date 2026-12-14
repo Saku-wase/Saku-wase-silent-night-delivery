@@ -1,7 +1,7 @@
 {
 "version": 1,
 "area": "market",
-"source": {"blend": "stage/market.blend", "sha256": "eb8aa7cd87e2f26a71d7c28636e61a0912094cabfbd3fc8aa1accb18ced177fa"},
+"source": {"blend": "stage/market.blend", "sha256": "a03b240780e69cc86c59ce88169ecb5486d4049fd30767ccd6ca287c9afd04c9"},
 "bounds": {"x0": -72, "x1": -34.5, "z0": -81, "z1": -52},
 "buildings": [
   {"id": "bldg.N", "x0": -90, "x1": -34.5, "z0": -97, "z1": -81, "h": 12.5, "front": "S", "u0": 18, "len": 36, "style": {"boards": 0.35, "brick": "dkbrick", "chimneys": 3, "driftY": 0, "lit": 0.22, "seed": 11, "tone": 0.9}, "shops": [{"u": 8, "side": 1, "name": 0, "awn": ["#2a5a3a", "#c8c0a0"], "lit": 1}, {"u": 16, "side": 1, "name": 2, "lit": 1}, {"u": 24, "side": 1, "name": 6, "lit": 1}, {"u": 32, "side": -1, "name": 3, "awn": ["#7a2a22", "#c8b890"]}], "pipes": [12.5, 21.5, 28.2], "extra": {}},
@@ -43,10 +43,10 @@
   {"id": "prop.stall.p07", "type": "stall", "x": -36.2, "y": 0, "z": -66, "ry": -90, "p": {"broken": true, "snowRing": true}, "col": [-1.2, 1.2, -0.8, 0.8, 1.2]}
 ],
 "lamps": [
-  {"id": "lamp.01", "x": -38.2, "z": -66.5, "p": {}},
-  {"id": "lamp.02", "x": -67, "z": -75, "p": {"pool": 6}},
-  {"id": "lamp.03", "x": -52.6, "z": -53.4, "p": {"pool": 6}},
-  {"id": "lamp.04", "x": -60, "z": -68, "p": {"lit": false}}
+  {"id": "lamp.01", "x": -38.2, "z": -66.5, "p": {"light": "steady"}},
+  {"id": "lamp.02", "x": -67, "z": -75, "p": {"light": "steady", "pool": 6}},
+  {"id": "lamp.03", "x": -52.6, "z": -53.4, "p": {"light": "off", "pool": 6}},
+  {"id": "lamp.04", "x": -60, "z": -68, "p": {"light": "steady", "lit": false}}
 ],
 "strings": [
   {"id": "str.festoon.01", "type": "festoon", "a": [-62, 4.4, -70], "b": [-71.8, 4.4, -66], "p": {"n": 4, "sag": 0.45}},

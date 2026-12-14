@@ -161,8 +161,10 @@ def canonical_v2(J):
     out['strings'] = sorted((string(s) for s in J.get('strings', [])), key=lambda s: natkey(s['id']))
     if J.get('tutorial'):   # alley: the hide barrel {id, x, z, r, h}
         out['tutorial'] = _deep(J['tutorial'])
-    out['npc'] = _deep(J.get('npc', {}))
-    out['paths'] = _deep(J.get('paths', {}))
+    if J.get('npc'):
+        out['npc'] = _deep(J['npc'])
+    if J.get('paths'):
+        out['paths'] = _deep(J['paths'])
     if J.get('anchors'):
         out['anchors'] = _deep(J['anchors'])
     return out

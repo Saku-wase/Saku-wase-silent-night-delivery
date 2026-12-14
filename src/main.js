@@ -1,5 +1,6 @@
 // SILENT NIGHT DELIVERY — house 1 prototype.
 import { flakeLamps, makeLod } from './snow.js';
+import * as LS from './lampstate.js';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -59,7 +60,8 @@ const _laneRoots = scene.children.slice(_nBeforeExt);
 const stage = buildStage(scene, level.colliders, level.interact);
 ext.lamps.slice(0, 5).forEach((l, i) => post.uniforms.lampPos.value[i].copy(l.position));
 post.uniforms.lampPos.value[5].copy((scene.getObjectByName('archLamp') || { position: new THREE.Vector3(-18.5, 3.2, -2.3) }).position);
-flakeLamps.value = post.uniforms.lampPos.value;   // flakes sparkle inside the lamp glow
+flakeLamps.value = [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector3(0, -99, 0));   // flakes sparkle inside the lamp glow: a copy of the post slots, a slot whose lamp is out sits at y -99 (src/lampstate.js)
+LS.update(0); LS.syncSlots(post.uniforms.lampPos.value, flakeLamps.value);   // every outdoor lamp is built: apply its state (steady / pulse / flicker / off) to all its visuals
 const moon = new THREE.DirectionalLight(0x7088b0, 0.9); moon.position.set(22, 30, -20); moon.target.position.set(3, 0, 3); scene.add(moon, moon.target);
 const skyFill = new THREE.HemisphereLight(0x405880, 0x1a1208, 0.6); scene.add(skyFill);
 { // the sky cylinder is open at the top: a dark lid (same tone as the top of the sky texture) so its rim never shows from the long route
@@ -1106,11 +1108,13 @@ function frame(now) {
   A.voiceUpdate(dt, child, player, camera, G.phase === 'inside' && (G.state === 'play' || G.state === 'caught_anim'));
   autoTune(dt, G.state === 'play');
   post.uniforms.time.value = t; puddles.update(t, scene.fog);
+  LS.update(t);   // the one per-lamp factor (looks only): glass, halo, pool, PointLights, post glow slots
   if (G.state === 'opening' && opening.active && !opening.reduced) { city.opT = opening.t; city.opS = opening.prog.trainS(opening.t); } else { city.opT = city.opS = null; }   // the express on the viaduct is a function of the opening time (src/opentrain.js)
   archTrain.update(dt, player, G.state === 'play' && G.phase === 'street', tutOn() ? tut.step : 0);
   updateZones(); city.update(camera, t, _lift, post.uniforms.exposure.value);
   updateSleighVis();
   if (G.state === 'title') dread.afterZones();
+  LS.syncSlots(post.uniforms.lampPos.value, flakeLamps.value);
   mk.update(dt, G.state === 'play' && !G.hide && !G.openLock, mkFocus);
   post.render(scene, camera);
 }
@@ -1166,7 +1170,7 @@ const prewarmed = Promise.all([propsLoaded, vmLoaded]).then(() => { texPass(); r
 
 if (DEBUG) { window.__snd = {   // scripts wait for __snd.ready (set once everything is prewarmed) so they start on a settled page
     mk, blockedBetween, voiceDebug: A.voiceDebug, voiceTrigger: A.voiceTrigger, voiceRender: A.voiceRender, G, interior, farList: () => _far, player, child, vm, level, camera, renderer: post.renderer, scene,
-    post, fly, opening, city, sleigh, laneRoots: _laneRoots, rndSeed: getSeed, rndCalls, ready: false, start(o = {}) { startGame(o); }, prewarmMs: () => prewarm.ms,
+    post, fly, opening, city, LS, sleigh, laneRoots: _laneRoots, rndSeed: getSeed, rndCalls, ready: false, start(o = {}) { startGame(o); }, prewarmMs: () => prewarm.ms,
     tp(x, z, yaw = 0, y) { player.place(x, z, yaw, y ?? (player.pos.y)); },
     caught, finish, startRoof, startClimb, enterHide, hides: level.hides, inside() { G.state = 'descend'; G.descT = 2.1; },
     reset(cp) { resetWorld(!!cp); }, readClue, chooseGift, openLedger, closeLedger, CLUES, startEpilogue, epilogueFrame,
