@@ -321,6 +321,10 @@ const inBox = (c, x, z, pad) => c.colliders.some(k => x > k.x0 - pad && x < k.x1
 function decal(c, x, z, r, sq, ry, y, hex, k = 7) {
   const g = new THREE.CircleGeometry(r, k); g.rotateX(-Math.PI / 2); g.scale(1, 1, sq); g.rotateY(ry); g.translate(x, y, z); c.put('vc', g, hex);
 }
+// feathered drift: stacked discs (dim skirt -> body -> crown) at 1.4 mm steps so the edge steps down through darker tones instead of a hard white rim
+function drift(c, x, z, r, sq, ry, y, tones, k = 12) {
+  tones.forEach((hex, i) => { const f = 1 - i * (0.62 / tones.length), o = (1 - f) * 0.25 * r; decal(c, x + Math.cos(ry) * o, z - Math.sin(ry) * o, r * f, sq, ry + i * 0.35, y + i * 0.0014, hex, k); });
+}
 // o: { x0,x1,z0,z1 (area), seed, stalls: [[x,z]], keepOut: (x,z) => bool (corridor etc.) }
 export function groundBreakup(c, o) {
   const { x0, x1, z0, z1, seed } = o, W = x1 - x0, D = z1 - z0;
@@ -334,7 +338,7 @@ export function groundBreakup(c, o) {
   // old snow lying in the open: pale irregular patches under the tones (gives the dark ground something to read against)
   for (let i = 0; i < 34; i++) {
     const x = x0 + W * hash(i, seed + 40), z = z0 + D * hash(seed + 41, i); if (o.keepOut(x, z) || inBox(c, x, z, 0.3)) continue;
-    decal(c, x, z, 0.6 + 1.0 * hash(i, seed + 42), 0.45 + 0.4 * hash(i, seed + 43), hash(i, 44) * 3.14, 0.0035 + (i % 4) * 0.0009, [0x5c626d, 0x6a707b, 0x50565f][i % 3], 7 + (i % 3));
+    drift(c, x, z, 0.8 + 1.2 * hash(i, seed + 42), 0.45 + 0.4 * hash(i, seed + 43), hash(i, 44) * 3.14, 0.0035 + (i % 4) * 0.0009, [[0x363a42, 0x434850, 0x50565f, 0x5c626d], [0x383c44, 0x464b54, 0x555b65, 0x646a75], [0x34383f, 0x40454d, 0x4b515a, 0x565c66]][i % 3]);
   }
   // footprint trails across the snow: alternating dark prints with a pale rim, three trails that cross the square
   for (const [ax, az, bx, bz] of o.trails || []) {
@@ -353,8 +357,8 @@ export function groundBreakup(c, o) {
       for (let i = 0; i < n; i++) {
         const [pa, pb] = [pts[i], pts[i + 1]]; if (o.keepOut(pa[0], pa[1]) || o.keepOut(pb[0], pb[1])) continue;
         const dx = pb[0] - pa[0], dz = pb[1] - pa[1], L = Math.hypot(dx, dz), ry = Math.atan2(dx, dz);
-        for (const [wd, lat, hex, yy] of [[0.2, 0, 0x14100c, 0.0105], [0.07, -0.19, 0x9aa0aa, 0.0125], [0.07, 0.19, 0x9aa0aa, 0.0125]]) {
-          if (hex === 0x9aa0aa && hash(i, off * 7 + seed) < 0.4) continue;
+        for (const [wd, lat, hex, yy] of [[0.2, 0, 0x14100c, 0.0105], [0.07, -0.19, 0x6e747e, 0.0125], [0.07, 0.19, 0x6e747e, 0.0125]]) {
+          if (hex === 0x6e747e && hash(i, off * 7 + seed) < 0.4) continue;
           const g = new THREE.PlaneGeometry(wd, L * 1.04); g.rotateX(-Math.PI / 2); g.rotateY(ry); g.translate((pa[0] + pb[0]) / 2 + Math.cos(ry) * lat, yy, (pa[1] + pb[1]) / 2 - Math.sin(ry) * lat); c.put('vc', g, hex);
         }
       }
@@ -364,7 +368,7 @@ export function groundBreakup(c, o) {
   const lump = (x, z, r, h) => { const g = new THREE.IcosahedronGeometry(1, 1); g.scale(r, h, r * (0.7 + 0.5 * hash(x, z))); g.rotateY(hash(z, x) * 6.28); g.translate(x, h * 0.2, z); c.put('vc', g, [0xd2d6e0, 0xb8bcc8, 0xa8a8a4, 0xc4c8d4][Math.floor(hash(x * 3, z) * 4)]); };
   for (const [wx0, wz0, wx1, wz1, nx, nz] of o.walls || []) {
     const L = Math.hypot(wx1 - wx0, wz1 - wz0), n = Math.round(L / 0.85);
-    for (let i = 0; i < n; i++) { const t = (i + hash(i, seed + 4)) / n, x = wx0 + (wx1 - wx0) * t + nx * (0.25 + 0.2 * hash(i, 2)), z = wz0 + (wz1 - wz0) * t + nz * (0.25 + 0.2 * hash(i, 3)); if (o.keepOut(x, z) || inBox(c, x, z, 0.05)) continue; if (hash(i, seed) < 0.12) continue; lump(x, z, 0.4 + 0.6 * hash(i, seed + 8), 0.2 + 0.2 * hash(i + 5, seed)); decal(c, x + nx * 0.1, z + nz * 0.1, 0.9 + 0.5 * hash(i, 6), 0.8, hash(i, 7) * 3, 0.0145, 0xb4b8c4, 7); }
+    for (let i = 0; i < n; i++) { const t = (i + hash(i, seed + 4)) / n, x = wx0 + (wx1 - wx0) * t + nx * (0.25 + 0.2 * hash(i, 2)), z = wz0 + (wz1 - wz0) * t + nz * (0.25 + 0.2 * hash(i, 3)); if (o.keepOut(x, z) || inBox(c, x, z, 0.05)) continue; if (hash(i, seed) < 0.12) continue; lump(x, z, 0.4 + 0.6 * hash(i, seed + 8), 0.2 + 0.2 * hash(i + 5, seed)); drift(c, x + nx * 0.1, z + nz * 0.1, 1.0 + 0.5 * hash(i, 6), 0.8, hash(i, 7) * 3, 0.0125, [0x4a4f58, 0x69707c, 0x8a909c]); }
   }
   for (const [sx, sz] of o.stalls || []) for (let k = 0; k < 6; k++) { const a = hash(k, sx) * 6.28, x = sx + Math.cos(a) * 1.3, z = sz + Math.sin(a) * 0.7; if (o.keepOut(x, z) || inBox(c, x, z, 0.05)) continue; lump(x, z, 0.35 + 0.25 * hash(k, sz), 0.14 + 0.1 * hash(sz, k)); }
 }

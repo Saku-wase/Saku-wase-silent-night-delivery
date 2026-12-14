@@ -42,3 +42,10 @@ before: `before_lane_shot.png`, `before_ledges_shot.png`, `before_market_shot.pn
   They are stage files, outside this branch's allowed scope (and the road branch is working there), so I did not edit them. Suggested fix after the road merge: three stacked 12-gon discs (dim skirt, body, small crown) at +1.4 mm steps with darker tones, ruts ridge colour about 0x6e747e.
 - Results: opening peak 442 calls / 487k tris; kitchen 394; all tests pass (drunk, tut_train, markers 0 fails, op2_t7 both, op2_perf both); seeded rnd identical (23624, 2561802817).
 - Shots: `after_{lane,ledges,market,ledge_close}.png` (ledge_close is from the lane, 0.5,-2.1, yaw 0, pitch 0.4).
+
+## Round 3: merge with main (1221988) + feathered ground patches
+- `origin/main` merged into this branch (merge commit, no conflicts; lamp `slotK` hook untouched, snow not wired to lamp states).
+- `src/stagedeco.js` `groundBreakup()`: new `drift()` helper stacks 3-4 12-gon discs at +1.4 mm steps (dim skirt -> body -> crown, each smaller and brighter, slightly offset and rotated) so the patch edge steps down through darker tones instead of one hard pale rim. Used for the old-snow patches (34, now 4 tones each) and the wall piles (3 tones, replaces the 0xb4b8c4 decal). Rut ridge colour 0x9aa0aa -> 0x6e747e. Only the existing `vc` vertex-colour material is used: no new program, no rnd().
+- Note: the larger white blobs in the market centre (stage.js:170) are `SN.drift` ridges, not `groundBreakup()`; left alone.
+- Results (medium): programs 556 in all states, normal and tut. Opening peak 441 calls / 489k tris (tut 400 / 470k); kitchen 394 calls / 455k; parlour 316; lane_E 262 / 330k. rnd seed 339365543 = main. drunk_test ALL PASS, tut_train_test ALL PASS, markers_test fails 0, op2_t7 lane + tut 0 mismatches, stage_patrol_trace identical to main (diff 0), `npm run stage:check` OK, `vite build` 0 errors.
+- Shots: `detail_loop/snow_real/after_ground_{lane,market}.png`.
