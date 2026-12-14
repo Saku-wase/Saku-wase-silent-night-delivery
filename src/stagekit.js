@@ -102,6 +102,7 @@ export class Chunk {
     if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
     if (WUV.has(key)) worldUV(g);
     if (SHADE.has(key)) shadeBrick(g, o.tone || 1, o.wet);
+    else if (VCK.has(key) && o.vcol) g.setAttribute('color', new THREE.BufferAttribute(o.vcol, 3));
     else if (VCK.has(key)) { const [r, gg, b] = col3(hex), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = r; a[i * 3 + 1] = gg; a[i * 3 + 2] = b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); }
     if (LAMPK.has(key)) { const n = g.attributes.position.count; g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3)); (this.tags[key] ||= []).push(this.curLamp); }
     (this.buf[key] ||= []).push(g);

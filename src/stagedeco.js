@@ -321,25 +321,42 @@ const inBox = (c, x, z, pad) => c.colliders.some(k => x > k.x0 - pad && x < k.x1
 function decal(c, x, z, r, sq, ry, y, hex, k = 7) {
   const g = new THREE.CircleGeometry(r, k); g.rotateX(-Math.PI / 2); g.scale(1, 1, sq); g.rotateY(ry); g.translate(x, y, z); c.put('vc', g, hex);
 }
-// feathered drift: stacked discs (dim skirt -> body -> crown) at 1.4 mm steps so the edge steps down through darker tones instead of a hard white rim
-function drift(c, x, z, r, sq, ry, y, tones, k = 12) {
-  tones.forEach((hex, i) => { const f = 1 - i * (0.62 / tones.length), o = (1 - f) * 0.25 * r; decal(c, x + Math.cos(ry) * o, z - Math.sin(ry) * o, r * f, sq, ry + i * 0.35, y + i * 0.0014, hex, k); });
+// feathered snow patch: centre + inner ring (body colour) + ~20 jittered rim vertices coloured like the ground under them, so vertex-colour interpolation fades the patch out to the cobbles (no alpha, same 'vc' material)
+const _c3 = new THREE.Color(), lerpHex = (a, b, t) => _c3.setHex(a).lerp(new THREE.Color(b), t);
+function snowPatch(c, x, z, r, sq, ry, y, body, ground, sd, N = 20) {
+  const pos = [], col = [], nor = [], idx = [], cs = Math.cos(ry), sn = Math.sin(ry);
+  const add = (lx, lz, h, colr) => { const px = lx, pz = lz * sq; pos.push(x + px * cs + pz * sn, y + h, z - px * sn + pz * cs); nor.push(0, 1, 0); col.push(colr.r, colr.g, colr.b); };
+  const crown = new THREE.Color(body).lerp(new THREE.Color(0xffffff), 0.12), bodyC = new THREE.Color(body);
+  add(0, 0, 0.004, crown);
+  for (let i = 0; i < N; i++) { const a = i / N * 6.2832, j = 0.78 + 0.44 * hash(i + 17, sd); add(Math.cos(a) * r * 0.5 * j, Math.sin(a) * r * 0.5 * j, 0.002, bodyC); }
+  for (let i = 0; i < N; i++) { const a = (i + 0.3 * hash(i, sd + 5)) / N * 6.2832, j = 0.72 + 0.56 * hash(i, sd), gc = new THREE.Color(ground).offsetHSL(0, 0, (hash(i + 3, sd) - 0.5) * 0.02); add(Math.cos(a) * r * j, Math.sin(a) * r * j, 0, gc); }
+  for (let i = 0; i < N; i++) { const i2 = (i + 1) % N; idx.push(0, 1 + i2, 1 + i); idx.push(1 + i, 1 + i2, 1 + N + i2, 1 + i, 1 + N + i2, 1 + N + i); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx);
+  const vc = new Float32Array(idx.length * 3); idx.forEach((k, j) => { vc[j * 3] = col[k * 3]; vc[j * 3 + 1] = col[k * 3 + 1]; vc[j * 3 + 2] = col[k * 3 + 2]; });
+  c.put('vc', g, 0xffffff, { vcol: vc });
 }
 // o: { x0,x1,z0,z1 (area), seed, stalls: [[x,z]], keepOut: (x,z) => bool (corridor etc.) }
 export function groundBreakup(c, o) {
-  const { x0, x1, z0, z1, seed } = o, W = x1 - x0, D = z1 - z0;
+  const { x0, x1, z0, z1, seed } = o, W = x1 - x0, D = z1 - z0, GROUND = 0x34373e;
   // cobble tone variation: mud, pale paving, wet sheen, soot
   const tones = [0x2c261e, 0x362e24, 0x4c4a42, 0x403c34, 0x181d24, 0x1e1a16, 0x56524a];
   for (let i = 0; i < 70; i++) {
     const x = x0 + W * hash(i, seed), z = z0 + D * hash(seed, i + 3);
     if (o.keepOut(x, z)) continue;
-    decal(c, x, z, 0.7 + 2.4 * hash(i, seed + 5), 0.45 + 0.5 * hash(i + 2, seed), hash(i, 9) * 3.14, 0.0055 + (i % 6) * 0.0016, tones[i % tones.length], 6 + (i % 3));
+    snowPatch(c, x, z, 0.7 + 2.4 * hash(i, seed + 5), 0.45 + 0.5 * hash(i + 2, seed), hash(i, 9) * 3.14, 0.0055 + (i % 6) * 0.0016, tones[i % tones.length], GROUND, seed + i * 11, 14);
   }
-  // old snow lying in the open: pale irregular patches under the tones (gives the dark ground something to read against)
-  for (let i = 0; i < 34; i++) {
-    const x = x0 + W * hash(i, seed + 40), z = z0 + D * hash(seed + 41, i); if (o.keepOut(x, z) || inBox(c, x, z, 0.3)) continue;
-    drift(c, x, z, 0.8 + 1.2 * hash(i, seed + 42), 0.45 + 0.4 * hash(i, seed + 43), hash(i, 44) * 3.14, 0.0035 + (i % 4) * 0.0009, [[0x363a42, 0x434850, 0x50565f, 0x5c626d], [0x383c44, 0x464b54, 0x555b65, 0x646a75], [0x34383f, 0x40454d, 0x4b515a, 0x565c66]][i % 3]);
-  }
+  // old snow: survives against walls, kerbs, stall legs and corners; only a few patches out in the open middle. Rims fade to the ground tone.
+  const bodies = [0x5c626d, 0x646a75, 0x565c66];
+  const anchors = [];   // [x, z, ry (along the feature), size scale]
+  const segs = (o.walls || []).concat([[x1, z0, x1, z1, -1, 0]]);   // + the kerb on the road side
+  for (let i = 0; i < 16; i++) { const [wx0, wz0, wx1, wz1, nx, nz] = segs[i % segs.length], t = hash(i, seed + 40), off = 0.45 + 0.7 * hash(i, seed + 41); anchors.push([wx0 + (wx1 - wx0) * t + nx * off, wz0 + (wz1 - wz0) * t + nz * off, Math.atan2(-(wz1 - wz0), wx1 - wx0), 1.1]); }
+  (o.stalls || []).forEach(([sx, sz], k) => { for (let m = 0; m < 2; m++) { const a = hash(k, seed + 50 + m) * 6.28; anchors.push([sx + Math.cos(a) * 1.4, sz + Math.sin(a) * 0.9, a, 0.8]); } });
+  for (const [cx, cz, ux, uz] of [[x0, z0, 1, 1], [x1, z0, -1, 1], [x0, z1, 1, -1]]) anchors.push([cx + ux * 1.1, cz + uz * 1.1, 0.7, 1.3]);
+  for (let i = 0; i < 4; i++) anchors.push([x0 + W * (0.25 + 0.5 * hash(i, seed + 60)), z0 + D * (0.3 + 0.4 * hash(seed + 61, i)), hash(i, 62) * 3.14, 0.7]);
+  anchors.slice(0, 40).forEach(([x, z, ry, k], i) => {
+    if (o.keepOut(x, z) || inBox(c, x, z, 0.3)) return;
+    snowPatch(c, x, z, (0.7 + 0.9 * hash(i, seed + 42)) * k, 0.4 + 0.3 * hash(i, seed + 43), ry, 0.0035 + (i % 4) * 0.0009, bodies[i % 3], GROUND, seed + i * 7);
+  });
   // footprint trails across the snow: alternating dark prints with a pale rim, three trails that cross the square
   for (const [ax, az, bx, bz] of o.trails || []) {
     const L = Math.hypot(bx - ax, bz - az), n = Math.floor(L / 0.62), ry = Math.atan2(bx - ax, bz - az);
@@ -368,7 +385,7 @@ export function groundBreakup(c, o) {
   const lump = (x, z, r, h) => { const g = new THREE.IcosahedronGeometry(1, 1); g.scale(r, h, r * (0.7 + 0.5 * hash(x, z))); g.rotateY(hash(z, x) * 6.28); g.translate(x, h * 0.2, z); c.put('vc', g, [0xd2d6e0, 0xb8bcc8, 0xa8a8a4, 0xc4c8d4][Math.floor(hash(x * 3, z) * 4)]); };
   for (const [wx0, wz0, wx1, wz1, nx, nz] of o.walls || []) {
     const L = Math.hypot(wx1 - wx0, wz1 - wz0), n = Math.round(L / 0.85);
-    for (let i = 0; i < n; i++) { const t = (i + hash(i, seed + 4)) / n, x = wx0 + (wx1 - wx0) * t + nx * (0.25 + 0.2 * hash(i, 2)), z = wz0 + (wz1 - wz0) * t + nz * (0.25 + 0.2 * hash(i, 3)); if (o.keepOut(x, z) || inBox(c, x, z, 0.05)) continue; if (hash(i, seed) < 0.12) continue; lump(x, z, 0.4 + 0.6 * hash(i, seed + 8), 0.2 + 0.2 * hash(i + 5, seed)); drift(c, x + nx * 0.1, z + nz * 0.1, 1.0 + 0.5 * hash(i, 6), 0.8, hash(i, 7) * 3, 0.0125, [0x4a4f58, 0x69707c, 0x8a909c]); }
+    for (let i = 0; i < n; i++) { const t = (i + hash(i, seed + 4)) / n, x = wx0 + (wx1 - wx0) * t + nx * (0.25 + 0.2 * hash(i, 2)), z = wz0 + (wz1 - wz0) * t + nz * (0.25 + 0.2 * hash(i, 3)); if (o.keepOut(x, z) || inBox(c, x, z, 0.05)) continue; if (hash(i, seed) < 0.12) continue; lump(x, z, 0.4 + 0.6 * hash(i, seed + 8), 0.2 + 0.2 * hash(i + 5, seed)); snowPatch(c, x + nx * 0.1, z + nz * 0.1, 1.0 + 0.5 * hash(i, 6), 0.6, Math.atan2(-(wz1 - wz0), wx1 - wx0), 0.0125, 0x8a909c, GROUND, seed + i * 3); }
   }
   for (const [sx, sz] of o.stalls || []) for (let k = 0; k < 6; k++) { const a = hash(k, sx) * 6.28, x = sx + Math.cos(a) * 1.3, z = sz + Math.sin(a) * 0.7; if (o.keepOut(x, z) || inBox(c, x, z, 0.05)) continue; lump(x, z, 0.35 + 0.25 * hash(k, sz), 0.14 + 0.1 * hash(sz, k)); }
 }
