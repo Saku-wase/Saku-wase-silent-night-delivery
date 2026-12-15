@@ -16,6 +16,7 @@ from stage_common import ROOT, script_args, parse, from_bl, TYPES, REQUIRED, PAR
 from stage_proxy import proxy_mesh
 import stage_json
 import stage_decals
+import stage_ground
 
 ROOT = os.path.abspath(os.path.join(HERE, '..'))
 GUI = not bpy.app.background
@@ -46,6 +47,10 @@ def decal_objects():
     return [o for o in bpy.data.objects if o.get('type') in stage_decals.type_names() and not o.name.startswith('ref.')]
 
 
+def ground_objects():
+    return [o for o in stage_ground.ground_objects() if not any(c.name.startswith('9') for c in o.users_collection)]
+
+
 def strip_preview():
     """the optional preview ghosts (collection 95_preview, tools/stage_preview_import.py) never belong in the committed file"""
     c = bpy.data.collections.get('95_preview')
@@ -70,6 +75,7 @@ def refresh_proxies():
             continue
         o.data = proxy_mesh(t, p, col=col, unique=o.name if t == 'cluster' else None)
     stage_decals.refresh_decal_proxies(decal_objects())
+    stage_ground.refresh_ground_proxies(ground_objects())
 
 
 def val(o, k, default):
@@ -236,6 +242,8 @@ def export():
         if t is None:
             warn('%s: no type property, ignored' % o.name)
             continue
+        if t in stage_ground.type_names():
+            continue   # ground items (05_ground) are exported below
         if t not in TYPES:
             err('%s: unknown type "%s"' % (o.name, t)); continue
         if o.parent is not None and o.parent.get('type') == 'cluster':
@@ -269,6 +277,8 @@ def export():
             d = prop_of(o)
             if d:
                 J['props'].append(d)
+    if REG['market'].get('ground'):
+        J['ground'] = stage_ground.export_ground('market', REG['market'], ground_objects(), err, warn)
     for n, key in (('tut.barrow', 'barrow'),):
         if key not in J['tutorial'] and n in names:
             err('%s has the wrong type' % n)
@@ -408,8 +418,8 @@ def export_v2(name, cfg):
             warn('%s: no type property, ignored' % o.name); continue
         if o.parent is not None and o.parent.get('type') == 'cluster':
             continue   # a part of a cluster (read with its parent)
-        if t in stage_decals.type_names():
-            continue   # decals (15_decals) are exported below
+        if t in stage_decals.type_names() or t in stage_ground.type_names():
+            continue   # decals (15_decals) and ground items (05_ground / 06_roads) are exported below
         if t not in allowed:
             err('%s: type "%s" is not allowed in %s (allowed: %s)' % (o.name, t, name, ', '.join(sorted(allowed)))); continue
         if t in PROPS:
@@ -474,6 +484,8 @@ def export_v2(name, cfg):
             err('%s: no exporter for type %s' % (o.name, t))
     if cfg.get('decals'):
         J['decals'] = stage_decals.export_decals(name, [o for o in decal_objects() if not any(c.name.startswith('9') for c in o.users_collection)], err, warn)
+    if cfg.get('ground'):
+        J['ground'] = stage_ground.export_ground(name, cfg, ground_objects(), err, warn)
     for k, v in (cfg.get('minCount') or {}).items():
         if sum(1 for p in J['props'] if p['type'] == k) < v:
             err('at least %d "%s" needed (an instanced mesh with 0 instances would drop a shader program)' % (v, k))

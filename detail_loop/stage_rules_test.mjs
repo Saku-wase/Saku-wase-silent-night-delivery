@@ -149,5 +149,41 @@ ok(M.strings.filter(s => s.type === 'festoon').length === 4 && M.strings.filter(
   ok(bad({ ...at(rd, 'dcl.road.plate9'), p: { text: 'No. 11' } }), 'number plate text is an enum'); ok(bad({ ...s, host: 'face.nowhere' }), 'unknown host'); ok(bad({ ...s, type: 'graffiti' }), 'unknown type');
   ok(bad({ ...ln.list[0], host: 'face.stn' }, 'lane') && !bad(ln.list[0], 'lane'), 'a host of another area is refused'); ok(bad({ ...at(ln, 'dcl.lane.tb01'), p: { cell: 4 } }), 'torn bill cell 0..3');
 }
+// ---- ground (phase 2): the data equals the legacy literals of main 44313af (stage.js roadStrip / market ground / alley planes, exterior.js street, puddles.js, clutter.js), the derived options equal the old ones
+{
+  const { checkGround, deriveGround, breakupOptions, keepOutOf, driftStep, withExtent } = await import('../src/structrules.js');
+  const Gd = (n) => deriveArea(JSON.parse(fs.readFileSync(new URL(`../src/stage/${n}.json`, import.meta.url))), {}).ground;
+  const st = Gd('station'), mk = Gd('market'), al = Gd('alley'), rd = Gd('road'), ln = Gd('lane');
+  ok(st.list.length === 1 && mk.list.length === 15 && al.list.length === 6 && rd.list.length === 3 && ln.list.length === 40, 'ground counts 1 / 15 / 6 / 3 / 40');
+  // the four road strips: z ranges abut from the station to the end wall; x is the road; the litter seed is the legacy z0
+  const strips = [...st.byType('roadStrip'), ...rd.byType('roadStrip')].map(g => [g.z0, g.z1, g.x0, g.x1, g.p.litterSeed, g.p.ruts.join()]);
+  ok(JSON.stringify(strips) === JSON.stringify([[-81, -57, -34.5, -21.3, -81, '-30.5,-27.6'], [-57, -33, -34.5, -21.3, -57, '-30.5,-27.6'], [-33, -9, -34.5, -21.3, -33, '-30.5,-27.6'], [-9, 25, -34.5, -21.3, -9, '-30.5,-27.6']]), 'road strips = the legacy roadStrip calls');
+  ok(rd.byType('roadStrip').map(g => g.chunk).join() === 'road1,road2,road3', 'road strip chunks');
+  // market: the legacy keep-out (stage.js KEEP), walls, drift positions, pool box, aprons and patches
+  const bk = mk.byType('breakup')[0], o = breakupOptions(bk, mk.byType('rut'), mk.byType('trail'), []);
+  const KEEP = (x, z) => z > -56.5 || x > -35.2; let same = true; for (let x = -75; x < -30; x += 0.37) for (let z = -85; z < -50; z += 0.41) if (KEEP(x, z) !== o.keepOut(x, z)) same = false;
+  ok(same && KEEP(-40, -56.4) === keepOutOf(mk.byType('clutterField')[0])(-40, -56.4), 'keepOut derived from the box = the legacy KEEP');
+  ok(JSON.stringify(o.walls) === JSON.stringify([[-71.5, -81, -35, -81, 0, 1], [-72, -80, -72, -57, 1, 0]]), 'walls derived from the box = the legacy wall list');
+  ok(JSON.stringify(o.ruts) === JSON.stringify([[-35, -74.5, -62, -64, 0.4], [-35, -58.5, -64, -67, 1.8]]) && JSON.stringify(o.trails) === JSON.stringify([[-35.5, -77, -50.6, -68.4], [-70, -62, -53.5, -66.2], [-45, -57.5, -66, -76]]), 'ruts and trails');
+  ok(o.seed === 5 && mk.byType('clutterField')[0].p.seed === 9 && mk.byType('poolField')[0].p.seed === 21 && mk.byType('poolField')[0].p.n === 10, 'seeds 5 / 9 / 21');
+  const dr = mk.byType('driftField')[0]; ok(driftStep(dr) === 5.6 && dr.x0 + 3 * driftStep(dr) === -66 + 3 * 5.6 && dr.p.n === 7 && dr.p.seed === 3 && dr.z1 - dr.z0 === 14, 'drift field: step 5.6, 7 drifts, seed 3');
+  const ap = mk.byType('apron'); ok(ap.length === 3 && ap[2].p.alleyCut && ap[2].z0 === -53.2 && ap[0].p.h === 0.12, 'aprons (the south row has the alley cut)');
+  ok(mk.byType('patch').map(g => [g.x0, g.z0, g.x1, g.z1].join()).join('|') === '-64,-72,-56,-68.5|-46,-62,-39,-57', 'cobble patches');
+  // alley: 3 planes + 3 channels (chunk order alleyN, alleyS, alleyS)
+  ok(al.byType('groundPlane').map(g => [g.chunk, g.x0, g.z0, g.x1, g.z1].join()).join('|') === 'alleyN,-57,-52,-53,-30|alleyS,-57,-30,-53,-9|alleyS,-53,-13,-34.5,-9', 'alley planes');
+  ok(al.byType('channel').map(g => [g.chunk, g.x0, g.z0, g.x1, g.z1, g.p.h, g.p.hex].join()).join('|') === 'alleyN,-55.4,-52,-54.6,-30,0.012,#14110e|alleyS,-55.4,-30,-54.6,-9,0.012,#14110e|alleyS,-57,-11.4,-34.5,-10.6,0.012,#14110e', 'alley channels');
+  // lane: the street, the two pavements (centres -0.475 / -4.125), 10 coal holes, 17 listed pools (14 + 3), 10 small puddles
+  const strt = ln.byType('laneStreet')[0]; ok(strt.x0 === -24 && strt.x1 === 32 && strt.z0 === -3.6 && strt.z1 === -1, 'lane street x -24..32');
+  ok(ln.byType('pavement').map(g => (g.z0 + g.z1) / 2).join() === '-0.475,-4.125', 'pavement band centres');
+  ok(ln.byType('coalHole').length === 10 && ln.byType('coalHole')[0].x === -17 && ln.byType('coalHole')[9].z === -4.1, 'coal holes');
+  ok(ln.byType('puddle').length === 17 && ln.byType('puddle')[13].x === 26.4 && ln.byType('puddle')[14].p.rx === 0.5 && ln.byType('puddle')[16].p.rot === 0.4, 'listed puddles');
+  ok(ln.byType('puddleSmall').map(g => +g.p.flip).join('') === '0101010101' && ln.byType('puddleSmall')[4].p.sz === 0.2, 'small puddles flip on every second one');
+  // validation: types, areas, ranges
+  const bad = (it, area) => { try { checkGround(it, area); return false; } catch (e) { return true; } };
+  const g0 = mk.byType('poolField')[0];
+  ok(bad({ id: 'x', type: 'asphalt', x0: 0, x1: 1, z0: 0, z1: 1 }, 'market') && bad(g0, 'lane') && bad({ ...g0, p: { n: 2.5, seed: 1 } }, 'market') && bad({ ...g0, x1: g0.x0 }, 'market') && bad({ ...g0, p: { pi: 3 } }, 'market') && !bad(g0, 'market'), 'ground validation (type, area, integer n, extent, parameters)');
+  ok(bad({ id: 'p', type: 'puddle', x: 1, z: 1, p: { rx: -1, rz: 1, rot: 0 } }, 'lane') && bad({ id: 'r', type: 'rut', a: [1, 2], b: [3] }, 'market') && bad({ id: 's', type: 'roadStrip', z0: 5, z1: 4 }, 'road'), 'ground validation (radii, rut points, strip z)');
+  ok(withExtent({ type: 'roadStrip', z0: 0, z1: 1 }).x0 === -34.5, 'a road strip takes its x from the road');
+}
 console.log(fails ? `stage_rules_test: ${fails} FAIL` : 'stage_rules_test: all PASS');
 process.exit(fails ? 1 : 0);

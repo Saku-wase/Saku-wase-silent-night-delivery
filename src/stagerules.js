@@ -1,7 +1,7 @@
 // Stage rules (pure: no THREE, no DOM). Turns the exported layout (src/stage/market.json, written by tools/stage_export.py from stage/market.blend)
 // into what the game needs: building frames, colliders, low covers, the NPC start values. Colliders and covers FOLLOW the props:
 // collider = the prop's local box (type default, or the per-prop `col`) turned by the nearest quarter turn of its ry and moved to its x, z.
-import { deriveDecals } from './structrules.js';
+import { deriveDecals, deriveGround } from './structrules.js';
 export const R = d => d * Math.PI / 180;
 export const hex = h => typeof h === 'string' ? parseInt(h.slice(1), 16) : h;
 const r6 = v => Math.round(v * 1e6) / 1e6;
@@ -93,7 +93,7 @@ export function deriveArea(J0, rules = {}) {
   const lamps = J.lamps || [], lampColliders = lamps.map(l => ({ x0: l.x - 0.12, x1: l.x + 0.12, z0: l.z - 0.12, z1: l.z + 0.12, y0: 0, y1: 3 }));
   const byType = t => props.filter(p => p.type === t);
   const inChunk = (list, ch) => list.filter(it => it.chunk === ch);   // kit 'chunk' areas with several chunks (alley: alleyN / alleyS)
-  return { area: J.area, props, byType, inChunk, propColliders, covers, snowRing, lamps, lampColliders, strings: J.strings || [], decals: deriveDecals(J, J.area), buildings: J.buildings || [], npc: J.npc || {}, paths: J.paths || {}, anchors: J.anchors || {}, tutorial: J.tutorial, rules };
+  return { area: J.area, props, byType, inChunk, propColliders, covers, snowRing, lamps, lampColliders, strings: J.strings || [], decals: deriveDecals(J, J.area), ground: deriveGround(J, J.area), buildings: J.buildings || [], npc: J.npc || {}, paths: J.paths || {}, anchors: J.anchors || {}, tutorial: J.tutorial, rules };
 }
 
 export function deriveMarket(J) {
@@ -101,7 +101,7 @@ export function deriveMarket(J) {
   const A = deriveArea(J), { props, propColliders, covers, snowRing, lamps, lampColliders } = A;
   const T = J.tutorial, bw = T.barrow, N = J.npc, W = A.paths.drunkWander, c = bw.col || TYPES.barrow();
   return {
-    buildings, props, lamps, strings: J.strings, tutorial: T, npc: N, propColliders, lampColliders, covers, snowRing,
+    buildings, props, lamps, strings: J.strings, ground: A.ground, tutorial: T, npc: N, propColliders, lampColliders, covers, snowRing,
     TUT_START: { x: N.tutStart.x, z: N.tutStart.z, yaw: R(N.tutStart.yaw) },
     DRUNK_POST: { x: N.drunkPost.x, z: N.drunkPost.z, h: R(N.drunkPost.h) },
     DRUNK_WANDER: { pts: W.pts, speed: W.speed, pause: W.pause },

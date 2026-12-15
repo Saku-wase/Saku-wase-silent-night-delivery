@@ -1,7 +1,7 @@
 {
 "version": 3,
 "area": "road",
-"source": {"blend": "stage/road.blend", "sha256": "f782d8fda021a765b50c335299bd7de0fff0aa6f3e1bc90bbc4a720de2a95736"},
+"source": {"blend": "stage/road.blend", "sha256": "f7811eb4c7131aee0fef511b4d1c660f386a00793a495c7fed99ff07d4ab47e9"},
 "bounds": {"x0": -34.5, "x1": -21.3, "z0": -57, "z1": 26},
 "props": [
   {"id": "prop.cab.c01", "type": "cab", "x": -26.7, "y": 0, "z": 16.6, "ry": 0, "chunk": "road3", "p": {}},
@@ -33,6 +33,11 @@
 "decals": [
   {"id": "dcl.road.plate9", "type": "numberPlate", "host": "face.road3.h2", "u": 10.7, "v": 1.45, "p": {"d": 0.12, "text": "No. 9"}},
   {"id": "dcl.road.sign", "type": "sign", "host": "face.road3.h2", "u": 9.5, "v": 2.78, "p": {"d": 0.1, "h": 0.3, "idx": 14, "w": 1.2}}
+],
+"ground": [
+  {"id": "gnd.road.r1", "type": "roadStrip", "z0": -57, "z1": -33, "chunk": "road1", "p": {"litterN": 10, "litterR": 3, "litterSeed": -57, "ruts": [-30.5, -27.6]}},
+  {"id": "gnd.road.r2", "type": "roadStrip", "z0": -33, "z1": -9, "chunk": "road2", "p": {"litterN": 10, "litterR": 3, "litterSeed": -33, "ruts": [-30.5, -27.6]}},
+  {"id": "gnd.road.r3", "type": "roadStrip", "z0": -9, "z1": 25, "chunk": "road3", "p": {"litterN": 10, "litterR": 3, "litterSeed": -9, "ruts": [-30.5, -27.6]}}
 ],
 "anchors": {
   "dray": {"z": -49.6}

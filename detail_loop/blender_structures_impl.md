@@ -46,3 +46,49 @@ Measured on base in a detached worktree (separate dev server): `op2_perf.cjs med
 - `rndSlots` / `snowSlots` exist (phase 0) but nothing uses them yet: no phase 1 decal draws from the global stream outside the clutter region, so the seed is unchanged without a slot.
 - `rndk_measure.cjs` and `budget_measure.cjs` read the marks and chunk keys from the dev server; the budget was measured on base, the rndk marks on the branch (they live in the branch's legacy code and draw nothing).
 - A dedicated decal round trip (`stage_roundtrip_decals.cjs`) was added; the earlier round trips cover props only.
+
+
+# Phase 2: roads, kerbs, pavements, ground planes, puddles
+
+Branch `claude/blender-structures`, base main 44313af (phases 0 and 1). Phases 3 to 7 are not done.
+
+## What was built (phase 2)
+
+| Part | Where |
+|---|---|
+| Schema: `ground[]` (boxes `x0 x1 z0 z1`, points `x z`, 2-point lines `a b`; `p` params; optional `chunk`; id `gnd.<area>.<name>`, natural order = legacy build order). `market.json` stays version 1 and carries `ground[]`; the other areas stay version 3 | `src/stage/*.json`, `tools/stage_json.py` |
+| Pure derivation: `GROUND_TYPES` (16 types), `deriveGround`, `keepOutOf`, `breakupOptions`, `driftStep` | `src/structrules.js`, `src/stagerules.js` |
+| Game side | `stage.js` (road strips, kerbs and drifts, market ground, alley ground), `exterior.js` (lane street, kerb, pavement, coal holes), `puddles.js` (listed pools), `clutter.js` (small puddles) |
+| Blender side | collections `05_ground` and `06_roads` in all five .blend; `tools/stage_ground.py`, `stage_ground_add.py` (migration, already run), `stage_export.py`, `stage_bootstrap*.py` |
+| Legacy table | `tools/legacy/ground.mjs`, `ground_table.json` |
+| Checks | `stage_check.mjs` (ids, chunks, `groundMin`), `stage_lint.mjs` (strip continuity, material keys, laneStreet x0, coal holes on a pavement, puddle bounds, band 0.95, `groundTris`), `stage_tris.mjs --write`, `stage_rules_test.mjs` ground section |
+| Tests | `detail_loop/stage_ground_test.cjs` (seed, snow stream, puddle sites, reflector geometry, per-chunk counts), `stage_roundtrip_ground.cjs` + `tools/stage_roundtrip_ground.sh` |
+
+Code-owned (not in JSON): `ROAD` and the cross-section, the road x range, laneStreet z (-3.6..-1.0), the 0.95 m pavement band, `LANE_APRON`, `LANE_DROP`, the puddle site filter (`x > laneStreet.x0 + 0.8`).
+Determinism: the strip kerb drifts and the market drift field draw from the snow stream through slots `strip.<chunk>` (K 6/6/6/9) and `drift.market` (K 7) in `rndk.json`; the lane street streak texture uses an `ext.ground` rnd slot (K 156). Seed 339365543 and snow stream n 23624 are unchanged.
+
+## Verification (phase 2, branch against base 44313af)
+
+| Check | Result |
+|---|---|
+| `npx vite build` | 0 errors |
+| Programs | 556 in every state, normal and tutorial |
+| Draw calls / triangles (`op2_perf.cjs medium`) | identical to base: outside max 429, kitchen 389, tut 390 / 390; tris 493 541 / tut 473 831 (<= 450 / 400 / 500k) |
+| Layout equality (`stage_layout_test.cjs --chunks market,stn,alleyN,alleyS,road1,road2,road3,roadEnd --scene lane --cmp`, no `--allow-merge`) | 0 unmatched of 254 790 triangles; colliders, covers, lights, seed equal (see deviation on a flake) |
+| `stage_ground_test.cjs --cmp` | seed, snow stream, 106 puddle sites, reflector geometry, per-chunk counts identical |
+| `drunk_test`, `tut_train_test`, `markers_test` (fails 0), `op2_t7` (lane and tut) | all pass |
+| `stage_patrol_trace --cmp` | identical (max diff 0, 2455 frames) |
+| `npm run stage:check`, `npm run stage:test` | OK (lint has the same 1 legacy warning) |
+| Ground round trip (`tools/stage_roundtrip_ground.sh`) | in copies, pavement `pave1` moved 0.3 m, puddle `pd05` +1 m, market `patch2` +2 m: the flags, the puddle site and the patch follow, seed / snow / programs unchanged; after the restore every `stage/*.blend` and `src/stage/*.json` is byte-identical (sha256) |
+
+## Deviations (phase 2)
+
+- `market.json` stays version 1 (with `ground[]`); the other areas stay version 3.
+- Pavement bands are not yet unioned with the facades (deferred to phase 4a); the band is a fixed 0.95 m around the box centre.
+- The puddle rule sites (the drip-line draws) remain in code; `puddle` items only list the pools. `puddleSmall` is data only: legacy built the matrices but never drew them.
+- The strip litter is flattened to `litterR / litterN / litterSeed`; ruts and trails are separate line items; `flip` and `rot` stay as properties (`rot` follows the object only if it is rotated by more than 1e-3 rad).
+- Integer params are listed per type (`ints`) because JSON cannot tell 0 from 0.0.
+- `snowAt` draws straight from the stream when a slot has no K yet, so `rndk_measure` can measure it; run `rndk_measure --write` twice (identical output) after adding a slot.
+- The `groundTris` estimate in `stage_budget.json` is rough (a regression guard, not a count).
+- The lint check of laneStreet x0 uses `ARCH_ZONE.x0` (not `OPENING_START.x`).
+- `stage_layout_test` is flaky on base too (a run of 5 against base's own dump failed twice on `lights equal` and one mesh pool): not caused by this phase; repeated branch runs pass in the same proportion.

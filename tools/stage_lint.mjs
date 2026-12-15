@@ -4,8 +4,8 @@ import fs from 'node:fs';
 import * as C from '../src/stageconst.js';
 import { deriveMarket, deriveArea } from '../src/stagerules.js';
 import { registry, buildRules } from './stage_refs.mjs';
-import { DECAL_TYPES, faceOf } from '../src/structrules.js';
-import { areaDecalTris } from './stage_tris.mjs';
+import { DECAL_TYPES, GROUND_TYPES, faceOf } from '../src/structrules.js';
+import { areaDecalTris, areaGroundTris } from './stage_tris.mjs';
 const root = new URL('..', import.meta.url).pathname;
 const rules = buildRules(), errs = [], warns = [];
 const A = {};
@@ -73,6 +73,34 @@ for (const [name, a] of Object.entries(A)) {
   const t = areaDecalTris(a.J), t0 = (budget.decalTris || {})[name] || 0;
   if (t - t0 > budget.limits.areaTrisWarn) warns.push(`${name}: decals add ${t - t0} triangles over the baseline (> ${budget.limits.areaTrisWarn})`);
   if (budget.perf && budget.perf.tris + (t - t0) > budget.limits.trisWarn) errs.push(`${name}: projected maximum ${budget.perf.tris + (t - t0)} triangles exceeds ${budget.limits.trisWarn} (limit ${budget.limits.tris})`);
+}
+// ground (phase 2): the road strips abut from the station to the end wall, material keys stay in the chunk's baseline, the lane street / pavements / holes / puddles are on the lane, the triangle estimate
+const strips = Object.values(A).flatMap(a => (a.D.ground ? a.D.ground.byType('roadStrip') : [])).sort((p, q) => p.z0 - q.z0);
+if (strips.length) {
+  if (Math.abs(strips[0].z0 - C.ROAD.z0) > 1e-6) errs.push(`the first road strip starts at z ${strips[0].z0}, the road at ${C.ROAD.z0} (the station's back door side)`);
+  if (Math.abs(strips[strips.length - 1].z1 - C.ROAD.z1) > 1e-6) errs.push(`the last road strip ends at z ${strips[strips.length - 1].z1}, the road at ${C.ROAD.z1}`);
+  for (let i = 1; i < strips.length; i++) { const d = strips[i].z0 - strips[i - 1].z1; if (d > 1e-6) errs.push(`gap of ${d.toFixed(2)} m between road strips ${strips[i - 1].id} and ${strips[i].id} (the sky would show)`); else if (d < -1e-6) errs.push(`road strips ${strips[i - 1].id} and ${strips[i].id} overlap by ${(-d).toFixed(2)} m (z-fighting, double kerbs)`); }
+}
+for (const [name, a] of Object.entries(A)) {
+  const G = a.D.ground; if (!G) continue;
+  const chunks = a.cfg.chunks ? Object.keys(a.cfg.chunks) : [];
+  for (const g of G.list) {
+    const T = GROUND_TYPES[g.type], ch = g.chunk || (chunks.length === 1 ? chunks[0] : null);
+    if (ch) { const base = budget.chunkKeys[ch] || []; for (const m of T.mats || []) if (!base.includes(m)) errs.push(`${g.id}: material key "${m}" is not in the baseline of chunk ${ch} (it would add a draw call there); see tools/stage_budget.json`); }
+    const b = a.cfg.bounds, cx = g.x !== undefined ? g.x : g.a ? g.a[0] : (g.x0 + g.x1) / 2, cz = g.z !== undefined ? g.z : g.a ? g.a[1] : (g.z0 + g.z1) / 2;
+    if (!['laneStreet', 'pavement', 'roadStrip', 'groundPlane', 'apron', 'channel'].includes(g.type) && (cx < b.x0 - 1 || cx > b.x1 + 1 || cz < b.z0 - 0.5 || cz > b.z1 + 0.5)) warns.push(`${g.id} (${g.type}) lies outside the ${name} bounds (${cx.toFixed(1)}, ${cz.toFixed(1)})`);
+    if (ch && a.cfg.chunks && a.cfg.chunks[ch] && !(g.chunk === undefined) && Object.keys(a.cfg.chunks).length > 1) { const r = a.cfg.chunks[ch]; if (cz < r.z0 || cz >= r.z1) warns.push(`${g.id}: its centre (z ${cz.toFixed(1)}) is outside chunk ${ch} (z ${r.z0}..${r.z1}): it would be culled with the wrong chunk`); }
+  }
+  if (name === 'lane') {
+    const st = G.byType('laneStreet')[0], pv = G.byType('pavement');
+    if (st) { if (st.x0 > C.ARCH_ZONE.x0) errs.push(`laneStreet x0 ${st.x0} is east of the arch passage (${C.ARCH_ZONE.x0}): the train arch and the player's start (${C.START.x}) would stand on nothing`); if (st.x1 < a.cfg.bounds.x1) warns.push(`laneStreet x1 ${st.x1} ends before the lane bounds (${a.cfg.bounds.x1}): the church side would show the bare ground`); }
+    for (const h of G.byType('coalHole')) if (!pv.some(p => h.x >= p.x0 && h.x <= p.x1 && h.z >= p.z0 && h.z <= p.z1)) warns.push(`${h.id} (${h.x}, ${h.z}) is not on a pavement`);
+    for (const q of [...G.byType('puddle'), ...G.byType('puddleSmall')]) if (q.z < C.LANE_Z - 0.1 || q.z > 0.1) warns.push(`${q.id} (${q.x}, ${q.z}) is outside the lane (z ${C.LANE_Z}..0)`); else if (st && (q.x < st.x0 || q.x > st.x1)) warns.push(`${q.id} (x ${q.x}) is outside the lane street (${st.x0}..${st.x1})`);
+    for (const p of pv) if (Math.abs(p.z1 - p.z0 - 0.95) > 1e-3) warns.push(`${p.id}: a pavement band is 0.95 m (it is ${(p.z1 - p.z0).toFixed(3)}); the game uses its centre`);
+  }
+  if (G.byType('breakup').length > 1) warns.push(`${name}: more than one breakup (ruts and trails are shared by all)`);
+  const t = areaGroundTris(a.J, name), t0 = (budget.groundTris || {})[name];
+  if (t0 !== undefined) { if (t - t0 > budget.limits.areaTrisWarn) warns.push(`${name}: ground adds about ${Math.round(t - t0)} triangles over the baseline (> ${budget.limits.areaTrisWarn})`); if (budget.perf && budget.perf.tris + (t - t0) > budget.limits.trisWarn) errs.push(`${name}: projected maximum ${Math.round(budget.perf.tris + (t - t0))} triangles exceeds ${budget.limits.trisWarn} (limit ${budget.limits.tris})`); }
 }
 warns.forEach(w => console.log('stage_lint warning:', w));
 if (errs.length) { errs.forEach(e => console.log('stage_lint FAIL:', e)); process.exit(1); }

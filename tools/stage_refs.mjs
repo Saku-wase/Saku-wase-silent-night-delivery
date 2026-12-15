@@ -4,7 +4,7 @@
 //   node tools/stage_refs.mjs --check  exit 1 when a file on disk is stale
 import fs from 'node:fs';
 import * as C from '../src/stageconst.js';
-import { DECAL_TYPES, LIGHT_STATES } from '../src/structrules.js';
+import { DECAL_TYPES, GROUND_TYPES, LIGHT_STATES } from '../src/structrules.js';
 const root = new URL('..', import.meta.url).pathname;
 export const registry = JSON.parse(fs.readFileSync(root + 'tools/stage_areas.json', 'utf8'));
 const r4 = v => Math.round(v * 1e4) / 1e4;
@@ -12,7 +12,7 @@ export function buildRefs() {
   const consts = {}; for (const [k, v] of Object.entries(C)) consts[k] = v;
   const rect = (x0, x1, z0, z1) => ({ x0, x1, z0, z1 });
   const lane = registry.lane;
-  const out = { consts, areas: {}, decalTypes: JSON.parse(JSON.stringify(DECAL_TYPES)), lightStates: LIGHT_STATES };
+  const out = { consts, areas: {}, decalTypes: JSON.parse(JSON.stringify(DECAL_TYPES)), groundTypes: JSON.parse(JSON.stringify(GROUND_TYPES)), lightStates: LIGHT_STATES };
   if (lane) {
     const b = lane.bounds, bands = (lane.rules && lane.rules.noColBands) || [];
     out.areas.lane = {

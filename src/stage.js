@@ -9,9 +9,11 @@ import { MARKET as MK, ALLEY as AL, ROADA as RD, STATION as ST } from './stageda
 import * as LS from './lampstate.js';
 import { mb, me } from './rndmark.js';
 import { R, hex, DEFAULTS } from './stagerules.js';
+import { breakupOptions, keepOutOf, driftStep } from './structrules.js';
+import RNDK from './stage/rndk.json';
 
 export const TUT_START = MK.TUT_START;           // under the station canopy, looking south-west (data: stage/market.blend -> src/stage/market.json)
-import { ROAD, VIA_H, VIA_DECK, ARCH_X, ALLEY_X, FACES } from './stageconst.js';
+import { ROAD, VIA_H, VIA_DECK, ARCH_X, ALLEY_X, LANE_Z, FACES } from './stageconst.js';
 export { ROAD, VIA_H, VIA_DECK, ARCH_X, ALLEY_X };   // one source: src/stageconst.js (re-exported so the old imports keep working)
 export const BARROW = MK.BARROW;                 // tutorial prop (moved here from the lane); placed in Blender
 export const BARREL = { x: AL.tutorial.barrel.x, z: AL.tutorial.barrel.z, r: AL.tutorial.barrel.r, h: AL.tutorial.barrel.h };   // alley hide spot (tutorial data, placed in stage/alley.blend)
@@ -29,29 +31,39 @@ export const CONSTABLE = { pts: AL.paths.constable.pts, ...DEFAULTS.constable, .
 
 const zsegs = (za, zb, cuts) => { const out = []; let cur = za; [...cuts].sort((a, b) => a[0] - b[0]).forEach(([a, b]) => { if (a > cur) out.push([cur, Math.min(a, zb)]); cur = Math.max(cur, b); }); if (cur < zb) out.push([cur, zb]); return out.filter(([a, b]) => b - a > 0.01); };
 
+// snow-stream slots of the ground builders (blender_structures_design.md 6.2): the item runs from its legacy start seed whatever the others drew, and the stream after it is "legacy start + K"
+// (K = src/stage/rndk.json, measured on the legacy data). A ground item the legacy had no slot for (a new road strip) draws from its own forked stream.
+const snowK = (id) => { for (const g of Object.values(RNDK.snow)) for (const [i, K] of g) if (i === id) return K; return null; };
+const snowAt = (group, slotId, items, build) => { const K = snowK(slotId); if (K === null) { items.forEach(build); return; }   // not measured yet (rndk_measure): draw straight from the stream
+  SN.snowSlots(group, K === null ? [] : [{ id: slotId, K }], items.map((it, i) => ({ ...it, id: i === 0 && K !== null ? slotId : it.id })), build); };
+const LANE_APRON = [[-3.6, -1.0]], LANE_DROP = [[LANE_Z, 0]];   // where the lane mouth cuts the east pavement and its kerb (stagerules: the lane's apron / dropped kerb)
+
 export function buildStage(scene, colliders, interact) {
   const M = D.extendMats(makeMats());
   const chunks = [], lamps = [], extras = [];
   const mk = (name, vis) => { const c = new Chunk(name, vis, M); chunks.push(c); mb('stage.' + c.name); return c; };
   const done = (c) => { me('stage.' + c.name); D.finish(c); c.flush(scene); c.colliders.forEach(k => colliders.push(k)); return c; };
   const plane = (c, key, x0, z0, x1, z1, y) => { const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0); g.rotateX(-Math.PI / 2); g.translate((x0 + x1) / 2, y, (z0 + z1) / 2); c.put(key, g); };
+  // ground planes and drainage channels of one alley chunk (data: groundPlane / channel items of stage/alley.blend, 05_ground)
+  const alleyGround = (c, chunk) => { const G = AL.ground; G.byType('groundPlane', chunk).forEach(g => plane(c, 'ground', g.x0, g.z0, g.x1, g.z1, 0.0)); G.byType('channel', chunk).forEach(g => c.box('vc', g.x0, 0.0, g.z0, g.x1, g.p.h, g.z1, hex(g.p.hex))); };
   // id / area: the lamp's identity for src/lampstate.js (looks only: its glass, halo, pool follow one factor); a lamp of a code table (station) passes a CODE_LAMPS id as `id` and no `light`
   const lampAt = (c, x, z, o = {}, id, area) => { const L = o.lit !== false && id ? LS.register({ id, area, x, y: 3.3, z, light: o.light || LS.codeLamp(id).light }) : null; LS.tag(c, L); P.lamp(c, x, z, o); LS.tag(c, null); if (o.lit !== false) lamps.push(new THREE.Vector3(x, 3.3, z)); c.colliders.push({ x0: x - 0.12, x1: x + 0.12, z0: z - 0.12, z1: z + 0.12, y0: 0, y1: 3 }); };
   const textMesh = (parent, tx, w, h, x, y, z, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: tx, emissive: 0x6a5a40, emissiveMap: tx })); m.position.set(x, y, z); m.rotation.y = ry; parent.add(m); return m; };
 
   // ---- the road strip between z = za and zb: carriageway, kerbs, pavements (east one leaves the lane's apron / dropped kerb alone) ----
-  function roadStrip(c, za, zb) {
+  function roadStrip(c, g) {   // g: a roadStrip item of the area's ground[] (z0, z1, ruts, litter); x is the road (ROAD)
+    const za = g.z0, zb = g.z1, q = g.p;
     mb('strip.' + c.name);
     plane(c, 'ground', ROAD.w1, za, ROAD.e0, zb, 0.0);
     c.box('flags', ROAD.w0, 0, za, ROAD.w1, 0.12, zb); c.box('stone', ROAD.w1 - 0.02, 0, za, ROAD.w1 + 0.1, 0.13, zb);
-    zsegs(za, zb, [[-3.6, -1.0]]).forEach(([a, b]) => { c.box('flags', ROAD.e0, 0, a, -24, 0.12, b); c.box('stone', ROAD.e0 - 0.1, 0, a, ROAD.e0 + 0.02, 0.13, b); });
-    zsegs(za, zb, [[-4.6, 0]]).forEach(([a, b]) => c.box('flags', -24, 0, a, ROAD.e1, 0.12, b));
+    zsegs(za, zb, LANE_APRON).forEach(([a, b]) => { c.box('flags', ROAD.e0, 0, a, -24, 0.12, b); c.box('stone', ROAD.e0 - 0.1, 0, a, ROAD.e0 + 0.02, 0.13, b); });
+    zsegs(za, zb, LANE_DROP).forEach(([a, b]) => c.box('flags', -24, 0, a, ROAD.e1, 0.12, b));
     if (za < -1.0 && zb > -3.6) { plane(c, 'ground', ROAD.e0, Math.max(za, -3.6), -24, Math.min(zb, -1.0), 0.0); }
     // cart ruts, wet patches and snow banked against the kerbs
-    for (const rx of [-30.5, -27.6]) c.box('vc', rx - 0.14, 0.003, za, rx + 0.14, 0.009, zb, 0x1a1712);
+    for (const rx of q.ruts) c.box('vc', rx - 0.14, 0.003, za, rx + 0.14, 0.009, zb, 0x1a1712);
     for (let z = za + 2; z < zb - 1; z += 3.7 + 2 * hash(z, 3)) { const r = 0.5 + 0.9 * hash(z, 5), g = new THREE.CylinderGeometry(r, r, 0.004, 12); g.scale(1, 1, 0.55 + 0.4 * hash(z, 8)); g.translate(-32 + 6 * hash(z, 9) + 1.5, 0.011, z); c.put('vc', g, 0x0e131a); }
-    for (let z = za; z < zb - 0.5; z += 11) { const len = Math.min(11, zb - z); SN.drift(len, 0.34, 0.07, ROAD.w1 - 0.02, 0.0, z + len / 2, { ry: Math.PI / 2 }); zsegs(z, z + len, [[-3.7, -0.9]]).forEach(([a, b]) => SN.drift(b - a, 0.3, 0.06, ROAD.e0 + 0.0, 0.0, (a + b) / 2, { ry: -Math.PI / 2 })); }
-    P.litter(c, -29, (za + zb) / 2, 3, 10, za);
+    snowAt('stage.' + c.name, 'strip.' + c.name, [g], () => { for (let z = za; z < zb - 0.5; z += 11) { const len = Math.min(11, zb - z); SN.drift(len, 0.34, 0.07, ROAD.w1 - 0.02, 0.0, z + len / 2, { ry: Math.PI / 2 }); zsegs(z, z + len, [[-3.7, -0.9]]).forEach(([a, b]) => SN.drift(b - a, 0.3, 0.06, ROAD.e0 + 0.0, 0.0, (a + b) / 2, { ry: -Math.PI / 2 })); } });
+    P.litter(c, ROAD.cx, (za + zb) / 2, q.litterR, q.litterN, q.litterSeed);
     me('strip.' + c.name);
   }
   // ---- the viaduct's west face between z0 and z1: soot-black brick, blind arches, girders on top ----
@@ -156,7 +168,7 @@ export function buildStage(scene, colliders, interact) {
     // platform bench, timetable board, milk churns, a wall clock
     stnProps(c);   // data: stage/station.blend -> src/stage/station.json (bench, milk churns, litter, luggage cluster, cart + the colliders derived from them); in the legacy order
     c.solid(-36, -97, -6, -80.75);
-    roadStrip(c, -81, -57); viaduct(c, -81, -57);
+    ST.ground.byType('roadStrip').forEach(g => roadStrip(c, g)); viaduct(c, -81, -57);
     ST.lamps.forEach((l) => lampAt(c, l.x, l.z, { ...(l.p || {}) }, l.id, 'station'));   // data: stn.01..03 with their `light` state
     SN.drift(30, 0.3, 0.06, -21, 0.0, -81.02, { ry: 0 });
     done(c);
@@ -165,13 +177,15 @@ export function buildStage(scene, colliders, interact) {
   // =========================================================== the market ruin (x -72..-34.5, z -81..-52)
   {
     const c = mk('market', (x, z) => z < -34 && x < -18);
-    plane(c, 'ground', -72, -81, ROAD.w0, -52, 0.0);
-    // worn flagged apron round the edge, a few paving patches, lamp pools etc.
-    c.box('flags', -72, 0, -81, -34.5, 0.12, -79.8); c.box('flags', -72, 0, -79.8, -70.8, 0.12, -52);
-    zsegs(-72, -34.5, [[AX - 2, AX + 2]]).forEach(([a, b]) => c.box('flags', a, 0, -53.2, b, 0.12, -52)); c.box('flags', -53.2, 0, -53.2, -53.0, 0.12, -52);
-    for (let k = 0; k < 10; k++) { const r = 1.0 + 2.2 * hash(k, 21), g = new THREE.CylinderGeometry(r, r, 0.004, 14); g.scale(1, 1, 0.5 + 0.4 * hash(k, 22)); g.translate(-68 + 32 * hash(k, 23), 0.011, -78 + 24 * hash(k, 24)); c.put('vc', g, 0x0e131a); }
-    const cobbleBreak = [[-64, -72, -56, -68.5], [-46, -62, -39, -57]];
-    cobbleBreak.forEach(([x0, z0, x1, z1]) => c.box('flags', x0, 0, z0, x1, 0.02, z1));
+    // data (stage/market.blend, 05_ground): the ground plane, the worn flagged apron round the edge, dark ground pools, paving patches (lamp pools etc. follow)
+    const GM = MK.ground;
+    GM.byType('groundPlane').forEach(g => plane(c, 'ground', g.x0, g.z0, g.x1, g.z1, 0.0));
+    GM.byType('apron').forEach(g => {
+      if (!g.p.alleyCut) { c.box('flags', g.x0, 0, g.z0, g.x1, g.p.h, g.z1); return; }
+      zsegs(g.x0, g.x1, [[AX - 2, AX + 2]]).forEach(([a, b]) => c.box('flags', a, 0, g.z0, b, g.p.h, g.z1)); c.box('flags', AX + 1.8, 0, g.z0, AX + 2, g.p.h, g.z1);   // the alley mouth stays open; its east end is capped
+    });
+    GM.byType('poolField').forEach(g => { for (let k = 0; k < g.p.n; k++) { const s = g.p.seed, r = 1.0 + 2.2 * hash(k, s), cg = new THREE.CylinderGeometry(r, r, 0.004, 14); cg.scale(1, 1, 0.5 + 0.4 * hash(k, s + 1)); cg.translate(g.x0 + (g.x1 - g.x0) * hash(k, s + 2), 0.011, g.z0 + (g.z1 - g.z0) * hash(k, s + 3)); c.put('vc', cg, 0x0e131a); } });
+    GM.byType('patch').forEach(g => c.box('flags', g.x0, 0, g.z0, g.x1, g.p.h, g.z1));
     // ring of buildings: ground-floor shop fronts with named fascias (stagedeco.shopfronts), lit windows with silhouettes, window boxes, shutters, drainpipes
     const DOORC = [0x1a1a18, 0x2a1c14, 0x1c2a22, 0x3a1416, 0x20303a];
     const front = (F, key, len, H, o, shops, pipes, seed, extra = {}) => {
@@ -188,14 +202,15 @@ export function buildStage(scene, colliders, interact) {
     // festoons, string lanterns, litter, snow drifts, stall lanterns, ground breakup, clutter
     MK.strings.filter(s => s.type === 'festoon').forEach(s => { const p = { ...DEFAULTS.festoon, ...s.p }; P.festoon(c, s.a[0], s.a[2], s.b[0], s.b[2], s.a[1], p.n, p.sag); });
     P.litter(c, -52, -66, 9, 60, 1); P.litter(c, -62, -72, 5, 20, 2); P.litter(c, -45, -60, 6, 26, 3);
-    for (let k = 0; k < 7; k++) SN.drift(2.4 + 2 * hash(k, 3), 0.9, 0.12, -66 + k * 5.6, 0.0, -75 + 14 * hash(k, 5), { ry: hash(k, 7) * 3.14 });
+    mb('drift.market');
+    snowAt('stage.market', 'drift.market', GM.byType('driftField'), (g) => { const st = driftStep(g), sd = g.p.seed; for (let k = 0; k < g.p.n; k++) SN.drift(2.4 + 2 * hash(k, sd), 0.9, 0.12, g.x0 + k * st, 0.0, g.z0 + (g.z1 - g.z0) * hash(k, sd + 2), { ry: hash(k, sd + 4) * 3.14 }); });   // loose drifts in the square
+    me('drift.market');
     // ---- polish: stall lanterns, string lanterns across the square, ground breakup and clutter (all off the south cover corridor z -56.5..-52)
     const stallLamp = (x, z, ry, lx) => { const cs = Math.cos(ry), sn = Math.sin(ry), wx = x + lx * cs + 0.55 * sn, wz = z - lx * sn + 0.55 * cs; D.hangLantern(c, wx, 1.95, wz, { dx: sn * 0.5, dz: cs * 0.5, pool: 3.0 }); };
     MK.props.filter(it => it.type === 'stall' && it.p && it.p.lanterns).forEach(it => it.p.lanterns.forEach(lx => stallLamp(it.x, it.z, R(it.ry || 0), lx)));
     MK.strings.filter(s => s.type === 'lanternString').forEach(s => { const p = { ...DEFAULTS.lanternString, ...s.p }; D.lanternString(c, s.a[0], s.a[1], s.a[2], s.b[0], s.b[1], s.b[2], { n: p.n, sag: p.sag, bunting: p.bunting }); });
-    const KEEP = (x, z) => z > -56.5 || x > -35.2;
-    D.groundBreakup(c, { x0: -71.5, x1: -35, z0: -80.5, z1: -56.5, seed: 5, keepOut: KEEP, stalls: MK.snowRing, walls: [[-71.5, -81, -35, -81, 0, 1], [-72, -80, -72, -57, 1, 0]], ruts: [[-35, -74.5, -62, -64, 0.4], [-35, -58.5, -64, -67, 1.8]], trails: [[-35.5, -77, -50.6, -68.4], [-70, -62, -53.5, -66.2], [-45, -57.5, -66, -76]] });
-    D.clutter(c, { x0: -71.5, x1: -35, z0: -80.5, z1: -56.5, seed: 9, keepOut: KEEP });
+    GM.byType('breakup').forEach(g => D.groundBreakup(c, breakupOptions(g, GM.byType('rut'), GM.byType('trail'), MK.snowRing)));   // walls / keep-out derived from the box (structrules.js)
+    GM.byType('clutterField').forEach(g => D.clutter(c, { x0: g.x0, x1: g.x1, z0: g.z0, z1: g.z1, seed: g.p.seed, keepOut: keepOutOf(g) }));
     // lamps: two lit, one dead (lampAt pushes the collider and the light point)
     MK.lamps.forEach(l => lampAt(c, l.x, l.z, { ...(l.p || {}) }, l.id, 'market'));
     // snow lumps against the facades
@@ -206,8 +221,7 @@ export function buildStage(scene, colliders, interact) {
   // =========================================================== the alley, north half (z -52..-30)
   {
     const c = mk('alleyN', (x, z) => x < -34.5 && x > -92 && z > -76 && z < -9);
-    plane(c, 'ground', -57, -52, -53, -30, 0.0);
-    c.box('vc', -55.4, 0.0, -52, -54.6, 0.012, -30, 0x14110e);                          // central channel
+    alleyGround(c, 'alleyN');   // data: the ground plane and the central channel (stage/alley.blend, 05_ground)
     const FW = Frame(c, -57, -30, 1, 0);  facade(c, FW, 22, 13, { brick: 'dkbrick', seed: 21, tone: 0.7, wet: true, doors: [[15, 0x2a1c14, 0]], lit: 0.16, boards: 0.5, spacing: 2.6, chimneys: 2, shops: [[15, 1.9, 10, 0, 0, false]] });
     const FE = Frame(c, ...fr('face.alleyN.e')); facade(c, FE, 22, 12.5, { brick: 'dkbrick', seed: 22, tone: 0.75, wet: true, doors: [[5, 0x1a1a18, 0], [16, 0x2a1c14, 0]], lit: 0.18, boards: 0.4, spacing: 2.6, chimneys: 2, shops: [[16, 1.9, 7, 0, 0, false]] });
     D.facadeDetail(c, FW, 22, 13, { seed: 21, pipes: [7.5], litUpper: 0.26 }); D.facadeDetail(c, FE, 22, 12.5, { seed: 22, pipes: [10.5], litUpper: 0.26 });
@@ -221,8 +235,7 @@ export function buildStage(scene, colliders, interact) {
   // =========================================================== the alley, south half and the bend east to the road
   {
     const c = mk('alleyS', (x, z) => (x < -36 && z > -60 && z < -3) || (x >= -36 && x < -17 && z > -28 && z < 6));
-    plane(c, 'ground', -57, -30, -53, -9, 0.0); plane(c, 'ground', -53, -13, ROAD.w0, -9, 0.0);
-    c.box('vc', -55.4, 0.0, -30, -54.6, 0.012, -9, 0x14110e); c.box('vc', -57, 0.0, -11.4, -34.5, 0.012, -10.6, 0x14110e);
+    alleyGround(c, 'alleyS');   // data: the two ground planes and the two channels
     const FW = Frame(c, -57, -9, 1, 0);  facade(c, FW, 21, 13, { brick: 'dkbrick', seed: 23, tone: 0.7, wet: true, doors: [[6, 0x2a1c14, 0]], lit: 0.12, boards: 0.6, spacing: 2.6, chimneys: 2 });
     const FE = Frame(c, -53, -30, -1, 0); facade(c, FE, 17, 12.5, { brick: 'dkbrick', seed: 24, tone: 0.75, wet: true, doors: [[8, 0x1a1a18, 0]], lit: 0.14, boards: 0.5, spacing: 2.6, chimneys: 1 });
     const FB1 = Frame(c, ...fr('face.alleyS.b1')); facade(c, FB1, 18.5, 12.5, { brick: 'dkbrick', seed: 25, tone: 0.8, wet: true, doors: [[11, 0x2a1c14, 0]], lit: 0.18, boards: 0.4, spacing: 2.6 });
@@ -238,7 +251,7 @@ export function buildStage(scene, colliders, interact) {
   // =========================================================== main road, z -57..-33
   {
     const c = mk('road1', (x, z) => z < 12 && z > -105 && x > -66 && x < -9);
-    roadStrip(c, -57, -33); viaduct(c, -57, -33);
+    RD.ground.byType('roadStrip', 'road1').forEach(g => roadStrip(c, g)); viaduct(c, -57, -33);
     const FE = Frame(c, -34.5, -33, 1, 0); facade(c, FE, 19, 12, { brick: 'brick', seed: 31, tone: 0.8, doors: [[7, 0x1c2a22, 0], [14.5, 0x3a1416, 1]], lit: 0.25, boards: 0.25, chimneys: 2, spacing: 2.6, shops: [[7, 3.0, 2, 0x7a2a22, 0xc8b890], [14.5, 3.0, 11, 0x2a4a2a, 0xc8c0a0], [2.5, 2.6, 8, 0x8a6a2a, 0xd8c8a0, false]] });
     c.solid(-53, -52, -34.5, -33);
     roadProps(c, 'road1');   // data: stage/road.blend (trough, crates + colliders, festoon, 2 lamps); the dray's z is anchor.dray
@@ -250,7 +263,7 @@ export function buildStage(scene, colliders, interact) {
   // =========================================================== main road, z -33..-9 (alley mouth)
   {
     const c = mk('road2', (x, z) => z < 40 && z > -62 && x > -62 && x < -9);
-    roadStrip(c, -33, -9); viaduct(c, -33, -10.3);
+    RD.ground.byType('roadStrip', 'road2').forEach(g => roadStrip(c, g)); viaduct(c, -33, -10.3);
     const FE = Frame(c, -34.5, -13, 1, 0); facade(c, FE, 20, 12, { brick: 'brick', seed: 32, tone: 0.85, doors: [[6.5, 0x2a1c14, 0], [13.5, 0x1a1a18, 0]], lit: 0.28, boards: 0.2, chimneys: 2, spacing: 2.6, shops: [[6.5, 3.0, 6, 0x20405a, 0xc8c0a0], [13.5, 3.0, 4, 0x4a2a3a, 0xb8a888], [19, 2.4, 3, 0x2a5a3a, 0xc8c0a0, false]] });
     c.solid(-53, -33, -34.5, -13);
     roadProps(c, 'road2');   // data: stage/road.blend (3 lamps, sign post, pillar box, barrel + crate cluster)
@@ -262,7 +275,7 @@ export function buildStage(scene, colliders, interact) {
   const house = {};
   {
     const c = mk('road3', (x, z) => z > -40 && x > -62 && x < -9);
-    roadStrip(c, -9, 25); viaduct(c, 5.7, 25);
+    RD.ground.byType('roadStrip', 'road3').forEach(g => roadStrip(c, g)); viaduct(c, 5.7, 25);
     // house 2: x -46.5..-34.5, z -8.5..13.5, facing the road. Door at z = 4.0 (u = 13.5 - 4.0 = 9.5)
     const FH = Frame(c, ...fr('face.road3.h2'));
     facade(c, FH, 22, 10.6, { brick: 'brick', seed: 41, tone: 1.0, fh: 3.4, doors: [[9.5, 0x1d2a22, 1]], doorW: 1.1, spacing: 2.8, litFn: (f, i) => (f === 1 && (i === 1 || i === 5)) || (f === 0 && i === 2), wreaths: [[9.5, 1.95]], chimneys: 3, driftY: 0.12 });

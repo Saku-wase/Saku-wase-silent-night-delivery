@@ -472,6 +472,224 @@
    "rnd": true
   }
  },
+ "groundTypes": {
+  "roadStrip": {
+   "shape": "box",
+   "areas": [
+    "station",
+    "road"
+   ],
+   "mats": [
+    "ground",
+    "flags",
+    "stone",
+    "vc"
+   ],
+   "xRoad": true,
+   "ints": [
+    "litterN"
+   ],
+   "p": {
+    "ruts": [
+     -30.5,
+     -27.6
+    ],
+    "litterR": 3,
+    "litterN": 10,
+    "litterSeed": null
+   }
+  },
+  "groundPlane": {
+   "shape": "box",
+   "areas": [
+    "market",
+    "alley"
+   ],
+   "mats": [
+    "ground"
+   ],
+   "p": {}
+  },
+  "apron": {
+   "shape": "box",
+   "areas": [
+    "market"
+   ],
+   "mats": [
+    "flags"
+   ],
+   "p": {
+    "h": 0.12,
+    "alleyCut": false
+   }
+  },
+  "poolField": {
+   "shape": "box",
+   "areas": [
+    "market"
+   ],
+   "mats": [
+    "vc"
+   ],
+   "ints": [
+    "n",
+    "seed"
+   ],
+   "p": {
+    "n": 10,
+    "seed": 21
+   }
+  },
+  "patch": {
+   "shape": "box",
+   "areas": [
+    "market"
+   ],
+   "mats": [
+    "flags"
+   ],
+   "p": {
+    "h": 0.02
+   }
+  },
+  "driftField": {
+   "shape": "box",
+   "areas": [
+    "market"
+   ],
+   "mats": [],
+   "snow": true,
+   "ints": [
+    "n",
+    "seed"
+   ],
+   "p": {
+    "n": 7,
+    "seed": 3
+   }
+  },
+  "breakup": {
+   "shape": "box",
+   "areas": [
+    "market"
+   ],
+   "mats": [
+    "vc"
+   ],
+   "ints": [
+    "seed"
+   ],
+   "p": {
+    "seed": 5
+   }
+  },
+  "rut": {
+   "shape": "line",
+   "areas": [
+    "market"
+   ],
+   "mats": [
+    "vc"
+   ],
+   "p": {
+    "bend": 0
+   }
+  },
+  "trail": {
+   "shape": "line",
+   "areas": [
+    "market"
+   ],
+   "mats": [
+    "vc"
+   ],
+   "p": {}
+  },
+  "clutterField": {
+   "shape": "box",
+   "areas": [
+    "market"
+   ],
+   "mats": [
+    "clutter0",
+    "clutter1",
+    "clutter2",
+    "clutter3"
+   ],
+   "ints": [
+    "seed"
+   ],
+   "p": {
+    "seed": 9
+   }
+  },
+  "channel": {
+   "shape": "box",
+   "areas": [
+    "alley"
+   ],
+   "mats": [
+    "vc"
+   ],
+   "p": {
+    "hex": "#14110e",
+    "h": 0.012
+   }
+  },
+  "laneStreet": {
+   "shape": "box",
+   "areas": [
+    "lane"
+   ],
+   "mats": [],
+   "zFixed": [
+    -3.6,
+    -1
+   ],
+   "p": {}
+  },
+  "pavement": {
+   "shape": "box",
+   "areas": [
+    "lane"
+   ],
+   "mats": [],
+   "p": {},
+   "band": 0.95
+  },
+  "puddle": {
+   "shape": "point",
+   "areas": [
+    "lane"
+   ],
+   "mats": [],
+   "p": {
+    "rx": 0.45,
+    "rz": 0.24,
+    "rot": 0
+   }
+  },
+  "puddleSmall": {
+   "shape": "point",
+   "areas": [
+    "lane"
+   ],
+   "mats": [],
+   "p": {
+    "sx": 0.5,
+    "sz": 0.14,
+    "flip": false
+   }
+  },
+  "coalHole": {
+   "shape": "point",
+   "areas": [
+    "lane"
+   ],
+   "mats": [],
+   "p": {}
+  }
+ },
  "lightStates": [
   "steady",
   "pulse",

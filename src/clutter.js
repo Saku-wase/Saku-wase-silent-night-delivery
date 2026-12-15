@@ -170,8 +170,8 @@ function buildClutterBody(scene) {
     g.filter = 'blur(2px)'; g.drawImage(g.canvas, 0, 0); g.filter = 'none';
   });
   const pm = new THREE.MeshStandardMaterial({ color: 0x0b0d12, roughness: 0.05, metalness: 0.0, transparent: true, opacity: 0.7, alphaMap: blob(), depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
-  const pud = [[-15, -1.0, 0.5, 0.14], [-9.4, -0.95, 0.7, 0.16], [-1.6, -1.0, 0.55, 0.14], [5.6, -0.98, 0.6, 0.15], [13.0, -0.9, 0.8, 0.2], [14.6, -0.85, 0.5, 0.15], [20, -1.0, 0.6, 0.14], [-6.5, -3.72, 0.6, 0.15], [4, -3.7, 0.7, 0.16], [15, -3.74, 0.5, 0.14]];
-  const pmats = pud.map(([x, z, sx, sz], i) => M4(x, groundY(z) + 0.004, z, 0, (i % 2) * Math.PI, 0, sx, 1, sz));
+  const pud = LANE.ground.byType('puddleSmall');   // data: puddleSmall items of stage/lane.blend (05_ground); `flip` turns the blob half a turn
+  const pmats = pud.map((g) => M4(g.x, groundY(g.z) + 0.004, g.z, 0, g.p.flip ? Math.PI : 0, 0, g.p.sx, 1, g.p.sz));
   const pg = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
   const streak = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.9).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x6a5030, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); streak.position.set(2.9, roadY(-3.15) + 0.01, -3.15); add(streak);
   // pavement puddles are now placed by puddles.js (drip lines, downpipes)

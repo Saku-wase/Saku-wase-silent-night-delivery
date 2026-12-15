@@ -43,7 +43,8 @@
       "npcPost",
       "path",
       "building"
-    ]
+    ],
+    "ground": true
   },
   "lane": {
     "blend": "stage/lane.blend",
@@ -91,7 +92,13 @@
       "passerby",
       "stash"
     ],
-    "decals": true
+    "decals": true,
+    "ground": true,
+    "groundMin": {
+      "laneStreet": 1,
+      "pavement": 1,
+      "coalHole": 1
+    }
   },
   "alley": {
     "blend": "stage/alley.blend",
@@ -130,7 +137,8 @@
       "tutSpot3",
       "constable"
     ],
-    "decals": true
+    "decals": true,
+    "ground": true
   },
   "road": {
     "blend": "stage/road.blend",
@@ -172,7 +180,8 @@
       "festoon",
       "dray"
     ],
-    "decals": true
+    "decals": true,
+    "ground": true
   },
   "station": {
     "blend": "stage/station.blend",
@@ -200,6 +209,7 @@
       "cart",
       "lamp"
     ],
-    "decals": true
+    "decals": true,
+    "ground": true
   }
 }

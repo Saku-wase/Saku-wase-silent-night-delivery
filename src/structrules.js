@@ -1,6 +1,6 @@
 // Structure rules (pure: no THREE, no DOM). blender_structures_design.md section 4: what the game derives from the structure data. Phase 1: decals (bills, notices, signs, plates, the wall lamp).
 // A decal is a card on a code-owned host face (src/stageconst.js FACES): { id, type, host, u, v, p }. Its world pose is derived from the host frame, so it follows its wall.
-import { FACES } from './stageconst.js';
+import { FACES, ROAD } from './stageconst.js';
 const r6 = v => Math.round(v * 1e6) / 1e6;
 
 // per type: default params and the one fixed property that matters to the budget / the lints. `mats` = the chunk material keys the builder uses (stage_check lints them against
@@ -48,3 +48,70 @@ export function deriveDecals(J, area) {
   const byHost = (h) => list.filter(d => d.host === h), byType = (t) => list.filter(d => d.type === t);
   return { list, byHost, byType };
 }
+
+// ============================================================ ground (phase 2): roads, kerbs, pavements, ground planes, puddles
+// `ground[]` of an area file (collection 05_ground / 06_roads in Blender): flat items on the floor, each a box (x0 x1 z0 z1), a point (x, z) or a 2-point line (a, b); `p` = the parameters of the type.
+// The game keeps every builder and feeds it these values; the derived dependents (kerbs, flags, wet streaks, keep-out zones, drift runs, puddle sites) are rules (stage.js, exterior.js, puddles.js).
+// shape: 'box' = x0 x1 z0 z1 (a roadStrip is a z range: its x extent is the road, ROAD in stageconst.js; a pavement is x0 x1 and the z of its centre); 'point' = x z; 'line' = a, b (x, z pairs).
+// `areas` = the area files that may hold the type; `mats` = the chunk material keys the builder uses (stage_lint checks them against the chunk's baseline in tools/stage_budget.json).
+export const GROUND_TYPES = {
+  roadStrip:   { shape: 'box',   areas: ['station', 'road'], mats: ['ground', 'flags', 'stone', 'vc'], xRoad: true, ints: ['litterN'], p: { ruts: [-30.5, -27.6], litterR: 3, litterN: 10, litterSeed: null } },   // carriageway, pavements, kerbs, ruts, wet discs, kerb drifts, litter (x is the road: ROAD)
+  groundPlane: { shape: 'box',   areas: ['market', 'alley'], mats: ['ground'], p: {} },                                                  // the walkable ground plane of a zone
+  apron:       { shape: 'box',   areas: ['market'], mats: ['flags'], p: { h: 0.12, alleyCut: false } },                                  // worn flagged apron round the market (alleyCut: leaves the alley mouth open and caps its east end)
+  poolField:   { shape: 'box',   areas: ['market'], mats: ['vc'], ints: ['n', 'seed'], p: { n: 10, seed: 21 } },                                              // n dark ground pools scattered in the box
+  patch:       { shape: 'box',   areas: ['market'], mats: ['flags'], p: { h: 0.02 } },                                                  // a paving patch
+  driftField:  { shape: 'box',   areas: ['market'], mats: [], snow: true, ints: ['n', 'seed'], p: { n: 7, seed: 3 } },                                      // n loose snow drifts along the box (x: evenly, z: hashed); one snow draw each
+  breakup:     { shape: 'box',   areas: ['market'], mats: ['vc'], ints: ['seed'], p: { seed: 5 } },                                                     // cobble tones, old snow, trails, ruts, wall piles (rut and trail items belong to it)
+  rut:         { shape: 'line',  areas: ['market'], mats: ['vc'], p: { bend: 0 } },                                                     // a wheel rut of the breakup: a to b, bend = the phase of its sideways swing
+  trail:       { shape: 'line',  areas: ['market'], mats: ['vc'], p: {} },                                                              // a footprint trail of the breakup: a to b
+  clutterField:{ shape: 'box',   areas: ['market'], mats: ['clutter0', 'clutter1', 'clutter2', 'clutter3'], ints: ['seed'], p: { seed: 9 } },           // scattered leaves, straw, planks and baskets (four instanced meshes)
+  channel:     { shape: 'box',   areas: ['alley'], mats: ['vc'], p: { hex: '#14110e', h: 0.012 } },                                      // a dark drainage channel on the alley floor
+  laneStreet:  { shape: 'box',   areas: ['lane'], mats: [], zFixed: [-3.6, -1.0], p: {} },                                                  // the lane's crowned carriageway + kennel + wet streaks + granite kerbs (x0 x1; z is the lane)
+  pavement:    { shape: 'box',   areas: ['lane'], mats: [], p: {}, band: 0.95 },                                                         // a pavement bed with its bevelled flags (x0 x1, z = the centre of the band)
+  puddle:      { shape: 'point', areas: ['lane'], mats: [], p: { rx: 0.45, rz: 0.24, rot: 0 } },                                          // a listed reflecting puddle (rx, rz: radii before the x2 of puddles.js; rot in radians)
+  puddleSmall: { shape: 'point', areas: ['lane'], mats: [], p: { sx: 0.5, sz: 0.14, flip: false } },                                     // a small non-reflective pavement / kerb puddle (clutter.js)
+  coalHole:    { shape: 'point', areas: ['lane'], mats: [], p: {} },                                                                     // an iron coal-hole cover on the pavement (instanced, one call)
+};
+// a roadStrip's x is the road (ROAD, code-owned), a laneStreet's z is the carriageway: the items carry only the free extent, the derived item all four
+export const withExtent = (it) => { const T = GROUND_TYPES[it.type] || {}; return { ...it, ...(T.xRoad ? { x0: ROAD.w0, x1: ROAD.e1 } : {}), ...(T.zFixed ? { z0: T.zFixed[0], z1: T.zFixed[1] } : {}) }; };
+export const groundParams = (it) => { const D = (GROUND_TYPES[it.type] || {}).p || {}, o = { ...D, ...(it.p || {}) }; if (it.type === 'roadStrip' && o.litterSeed === null) o.litterSeed = it.z0; return o; };
+const nat = id => id.split(/(\d+)/).map(t => /^\d+$/.test(t) ? +t : t);
+export const natCmpId = (a, b) => { const x = nat(a.id), y = nat(b.id); for (let i = 0; i < Math.min(x.length, y.length); i++) if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1; return x.length - y.length; };
+const fin = (...v) => v.every(Number.isFinite);
+export function checkGround(it, area) {
+  const T = GROUND_TYPES[it.type]; if (!T) throw new Error(`${it.id}: unknown ground type ${it.type}`);
+  if (area && !T.areas.includes(area)) throw new Error(`${it.id}: ${it.type} is not allowed in ${area} (allowed in ${T.areas.join(' / ')})`);
+  const p = groundParams(it);
+  for (const k of Object.keys(it.p || {})) if (!(k in T.p)) throw new Error(`${it.id}: unknown parameter ${k} for ${it.type}`);
+  if (T.shape === 'box') {
+    const e = withExtent(it); if (!fin(e.x0, e.x1, e.z0, e.z1)) throw new Error(`${it.id}: needs numbers ${T.xRoad ? '' : 'x0 x1 '}${T.zFixed ? '' : 'z0 z1'}`.trim());
+    if (!(e.x1 > e.x0)) throw new Error(`${it.id}: x1 must be larger than x0`); if (!(e.z1 > e.z0)) throw new Error(`${it.id}: z1 must be larger than z0`);
+  }
+  else if (T.shape === 'point') { if (!fin(it.x, it.z)) throw new Error(`${it.id}: needs numbers x, z`); }
+  else if (!(Array.isArray(it.a) && it.a.length === 2 && fin(...it.a) && Array.isArray(it.b) && it.b.length === 2 && fin(...it.b))) throw new Error(`${it.id}: needs a and b as [x, z]`);
+  const int = (k, lo, hi) => { if (!Number.isInteger(p[k]) || p[k] < lo || p[k] > hi) throw new Error(`${it.id}: ${k} must be an integer ${lo}..${hi}, is ${p[k]}`); };
+  if (it.type === 'poolField') int('n', 0, 60);
+  if (it.type === 'driftField') int('n', 1, 40);
+  if (it.type === 'roadStrip') { int('litterN', 0, 200); if (!Array.isArray(p.ruts) || !p.ruts.every(Number.isFinite)) throw new Error(`${it.id}: ruts must be a list of x`); if (!(p.litterR > 0)) throw new Error(`${it.id}: litterR must be > 0`); if (!Number.isFinite(p.litterSeed)) throw new Error(`${it.id}: litterSeed must be a number`); }
+  if (['poolField', 'driftField', 'breakup', 'clutterField'].includes(it.type)) int('seed', 0, 9999);
+  if (it.type === 'puddle' && !(p.rx > 0 && p.rz > 0 && Number.isFinite(p.rot))) throw new Error(`${it.id}: rx, rz must be > 0 and rot a number (radians)`);
+  if (it.type === 'puddleSmall' && !(p.sx > 0 && p.sz > 0)) throw new Error(`${it.id}: sx, sz must be > 0`);
+  return true;
+}
+// the ground items of one area file, in the natural id order (= the legacy build order)
+export function deriveGround(J, area) {
+  const list = (J.ground || []).map(it => { checkGround(it, area || J.area); return { ...withExtent(it), p: groundParams(it) }; }).sort(natCmpId);
+  const byType = (t, chunk) => list.filter(g => g.type === t && (chunk === undefined || g.chunk === chunk));
+  const inChunk = (chunk) => list.filter(g => g.chunk === chunk);
+  return { list, byType, inChunk };
+}
+// The market breakup's derived options (design 4.2): `keepOut` = the road side and the market's south cover corridor, `walls` = the building faces bounding the box (legacy: the station
+// face on the north, the west block on the west). The same numbers the legacy literals had for the legacy box.
+export const keepOutOf = (b) => (x, z) => z > b.z1 || x > b.x1 - 0.2;
+export const breakupOptions = (b, ruts, trails, stalls) => ({
+  x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1, seed: b.p.seed, keepOut: keepOutOf(b), stalls,
+  walls: [[b.x0, b.z0 - 0.5, b.x1, b.z0 - 0.5, 0, 1], [b.x0 - 0.5, b.z0 + 0.5, b.x0 - 0.5, b.z1 - 0.5, 1, 0]],
+  ruts: ruts.map(r => [r.a[0], r.a[1], r.b[0], r.b[1], r.p.bend]), trails: trails.map(t => [t.a[0], t.a[1], t.b[0], t.b[1]]),
+});
+// the loose drifts of a driftField: [x, z-hash index] helpers (builder in stage.js): x steps evenly from x0 to x1
+export const driftStep = (g) => g.p.n > 1 ? r6((g.x1 - g.x0) / (g.p.n - 1)) : 0;

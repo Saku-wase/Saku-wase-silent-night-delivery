@@ -7,9 +7,10 @@ from mathutils import Matrix
 from stage_common import ROOT, to_bl, refs, chunk_of, ANCHOR_X
 from stage_proxy import COLORS, proxy_mesh, M
 import stage_decals
+import stage_ground
 from stage_common import faces_of
 
-COLLS = ['15_decals', '20_props', '22_litter', '23_lamps', '30_strings', '40_npc', '45_anchors', '50_tutorial', '90_reference']
+COLLS = ['05_ground', '06_roads', '15_decals', '20_props', '22_litter', '23_lamps', '30_strings', '40_npc', '45_anchors', '50_tutorial', '90_reference']
 
 
 def build(area, cfg, J, out):
@@ -22,6 +23,10 @@ def build(area, cfg, J, out):
         if n == '50_tutorial' and not J.get('tutorial'):
             continue   # lane has none
         if n == '15_decals' and not J.get('decals'):
+            continue
+        if n == '05_ground' and not J.get('ground'):
+            continue
+        if n == '06_roads' and not any(g['type'] == 'roadStrip' for g in J.get('ground', [])):
             continue
         c = bpy.data.collections.new(n); root.children.link(c); COLL[n] = c
 
@@ -116,6 +121,9 @@ def build(area, cfg, J, out):
 
     for d in J.get('decals', []):   # v3: decals (bills, notices, signs, plates, the wall lamp) on the host faces
         stage_decals.add_decal(COLL['15_decals'], d, faces_of(area))
+
+    for g in J.get('ground', []):   # v3: roads, kerbs, pavements, ground planes, puddles
+        stage_ground.add_ground(COLL, g)
 
     # ---- reference (hide_select, ignored by the export): outlines + points from tools/stage_refs.json
     R = refs()['areas'].get(area, {})

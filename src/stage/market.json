@@ -1,7 +1,7 @@
 {
 "version": 1,
 "area": "market",
-"source": {"blend": "stage/market.blend", "sha256": "a03b240780e69cc86c59ce88169ecb5486d4049fd30767ccd6ca287c9afd04c9"},
+"source": {"blend": "stage/market.blend", "sha256": "80c6c9d0517174fa70ea80fbdf7b915d4fe58c04f17ec60f90c3d2d3820dfbea"},
 "bounds": {"x0": -72, "x1": -34.5, "z0": -81, "z1": -52},
 "buildings": [
   {"id": "bldg.N", "x0": -90, "x1": -34.5, "z0": -97, "z1": -81, "h": 12.5, "front": "S", "u0": 18, "len": 36, "style": {"boards": 0.35, "brick": "dkbrick", "chimneys": 3, "driftY": 0, "lit": 0.22, "seed": 11, "tone": 0.9}, "shops": [{"u": 8, "side": 1, "name": 0, "awn": ["#2a5a3a", "#c8c0a0"], "lit": 1}, {"u": 16, "side": 1, "name": 2, "lit": 1}, {"u": 24, "side": 1, "name": 6, "lit": 1}, {"u": 32, "side": -1, "name": 3, "awn": ["#7a2a22", "#c8b890"]}], "pipes": [12.5, 21.5, 28.2], "extra": {}},
@@ -58,6 +58,23 @@
   {"id": "str.lanterns.03", "type": "lanternString", "a": [-52, 7.2, -80.9], "b": [-52.8, 7.2, -52.1], "p": {"bunting": true, "n": 4, "sag": 2.7}},
   {"id": "str.lanterns.04", "type": "lanternString", "a": [-44.5, 7.2, -80.9], "b": [-43.7, 7.2, -52.1], "p": {"n": 4, "sag": 2.3}},
   {"id": "str.lanterns.05", "type": "lanternString", "a": [-38, 7.2, -80.9], "b": [-38.8, 7.2, -52.1], "p": {"bunting": true, "n": 4, "sag": 2.5}}
+],
+"ground": [
+  {"id": "gnd.market.apron1", "type": "apron", "x0": -72, "x1": -34.5, "z0": -81, "z1": -79.8, "p": {"alleyCut": false, "h": 0.12}},
+  {"id": "gnd.market.apron2", "type": "apron", "x0": -72, "x1": -70.8, "z0": -79.8, "z1": -52, "p": {"alleyCut": false, "h": 0.12}},
+  {"id": "gnd.market.apron3", "type": "apron", "x0": -72, "x1": -34.5, "z0": -53.2, "z1": -52, "p": {"alleyCut": true, "h": 0.12}},
+  {"id": "gnd.market.breakup", "type": "breakup", "x0": -71.5, "x1": -35, "z0": -80.5, "z1": -56.5, "p": {"seed": 5}},
+  {"id": "gnd.market.clutter", "type": "clutterField", "x0": -71.5, "x1": -35, "z0": -80.5, "z1": -56.5, "p": {"seed": 9}},
+  {"id": "gnd.market.drifts", "type": "driftField", "x0": -66, "x1": -32.4, "z0": -75, "z1": -61, "p": {"n": 7, "seed": 3}},
+  {"id": "gnd.market.patch1", "type": "patch", "x0": -64, "x1": -56, "z0": -72, "z1": -68.5, "p": {"h": 0.02}},
+  {"id": "gnd.market.patch2", "type": "patch", "x0": -46, "x1": -39, "z0": -62, "z1": -57, "p": {"h": 0.02}},
+  {"id": "gnd.market.plane", "type": "groundPlane", "x0": -72, "x1": -34.5, "z0": -81, "z1": -52, "p": {}},
+  {"id": "gnd.market.pools", "type": "poolField", "x0": -68, "x1": -36, "z0": -78, "z1": -54, "p": {"n": 10, "seed": 21}},
+  {"id": "gnd.market.rut1", "type": "rut", "a": [-35, -74.5], "b": [-62, -64], "p": {"bend": 0.4}},
+  {"id": "gnd.market.rut2", "type": "rut", "a": [-35, -58.5], "b": [-64, -67], "p": {"bend": 1.8}},
+  {"id": "gnd.market.trail1", "type": "trail", "a": [-35.5, -77], "b": [-50.6, -68.4], "p": {}},
+  {"id": "gnd.market.trail2", "type": "trail", "a": [-70, -62], "b": [-53.5, -66.2], "p": {}},
+  {"id": "gnd.market.trail3", "type": "trail", "a": [-45, -57.5], "b": [-66, -76], "p": {}}
 ],
 "tutorial": {
   "barrow": {"id": "tut.barrow", "x": -40, "z": -72, "ry": 0, "col": [-0.75, 0.75, -0.5, 0.5, 1.2]}

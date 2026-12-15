@@ -8,6 +8,7 @@ from mathutils import Matrix, Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from stage_common import ROOT, script_args, parse, to_bl, registry
 from stage_proxy import COLORS, proxy_mesh, building_mesh
+import stage_ground
 
 A = parse(script_args(), {'--area': 'market', '--json': '', '--out': ''})
 CFG = registry()[A['--area']]
@@ -28,7 +29,7 @@ sc.unit_settings.length_unit = 'METERS'
 # ---- collections
 root = bpy.data.collections.new('market'); sc.collection.children.link(root)
 COLL = {}
-for n in ['10_buildings', '20_props', '21_coverline', '23_lamps', '30_strings', '40_npc', '50_tutorial', '90_reference']:
+for n in ['05_ground', '10_buildings', '20_props', '21_coverline', '23_lamps', '30_strings', '40_npc', '50_tutorial', '90_reference']:
     c = bpy.data.collections.new(n); root.children.link(c); COLL[n] = c
 
 wall = bpy.data.materials.new('wall'); wall.diffuse_color = (0.45, 0.45, 0.47, 1)
@@ -164,6 +165,9 @@ T = J['tutorial']
 bw = T['barrow']
 o = mkobj('tut.barrow', proxy_mesh('barrow', {})); place(o, bw['x'], 0, bw['z'], bw.get('ry', 0), '50_tutorial'); color(o, 'barrow'); setprops(o, {'type': 'barrow', 'col': bw['col']})
 # (tut.barrel lives in stage/alley.blend since the alley step)
+
+for g in J.get('ground', []):   # phase 2: ground planes, aprons, fields, ruts and trails (the file stays version 1)
+    stage_ground.add_ground(COLL, g)
 
 
 # ---- reference (hide_select, ignored by the export)

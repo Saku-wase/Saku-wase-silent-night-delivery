@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { tex, rnd } from './textures.js';
+import { tex, rnd, rndSlots } from './textures.js';
 import { FONT, fitFont } from './fonts.js';
 import { pbr, metricBox, metricUV } from './pbr.js';
 import { W, HW, FL2 } from './level.js';
@@ -14,6 +14,7 @@ import { LANE_Z, FZ, START } from './stageconst.js';
 import { LANE } from './stagedata.js';
 import * as LS from './lampstate.js';
 import { mb, me } from './rndmark.js';
+import RNDK from './stage/rndk.json';
 export { START };   // one source: src/stageconst.js
 export const ROOF_Y = 6.4, RIDGE_Y = 8.4, RIDGE_Z = 5.5;
 export const roofY = (z) => z < RIDGE_Z ? ROOF_Y + z / RIDGE_Z * (RIDGE_Y - ROOF_Y) : RIDGE_Y - (z - RIDGE_Z) / (11 - RIDGE_Z) * (RIDGE_Y - ROOF_Y);
@@ -139,15 +140,17 @@ export function buildExterior(scene, colliders, interact) {
   const lampXZ = lanterns.map(([x, side]) => [x, side > 0 ? Fz - 0.55 : LANE_Z + 0.75 + 0.55]);
   const litXZ = lampXZ.filter((_, i) => lanterns[i][2]);
   lanterns.forEach(([x, , lit, id, light], i) => { if (lit) LS.register({ id, area: 'lane', x, y: 3.0, z: lampXZ[i][1], light: light || 'steady' }); });   // looks only: every visual of a lit lantern follows its factor
+  // data: stage/lane.blend 05_ground: the street (x0 x1: carriageway, kennel, wet streaks and granite kerbs; the plane is 4 segments per metre), two pavements, the coal-hole covers
+  const GL = LANE.ground, street = GL.byType('laneStreet')[0], sx0 = street.x0, sx1 = street.x1, sW = sx1 - sx0, scx = (sx0 + sx1) / 2, sdx = scx - 4, sSeg = Math.round(sW * 4);   // sdx: the noise stays anchored to the world (legacy centre x 4)
   const roadF = litXZ.map(() => 1); let roadDirty = false;   // the lit lanterns' factors as the baked road pools see them
   const pool = (x, z) => { let g = 0; for (const [lx, lz] of litXZ) { const d2 = (x - lx) ** 2 + (z - lz) ** 2; g += Math.exp(-d2 / 2.56); } return Math.min(g, 1.4); };
   // crown profile, s = |distance from road centre|
   const roadH = (s) => s < 0.16 ? -0.04 + 0.02 * (s / 0.16) ** 2 : -0.02 + 0.055 * sm(0.16, 0.75, s) - 0.015 * sm(0.75, 1.3, s);
   // crowned carriageway with a rounded kennel down the middle; r,g = dark wet cobble albedo (+ lamp pools), b = wheel-track wetness mask
-  const rg = new THREE.PlaneGeometry(56, 2.6, 224, 26); rg.rotateX(-Math.PI / 2);
+  const rg = new THREE.PlaneGeometry(sW, 2.6, sSeg, 26); rg.rotateX(-Math.PI / 2);
   { const rp = rg.attributes.position, rc = new Float32Array(rp.count * 3), roadK = new Float64Array(rp.count), roadG = litXZ.map(() => new Float64Array(rp.count));
     for (let i = 0; i < rp.count; i++) {
-      const zl = rp.getZ(i), s = Math.abs(zl), x = rp.getX(i), wx = x + 4, wz = zl - 2.3;
+      const zl = rp.getZ(i), s = Math.abs(zl), x = rp.getX(i) + sdx, wx = x + 4, wz = zl - 2.3;
       rp.setY(i, roadH(s));
       const n = 0.5 + 0.5 * Math.sin(x * 3.1 + zl * 5.3) * Math.sin(x * 1.7 + 1);
       const track = Math.exp(-(((s - 0.62) / 0.17) ** 2));
@@ -181,23 +184,23 @@ float rvn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh2(
   };
   roadMat.customProgramCacheKey = () => 'roadwet2';
   const road = new THREE.Mesh(rg, roadMat);
-  road.position.set(4, 0, -2.3); scene.add(road);
+  road.position.set(scx, 0, -2.3); scene.add(road);
   // kennel follows the road's own height, 4 mm under it, so it never floats
-  const kg = new THREE.PlaneGeometry(56, 0.3, 224, 6); kg.rotateX(-Math.PI / 2);
+  const kg = new THREE.PlaneGeometry(sW, 0.3, sSeg, 6); kg.rotateX(-Math.PI / 2);
   { const kp = kg.attributes.position; for (let i = 0; i < kp.count; i++) kp.setY(i, roadH(Math.abs(kp.getZ(i))) - 0.004); kg.computeVertexNormals(); }
   const kennel = new THREE.Mesh(kg, new THREE.MeshStandardMaterial({ color: 0x0a0806, roughness: 0.08, metalness: 0 }));
-  kennel.position.set(4, 0, -2.3); scene.add(kennel);
+  kennel.position.set(scx, 0, -2.3); scene.add(kennel);
   // C2: wet streaks lying in the kennel and running from each downpipe foot to the kerb channel (one merged decal, one call)
-  { const st = canv(64, 512, (g, w, h) => {
+  { let st; rndSlots('ext.ground', [{ id: 'laneStreet', K: RNDK.rnd['ext.ground'][0][1] }], [{ ...street, id: 'laneStreet' }], () => { st = canv(64, 512, (g, w, h) => {
       g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
       for (let i = 0; i < 26; i++) { const x = w * (0.18 + 0.64 * rnd()), ww = 1.5 + rnd() * 5, y0 = rnd() * h, ln = 90 + rnd() * 380, gr = g.createLinearGradient(0, y0, 0, y0 + ln); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.2, `rgba(255,255,255,${0.35 + rnd() * 0.5})`); gr.addColorStop(0.8, `rgba(255,255,255,${0.3 + rnd() * 0.5})`); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(x - ww / 2, y0, ww, ln); }
       const body = g.createLinearGradient(0, 0, w, 0); body.addColorStop(0, 'rgba(0,0,0,1)'); body.addColorStop(0.3, 'rgba(0,0,0,0)'); body.addColorStop(0.7, 'rgba(0,0,0,0)'); body.addColorStop(1, 'rgba(0,0,0,1)'); g.fillStyle = body; g.fillRect(0, 0, w, h);
-    });
+    }); });
     st.colorSpace = THREE.NoColorSpace; st.wrapT = THREE.RepeatWrapping;
     const gs = [];
-    { const g = new THREE.PlaneGeometry(0.56, 56, 6, 224); g.rotateX(-Math.PI / 2); g.rotateY(Math.PI / 2);   // long axis -> x
+    { const g = new THREE.PlaneGeometry(0.56, sW, 6, sSeg); g.rotateX(-Math.PI / 2); g.rotateY(Math.PI / 2);   // long axis -> x
       const p = g.attributes.position, uv = g.attributes.uv;
-      for (let i = 0; i < p.count; i++) { const zl = p.getZ(i), x = p.getX(i); p.setY(i, roadH(Math.abs(zl)) + 0.004 + 0.002 * (0)); p.setX(i, x + 4); p.setZ(i, zl - 2.3); uv.setXY(i, uv.getX(i), (x + 28) / 4.5); }
+      for (let i = 0; i < p.count; i++) { const zl = p.getZ(i), x = p.getX(i); p.setY(i, roadH(Math.abs(zl)) + 0.004 + 0.002 * (0)); p.setX(i, x + scx); p.setZ(i, zl - 2.3); uv.setXY(i, uv.getX(i), (x + sdx + 28) / 4.5); }
       gs.push(g); }
     const pipesX = [0.18, 10.82]; for (let i = I0; i <= 6; i++) if (i !== 0 && i !== 1) pipesX.push(i * W + 0.18);
     pipesX.forEach((x, k) => {   // across the flags to the kerb, then along the channel
@@ -213,7 +216,7 @@ float rvn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh2(
   // granite kerbs: one instanced profile, 0.9-1.2 m stones, 6 mm gaps, tiny jitter
   { const kerbG = prof([[0.15, -0.03], [-0.15, -0.03], [-0.15, 0.14], [0.13, 0.14], [0.15, 0.12]], 1);
     const list = [];
-    for (const side of [1, -1]) { let x = -24; while (x < 32) { const len = 0.9 + hash(x, side) * 0.3; list.push([x + len / 2, side, len - 0.006]); x += len; } }
+    for (const side of [1, -1]) { let x = sx0; while (x < sx1) { const len = 0.9 + hash(x, side) * 0.3; list.push([x + len / 2, side, len - 0.006]); x += len; } }
     const im = new THREE.InstancedMesh(kerbG, mats.stone, list.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
     list.forEach(([x, side, len], i) => {
       e.set(0, (side < 0 ? Math.PI : 0) + (hash(x, 3) - 0.5) * 0.014, 0); q.setFromEuler(e);
@@ -224,16 +227,17 @@ float rvn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh2(
     list.forEach(([x, side], i) => { im.getMatrixAt(i, m4); const p = new THREE.Vector3(), s = new THREE.Vector3(); m4.decompose(p, q, s); p.z = side > 0 ? -1.1 : -3.5; m4.compose(p, q, s); im.setMatrixAt(i, m4); });
     scene.add(im); }
   // pavements raised +0.12: dark bed, then bevelled instanced flags
-  [[-0.475, -0.5], [-4.125, -4.1]].forEach(([zc]) => box(56, 0.105, 0.95, L({ color: 0x14120f }), 4, 0.0525, zc));
+  const paves = GL.byType('pavement').map(g => ({ x0: g.x0, x1: g.x1, zc: (g.z0 + g.z1) / 2 }));   // the flagged bands (0.95 m wide, raised 0.12): x extent and the centre of the band
+  paves.forEach((pv) => box(pv.x1 - pv.x0, 0.105, 0.95, L({ color: 0x14120f }), (pv.x0 + pv.x1) / 2, 0.0525, pv.zc));
   { const fl = [], geos = [0, 1, 2].map((v) => { const g = new RoundedBoxGeometry(0.6, 0.06, 0.9, 1, 0.01); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 0.9 + v * 0.31, uv.getY(i) * 0.9 + v * 0.17); return g; });
-    for (const zc of [-0.475, -4.125]) { let x = -24; while (x < 32) { const len = 0.62 + hash(x, zc) * 0.4; if (hash(x, zc + 4) > 0.03) fl.push([x + len / 2, zc, len - 0.005, Math.floor(hash(x, zc + 1) * 3)]); x += len; } }
+    for (const { x0: px0, x1: px1, zc } of paves) { let x = px0; while (x < px1) { const len = 0.62 + hash(x, zc) * 0.4; if (hash(x, zc + 4) > 0.03) fl.push([x + len / 2, zc, len - 0.005, Math.floor(hash(x, zc + 1) * 3)]); x += len; } }
     for (let v = 0; v < 3; v++) {
       const sub = fl.filter(f => f[3] === v), im = new THREE.InstancedMesh(geos[v], pbr('stone_tiles_02', { tile: 0.8, tint: 0xa8a090 }), sub.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion();
       sub.forEach(([x, zc, len], i) => { q.setFromEuler(new THREE.Euler((hash(x, 11) - 0.5) * 0.01, (hash(x, 12) - 0.5) * 0.02, (hash(x, 13) - 0.5) * 0.01)); m4.compose(new THREE.Vector3(x, 0.09 + (hash(x, 14) - 0.5) * 0.008, zc + (hash(x, 15) - 0.5) * 0.01), q, new THREE.Vector3(len / 0.6, 1, 0.99)); im.setMatrixAt(i, m4); const k = 0.7 + 0.3 * hash(x, zc + 2), pl = Math.min(1, pool(x, zc)); im.setColorAt(i, new THREE.Color(k * (1 + 0.6 * pl), k * (1 + 0.45 * pl), k * (1.02 - 0.1 * pl))); });
       scene.add(im);
     } }
   // iron coal-hole covers
-  { const cs = [[-17, -0.5], [-9.3, -0.5], [-3, -0.5], [13.5, -0.5], [20, -0.5], [27.5, -0.5], [-14, -4.1], [-2, -4.1], [9, -4.1], [22, -4.1]];
+  { const cs = GL.byType('coalHole').map(g => [g.x, g.z]);
     const im = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.17, 0.17, 0.02, 16), pbr('rusty_painted_metal', { tile: 0.5, tint: 0x666666 }), cs.length), m4 = new THREE.Matrix4();
     cs.forEach(([x, z], i) => { m4.makeTranslation(x, 0.125, z); im.setMatrixAt(i, m4); }); scene.add(im); }
 

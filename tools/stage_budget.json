@@ -180,5 +180,12 @@
   "road2": 8778,
   "road3": 4570,
   "roadEnd": 13112
+ },
+ "groundTris": {
+  "market": 10998,
+  "lane": 34374,
+  "alley": 42,
+  "road": 2300,
+  "station": 700
  }
 }

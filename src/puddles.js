@@ -1,6 +1,7 @@
 // Live-reflection puddles: one Reflector over the road, cut into puddle shapes by a world-space mask.
 import * as THREE from 'three';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
+import { LANE } from './stagedata.js';
 
 const Y = 0.03;   // reflector plane height; puddle quads carry their own height (road or pavement) in the geometry
 const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -25,9 +26,10 @@ export const SITES = (() => {
   for (let x = -16; x < 29; x += 1.25) { const h = hash(x, 3); if (h < 0.6) add(x + h, -3.9, 0.35 + h * 0.6, 0.18 + h * 0.1, PAVE, (h - 0.15) * 0.3); }
   for (let x = -16; x < 29; x += 3.2) { const h = hash(x, 4); if (h < 0.7) add(x + h * 2, -3.42, 0.5 + h * 0.6, 0.16, roadY(-3.42) + 0.02); }
   for (let x = -22; x < 29; x += 4.5) { const h = hash(x, 5); if (h < 0.3) add(x + h * 1.5, -2.3, 0.4 + h * 0.7, 0.15, roadY(-2.3) + 0.02); }
-  [[-13.2, -2.92], [-10.4, -1.68], [-7.6, -1.7], [-4.3, -2.95], [-1.4, -2.95], [2.2, -1.66], [6.4, -2.9], [9.0, -2.94], [11.6, -1.68], [14.9, -2.9], [17.8, -1.68], [20.6, -2.92], [23.5, -2.9], [26.4, -1.7]].forEach(([x, z]) => add(x, z, 0.45, 0.24, roadY(z) + 0.02, 0.2));   // sunk setts in the ruts
-  [[-19.6, -1.9], [-18.6, -2.75], [-19.2, -3.25]].forEach(([x, z]) => add(x, z, 0.5, 0.3, roadY(z) + 0.02, 0.4)); // drips under the arch vault
-  return out.filter(s => s[0] > -23.2);   // nothing west of the arch (Stage A's road has no puddles)
+  // the listed pools (data: puddle items of stage/lane.blend, 05_ground; radii before the x2 above): sunk setts in the ruts, drips under the arch vault; their height follows the road
+  for (const g of LANE.ground.byType('puddle')) add(g.x, g.z, g.p.rx, g.p.rz, roadY(g.z) + 0.02, g.p.rot);
+  const street = LANE.ground.byType('laneStreet')[0];
+  return out.filter(s => s[0] > street.x0 + 0.8);   // nothing west of the arch (Stage A's road has no puddles): 0.8 m inside the street's west end (-23.2)
 })();
 
 // JS twin of the GLSL edge (keep both in step). Returns 0..1.

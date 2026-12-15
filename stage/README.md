@@ -134,6 +134,44 @@
 
 板は壁の枠（`u` = 壁に沿った位置、`v` = 高さ、`d` = 壁からの距離）で位置が決まります。いまの壁はコードの中にあるので動かせませんが、建物が Blender に出てくる次の段階では、建物を動かすと板も一緒についていきます（`host` の名前は、そのとき建物の名前に自動で置き換わります）。
 
+## 道・歩道・地面の編集
+
+地面に敷いてあるもの（道の帯、広場の地面、石畳の斑、歩道、水たまり、石炭の穴、裏路地の排水溝）は、各エリアの `05_ground`（道の帯だけ `06_roads`）にあります。`market.blend` にも入っています。道の幅（`ROAD`）と、通りの断面（縁石の高さ、傾き）はコードの中にあり、Blender からは動かせません。動かせるのは z（奥行き）と飾りだけです。
+
+### 開き方と動かし方
+
+1. エリアの `.blend` を開き、`7` で真上から見ます。`05_ground` / `06_roads` の物を選びます。
+2. 箱の種類（帯、地面、歩道、石畳の斑など）は、薄い箱です。`G` で動かし、箱の大きさ（メッシュ）で範囲を変えます。範囲は箱の外形から読みます。
+3. 点の種類（`puddle` `puddleSmall` `coalHole`）は、Empty の位置です。線の種類（`rut` `trail`）は2点の線（カーブ）です。
+4. 書き出し（Scripting の `stage_export_run.py`）で `ground[]` が JSON に入ります。名前は `gnd.<エリア>.<名前>` で、名前の番号順が、ゲームが作る順番です。順番を入れ替えると、乱数や雪の流れが変わることがあります。
+
+### 種類（`type`）と、変えてよい値
+
+| `type` | 何か | カスタムプロパティ |
+|---|---|---|
+| `roadStrip` | 道の帯（駅前、大通りの3つ）。縁石、雪の吹きだまり、わだちを含む | `ruts`（わだちの x 位置）、`litterR` `litterN` `litterSeed`（ゴミの範囲、数、乱数） |
+| `groundPlane` | 市場と裏路地の地面の板 | なし |
+| `apron` | 市場の縁の舗装 | `h`（高さ）、`alleyCut`（裏路地の口を切る） |
+| `poolField` | 市場の水たまり群 | `n` `seed` |
+| `patch` | 石畳の斑 | `h` |
+| `driftField` | 市場の雪の吹きだまり | `n` `seed` |
+| `breakup` | 地面のざらつき | `seed` |
+| `rut` / `trail` | わだち、踏み跡（2点の線） | `bend`（rut のみ） |
+| `clutterField` | 市場のがらくたの範囲 | `seed` |
+| `channel` | 裏路地の排水溝 | `hex` `h` |
+| `laneStreet` | 路地の通り（x の範囲だけ。z は -3.6 ～ -1.0 でコード固定） | なし |
+| `pavement` | 路地の歩道（石の敷き石の帯） | なし（帯の幅 0.95 m は固定） |
+| `puddle` | 路地の水たまり（反射する） | `rx` `rz` `rot` |
+| `puddleSmall` | 小さな水たまり | `sx` `sz` `flip` |
+| `coalHole` | 歩道の石炭の穴の蓋 | なし |
+
+- 石炭の穴は、歩道の上に置いてください（外れると検査が止めます）。水たまりは、通りの範囲の中に置きます。
+- 水たまりの向き `rot` は、カスタムプロパティの値を使います。Blender で回したときだけ（1e-3 rad より大きい差）、回転が優先されます（Blender の z 回転は -rot）。
+- 歩道の帯の幅（0.95 m）、道の x の範囲、路地の通りの z は、書き出しません。コードが決めます。
+- `puddleSmall` は、元のゲームでも描かれていなかったので、動かしても画面は変わりません（データだけです）。
+- 水たまりの置き場の抽選（雨のしずくの当たり）はコード側のままです。`puddle` を動かすと、その場所が変わります。
+- 描画の負荷：箱を足すと三角形が増えます。`node tools/stage_lint.mjs` が、`tools/stage_budget.json` の `groundTris` の基準と比べます。
+
 ## 準備（最初の1回だけ）
 
 - **Blender 4.5 LTS** を入れます。バージョンは `tools/stage_bpy_version` に書いてあります（4.5.x）。違うバージョンで保存すると、エージェント側で開けなくなることがあります。
@@ -202,6 +240,7 @@
 - 予算の検査：`tools/stage_budget.json`（各チャンクの材質キーの基準、三角形の上限）、`tools/stage_tris.mjs`（三角形の見積もり）。`node tools/stage_lint.mjs` が、デカールがチャンクに新しい材質を足していないか、三角形が 495k を超えないかを見ます。
 - 乱数の K（`src/stage/rndk.json`）：`node detail_loop/rndk_measure.cjs PORT --write`（`?rndk` で、レガシーコードの印 `mb()` / `me()` の間の乱数の消費数を数えます）。`rndSlots` / `snowSlots`（`src/textures.js` `src/snow.js`）は、次の段階の建物が使う部品です。
 - 参考のゴースト（任意）：`npm run stage:preview` で、ゲームが実際に作っている壁・地面・高架を `stage/preview/<エリア>.glb`（git に入りません）に書き出し、Blender の Scripting で `tools/stage_preview_import.py` を実行すると `95_preview`（選べない、書き出しに含まれない、書き出しのたびに消える）に出ます。
+- 地面のデータ（`ground[]`）：`GROUND_TYPES` と `deriveGround` は `src/structrules.js`。ゲーム側は `stage.js`（`roadStrip`、市場、裏路地）、`exterior.js`（路地の通りと歩道）、`puddles.js`、`clutter.js`。`market.json` は version 1 のまま `ground[]` を持ちます。雪の乱数は `snowAt`（スロット `strip.<チャンク>` と `drift.market`、K は `rndk.json`）。元の値は `tools/legacy/ground.mjs`。往復試験：`bash tools/stage_roundtrip_ground.sh PORT`。
 - 横断検査：`node tools/stage_lint.mjs`（スタート位置やアーチの通り道を当たり判定がふさいでいないか、など）。
 - ラウンドトリップ試験：`bash tools/stage_roundtrip_test.sh lane 5180`（`alley` `road` `station` も同じ形で動きます。路地は、木箱の山を 2 m、隠れ樽を 1 m、巡回路の点を 2 m 動かして確かめます。`road` は、水飲み桶を東へ 2 m、荷馬車を南へ 2 m 動かして、当たり判定とプレイヤーが止まる位置を確かめます。`station` は、ベンチを南へ 3 m、ガス灯 `stn.02` を東へ 1 m 動かして確かめます）。
 - 巡査の動きの記録：`node detail_loop/stage_patrol_trace.cjs PORT --save FILE`（比べるときは `--cmp FILE`）。

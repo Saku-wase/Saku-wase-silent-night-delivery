@@ -1,7 +1,7 @@
 {
 "version": 3,
 "area": "alley",
-"source": {"blend": "stage/alley.blend", "sha256": "d81d83d71d2fd1a8efd61908936e474328627e13cf8bf79ad7267d2b8c4daa1a"},
+"source": {"blend": "stage/alley.blend", "sha256": "96839516a192a23c8059efae26c9575d6b054d2fd81b3e7d2973b37ef6949212"},
 "bounds": {"x0": -57, "x1": -34.5, "z0": -52, "z1": -9},
 "props": [
   {"id": "prop.cluster.a01", "type": "cluster", "x": -56.45, "y": 0, "z": -47.1, "ry": 0, "chunk": "alleyN", "p": {}, "col": [-0.55, 0.55, -1.1, 1.1, 1], "parts": [{"type": "barrel", "x": -56.5, "y": 0, "z": -47.6, "ry": 0, "p": {}}, {"type": "barrel", "x": -56.4, "y": 0, "z": -46.6, "ry": 0, "p": {"hex": "#3a2c1c"}}]},
@@ -34,6 +34,14 @@
 "decals": [
   {"id": "dcl.alley.bend", "type": "wallLamp", "host": "face.alleyS.b1", "u": 0.5, "v": 3, "p": {"light": "steady"}},
   {"id": "dcl.alley.plate", "type": "plate", "host": "face.alleyN.e", "u": 2.2, "v": 2.85, "p": {"h": 0.17, "row": 9, "w": 1.2}}
+],
+"ground": [
+  {"id": "gnd.alley.channel1", "type": "channel", "x0": -55.4, "x1": -54.6, "z0": -52, "z1": -30, "chunk": "alleyN", "p": {"h": 0.012, "hex": "#14110e"}},
+  {"id": "gnd.alley.channel2", "type": "channel", "x0": -55.4, "x1": -54.6, "z0": -30, "z1": -9, "chunk": "alleyS", "p": {"h": 0.012, "hex": "#14110e"}},
+  {"id": "gnd.alley.channel3", "type": "channel", "x0": -57, "x1": -34.5, "z0": -11.4, "z1": -10.6, "chunk": "alleyS", "p": {"h": 0.012, "hex": "#14110e"}},
+  {"id": "gnd.alley.plane1", "type": "groundPlane", "x0": -57, "x1": -53, "z0": -52, "z1": -30, "chunk": "alleyN", "p": {}},
+  {"id": "gnd.alley.plane2", "type": "groundPlane", "x0": -57, "x1": -53, "z0": -30, "z1": -9, "chunk": "alleyS", "p": {}},
+  {"id": "gnd.alley.plane3", "type": "groundPlane", "x0": -53, "x1": -34.5, "z0": -13, "z1": -9, "chunk": "alleyS", "p": {}}
 ],
 "tutorial": {
   "barrel": {"h": 1.5, "id": "tut.barrel", "r": 0.52, "x": -56, "z": -30.5}
