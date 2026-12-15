@@ -42,6 +42,8 @@ def build(area, cfg, J, out):
 
     for it in J['props']:
         t, p = it['type'], it.get('p') or {}
+        if t == 'churns':
+            p = {'n': 3, **p}   # always explicit: the proxy shows the count
         coll = '22_litter' if t in ('litterLane', 'litter') else '23_lamps' if t == 'lantern' else '20_props'
         if t == 'cluster':   # alley: a wire box (the collider) with the parts as children; moving the box moves the parts
             col = it.get('col') or [min(q['x'] - it['x'] for q in it['parts']) - 0.3, max(q['x'] - it['x'] for q in it['parts']) + 0.3,

@@ -58,7 +58,7 @@ def from_bl(v):          # Blender -> three (x, y, z)
     return (v[0], v[2], -v[1])
 
 
-TYPES = 'building stall cart crate barrel sack post chestnut hay planks cluster lamp festoon lanternString barrow hideBarrel npcStart npcPost path litter trough signPost pillarBox cab'.split()
+TYPES = 'building stall cart crate barrel sack post chestnut hay planks cluster lamp festoon lanternString barrow hideBarrel npcStart npcPost path litter trough signPost pillarBox cab bench churns'.split()
 REQUIRED = ['tut.barrow', 'npc.tut_start', 'npc.drunk_post', 'path.drunk_wander']   # (tut.barrel moved to alley.blend)
 # params per type: name -> default (None = no default / list)
 PARAMS = {
@@ -102,3 +102,7 @@ PARAMS.update({
     'signPost': {'idx': 0, 'w': 0.9, 'h': 0.28, 'y': 2.3},
 })
 ANCHOR_X = {'dray': -28.0}   # an anchor that exports only z keeps this x (DRAY.x)
+# ---- station (chunk kit, v2): the platform bench and the row of milk churns (n, 0.5 m apart along +x); the cart, litter and luggage cluster reuse the market / alley types
+PARAMS.update({
+    'bench': {}, 'churns': {'n': 3},
+})

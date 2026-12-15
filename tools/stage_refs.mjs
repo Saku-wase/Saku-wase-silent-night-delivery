@@ -39,6 +39,13 @@ export function buildRefs() {
       points: { 'ref.house2_door': { x: -34.4, z: 4 } },
     };
   }
+  if (registry.station) {
+    const b = registry.station.bounds, R = C.ROAD;
+    out.areas.station = {
+      outlines: { 'ref.station_wall': rect(-36, -6, -97, -80.75), 'ref.canopy': rect(-33.95, -26.05, -81, -77.7), 'ref.road': rect(R.w0, R.e1, b.z0, b.z1), 'ref.carriageway': rect(R.w1, R.e0, b.z0, b.z1) },
+      points: { 'ref.back_door': { x: -30, z: -80.95 } },
+    };
+  }
   return JSON.parse(JSON.stringify(out), (k, v) => typeof v === 'number' ? r4(v) : v);
 }
 export function buildRules() {

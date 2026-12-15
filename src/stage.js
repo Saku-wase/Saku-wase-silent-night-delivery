@@ -5,7 +5,7 @@ import { Chunk, Frame, makeMats, facade, windowAt, doorAt, wreathAt, signTexture
 import * as SN from './snow.js';
 import * as D from './stagedeco.js';
 import { VIEW } from './drunkview.js';
-import { MARKET as MK, ALLEY as AL, ROADA as RD } from './stagedata.js';
+import { MARKET as MK, ALLEY as AL, ROADA as RD, STATION as ST } from './stagedata.js';
 import * as LS from './lampstate.js';
 import { R, hex, DEFAULTS } from './stagerules.js';
 
@@ -68,6 +68,9 @@ export function buildStage(scene, colliders, interact) {
     }
     for (let z = z0 + 1.5; z < z1 - 0.6; z += 3) F.box('vc', z - z0 - 0.04, z - z0 + 0.04, H - 0.8, H - 0.16, 0, 0.1, 0x2a2a2c);
   }
+  // station props (the bench: slats, back, legs; the row of n milk churns 0.5 m apart along +x), relative to the object's origin
+  const stnBench = (c, x, z) => { c.box('vc', x - 1.0, 0.42, z - 0.1, x + 1.0, 0.48, z + 0.4, 0x5a4632); c.box('vc', x - 1.0, 0.48, z - 0.4, x + 1.0, 1.1, z - 0.32, 0x4a3826); [x - 0.8, x + 0.8].forEach(bx => c.box('vc', bx - 0.04, 0, z - 0.1, bx + 0.04, 0.42, z + 0.3, 0x1a1a1c)); };
+  const stnChurns = (c, x, z, n) => { for (let k = 0; k < n; k++) { const g = new THREE.CylinderGeometry(0.2, 0.17, 0.7, 8); g.translate(x + k * 0.5, 0.35, z); c.put('vc', g, 0x7a7a78); } };
   // one layout prop (market and alley data share the builders); clusters build their parts
   const hexA = a => a && a.map(hex);
   const buildProp = (c, it) => {
@@ -88,6 +91,8 @@ export function buildStage(scene, colliders, interact) {
       case 'signPost': P.signPost(c, x, z, p.idx, ry, p.w, p.h, p.y); break;
       case 'pillarBox': P.pillarBox(c, x, z); break;
       case 'cab': cab(c, x, z); break;
+      case 'bench': stnBench(c, x, z); break;    // (station props are built unrotated: the exporter ignores their rotation)
+      case 'churns': stnChurns(c, x, z, p.n); break;
       default: console.warn('stage: unknown prop type', it.type);
     }
   };
@@ -103,6 +108,8 @@ export function buildStage(scene, colliders, interact) {
     RD.inChunk(RD.strings, name).filter(q => q.type === 'festoon').forEach((q) => { const p = { ...DEFAULTS.festoon, ...q.p }; P.festoon(c, q.a[0], q.a[2], q.b[0], q.b[2], q.a[1], p.n, p.sag); });
     RD.inChunk(RD.lamps, name).forEach((l) => lampAt(c, l.x, l.z, { ...(l.p || {}) }, l.id, 'road'));
   };
+  // the station's layout data (stage/station.blend -> src/stage/station.json): props in the legacy order (bench, churns, litter, luggage cluster, cart); colliders derived (the cart has none)
+  const stnProps = (c) => ['bench', 'churns', 'litter', 'cluster', 'cart'].forEach((t) => ST.byType(t).forEach((it) => { buildProp(c, it); if (it._col) c.colliders.push({ ...it._col }); }));
   // tutorial-prop positions the facades must leave free are handled by layout; here are the lamps / props of each zone
   const AX = ALLEY_X;
 
@@ -124,19 +131,12 @@ export function buildStage(scene, colliders, interact) {
     const pg = new THREE.PlaneGeometry(6, 5); pg.rotateX(-Math.PI / 2); pg.translate(-29.5, 0.135, -78.2); c.put('add', pg);
     signAt(F, 6, 4.2, 4.15, 1.05, 0, { d: 0.12 });
     // platform bench, timetable board, milk churns, a wall clock
-    c.box('vc', -23.6, 0.42, -80.4, -21.6, 0.48, -79.9, 0x5a4632); c.box('vc', -23.6, 0.48, -80.7, -21.6, 1.1, -80.62, 0x4a3826); [-23.4, -21.8].forEach(x => c.box('vc', x - 0.04, 0, -80.4, x + 0.04, 0.42, -80.0, 0x1a1a1c)); c.solid(-23.8, -80.8, -21.4, -79.8, 1.1);
+    stnProps(c);   // data: stage/station.blend -> src/stage/station.json (bench, milk churns, litter, luggage cluster, cart + the colliders derived from them); in the legacy order
     F.box('vc', 18.2, 19.8, 1.0, 2.2, 0.05, 0.1, 0x14110d); F.quad('glassD', 18.3, 1.1, 1.4, 1.0, 0.11);
     { const g = new THREE.CylinderGeometry(0.45, 0.45, 0.1, 16); g.rotateX(Math.PI / 2); const [cx, cz] = F.pt(22.5, 0.12); g.translate(cx, 5.0, cz); c.put('vc', g, 0x14110d); const g2 = new THREE.CylinderGeometry(0.38, 0.38, 0.02, 16); g2.rotateX(Math.PI / 2); const [cx2, cz2] = F.pt(22.5, 0.19); g2.translate(cx2, 5.0, cz2); c.put('lampG', g2); F.box('vc', 22.46, 22.54, 5.0, 5.34, 0.2, 0.22, 0x14110d); F.box('vc', 22.5, 22.78, 4.96, 5.04, 0.2, 0.22, 0x14110d); }
-    for (let k = 0; k < 3; k++) { const g = new THREE.CylinderGeometry(0.2, 0.17, 0.7, 8); g.translate(-35.0 + k * 0.5, 0.35, -80.2); c.put('vc', g, 0x7a7a78); } c.solid(-35.4, -80.5, -33.5, -79.9, 0.8);
-    P.litter(c, -29, -78, 4, 12, 3);
-    // luggage on the platform apron
-    P.crate(c, -24.6, -79.4, 0.7, 0.3); P.crate(c, -24.0, -78.7, 0.55, -0.2); P.crate(c, -24.5, -79.2, 0.5, 0.6, 0.63); P.barrel(c, -23.2, -79.5); P.sack(c, -22.4, -79.3, 0x7a6a4a); P.sack(c, -22.0, -78.8, 0x6a5a3a);
-    c.solid(-25.3, -80.3, -22.6, -78.5, 2);
-    // west of the door: a cart and milk churns
-    P.cart(c, -33.0, -79.6, Math.PI / 2 + 0.2);
     c.solid(-36, -97, -6, -80.75);
     roadStrip(c, -81, -57); viaduct(c, -81, -57);
-    lampAt(c, -33.8, -77.2, { pool: 8 }, 'stn.01', 'station'); lampAt(c, -25.2, -70.5, { pool: 7 }, 'stn.02', 'station'); lampAt(c, -33.8, -62, { pool: 7 }, 'stn.03', 'station');
+    ST.lamps.forEach((l) => lampAt(c, l.x, l.z, { ...(l.p || {}) }, l.id, 'station'));   // data: stn.01..03 with their `light` state
     SN.drift(30, 0.3, 0.06, -21, 0.0, -81.02, { ry: 0 });
     done(c);
   }

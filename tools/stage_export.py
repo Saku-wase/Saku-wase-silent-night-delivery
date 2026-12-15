@@ -38,7 +38,7 @@ def need_open(blend):
     bpy.ops.wm.open_mainfile(filepath=blend)
 
 
-PROXY_TYPES = set('stall cart crate barrel sack post chestnut hay planks cluster lamp hideBarrel lbarrel lcrate handcart litterLane lantern stranger stash litter trough signPost pillarBox cab dray'.split())
+PROXY_TYPES = set('stall cart crate barrel sack post chestnut hay planks cluster lamp hideBarrel lbarrel lcrate handcart litterLane lantern stranger stash litter trough signPost pillarBox cab dray bench churns'.split())
 
 
 def refresh_proxies():
@@ -47,7 +47,7 @@ def refresh_proxies():
         t = o.get('type')
         if o.type != 'MESH' or t in (None, 'building', 'npcStart', 'npcPost', 'barrow') or o.name.startswith('ref.') or t not in PROXY_TYPES:
             continue
-        p = {k: o[k] for k in ('w', 's', 'h', 'r', 'up', 'kind') if k in o.keys()}
+        p = {k: o[k] for k in ('w', 's', 'h', 'r', 'up', 'kind', 'n') if k in o.keys()}
         col = list(o['col']) if t == 'cluster' and 'col' in o.keys() and not isinstance(o['col'], (int, float)) else None
         if t == 'cluster' and col is None:
             continue
@@ -394,10 +394,10 @@ def export_v2(name, cfg):
             err('%s: type "%s" is not allowed in %s (allowed: %s)' % (o.name, t, name, ', '.join(sorted(allowed)))); continue
         if t in PROPS:
             J['props'].append(prop_v2(o, t, cfg))
-        elif t in ('cluster', 'litter', 'trough', 'signPost', 'pillarBox', 'cab', 'post'):
+        elif t in ('cluster', 'litter', 'trough', 'signPost', 'pillarBox', 'cab', 'post', 'bench', 'churns', 'cart'):
             d = prop_of(o)
             if d:
-                if t in ('litter', 'pillarBox', 'cab'):
+                if t in ('litter', 'pillarBox', 'cab', 'bench', 'churns'):
                     if abs(((d['ry'] + 180) % 360) - 180) > 0.01:
                         warn('%s: rotation is ignored for %s' % (o.name, t))
                     d['ry'] = 0

@@ -144,3 +144,55 @@ There are none on the road at origin/main. The "second constable" `WATCH` was un
 
 - The container restarted mid-run; the servers and the long tests were re-run. `walk` trials of `road_block.cjs` do not move the player in this headless setup (also at the baseline, equal output); the flood fill is the real reachability test.
 - Not done: station (step 5).
+
+---
+
+# Step 5: the `station` area (the last one)
+
+Implements design step 5 (`station`: the `stn` chunk's props and lamps). Branch `claude/blender-station`, base origin/main cba2f75 (G + lane + alley + road + lamp states merged). All five areas are now in Blender.
+
+## What was built
+
+| Piece | File |
+|---|---|
+| Registry entry (`kit chunk`, v2, one chunk `stn`, bounds x -36..-21.3 z -81..-57, no required names, types `bench churns litter cluster cart lamp`) | `tools/stage_areas.json` |
+| Legacy table -> JSON with self-check (every derived prop collider equals the legacy `c.solid(...)` within 1e-4, in the legacy order bench, churns, luggage; the cart has none) | `tools/legacy/station.mjs` -> `src/stage/station.json` |
+| Data: `prop.bench.s01` (-22.6, -80.3), `prop.churns.s01` (-35, -80.2, `n` 3), `prop.litter.s01` (r 4, n 12, seed 3), `prop.cluster.s01` (3 crates, barrel, 2 sacks, `col` = the luggage solid), `prop.cart.s01` (`col: false`), lamps `stn.01` (pool 8, pulse), `stn.02` (steady), `stn.03` (flicker) | `src/stage/station.json` (v2, no `chunk` keys: one chunk) |
+| New types `bench`, `churns` (default boxes `[-1.2,1.2,-.5,.5,1.1]`, `[-.4, .5 n, -.3,.3,.8]`); `churns.n` default 3 | `src/stagerules.js`, `tools/stage_common.py`, `stage_proxy.py` |
+| Game wiring | `src/stage.js`: `buildProp` gained `bench` / `churns` (built relative to the origin, unrotated), `stnProps(c)` builds the five types in the legacy order (bench, churns, litter, cluster, cart) and pushes the derived colliders, the 3 lamps go through `lampAt(..., l.id, 'station')`. `src/stagedata.js`: `STATION`. The canopy columns and their colliders, the dead lantern, pool, sign, clock, timetable board and the station solid stay code |
+| Lamps | the three `stn.*` entries left `CODE_LAMPS` (`src/lampcode.js` keeps only `alley.bend`); the lamp ids are unchanged, so the per-lamp hash (phase, flicker schedule) and the states are the same; `tools/lamp_assign.mjs` reads them from `station.json`; `lamp_apply.py` and `stage:export` cover the fifth file with no change |
+| Blender side | `stage_bootstrap_v2.py` (`churns.n` always explicit), `stage_export.py` (`bench churns cart` through the generic prop exporter; rotation of bench / churns ignored with a warning), `stage_refs.mjs` (station outlines for `90_reference`) |
+| Tests | `stage_rules_test.mjs` (station section), `stage_roundtrip_station.cjs`, `tools/stage_roundtrip_test.sh station`; `stage_layout_test.cjs` now sets `__snd.G.t = 0` after freezing the clock |
+| Docs | `stage/README.md` (area table, section `station.blend の開き方（駅）`, plain Japanese), `lamp_states.md` |
+
+## NPCs
+
+There are none in the station area at origin/main (the tutorial start `npc.tut_start` stands under the canopy but is `market.blend`'s). `station.json` has no `npc` / `paths`. The patrol trace (alley constable) is unchanged.
+
+## Deviations and notes
+
+- No `rndRegion` was needed: bench, churns, `P.litter`, crate, barrel, sack and cart draw nothing from the global `rnd()` (stagekit / stagedeco never call it), so the seed after the build is unchanged without a region. Verified: seed 339365543 equals the baseline.
+- Part order inside the cluster follows the canonical JSON order (sorted by x, z), not the legacy call order; the geometry is the same multiset (0 unmatched triangles) and nothing draws randomness in between.
+- The `stage_layout_test.cjs` change: since the lamp-states commit the lamp glass / halo / pool vertex colours and the PointLight intensities follow `G.t`, which differs between two page loads (the clock froze at a different `G.t`), so the test flagged every lamp in every area. It now sets `G.t = 0` after the freeze; with that, base against branch is equal.
+- Two dev servers on one `node_modules/.vite` cache (the worktrees share it by symlink) break each other ("504 Outdated Optimize Dep", the page never loads): run the base and the branch server one after the other (`--force`).
+- `markers_test.cjs` takes longer than ten minutes here; in the foreground the tool call ended it ("browser disconnected", fails 2); run in the background it ends with fails 0.
+- The opening perf sweep reports a triangle maximum of 494k at t 40.5 (the previous report said 461k; ground patches and snow work landed since): still <= 500k, and the geometry of this step equals the baseline's triangle for triangle.
+
+## Results (swiftshader, q=medium, baseline = origin/main cba2f75 in the worktree snd-snow)
+
+| # | Test | Result |
+|---|---|---|
+| 1 | `npx vite build` | 0 errors |
+| 2 | Layout equality (`stage_layout_test.cjs --chunks market,stn,alleyN,alleyS,road1,road2,road3,roadEnd --scene lane`): 302 meshes, **0 unmatched of 254 790 triangles**, colliders 290/290 (multiset), 19 stage lamps in order, lampPos, 23 lights in order, 40 interact boxes, covers, spots, stranger, stash, **rnd seed 339365543 equal**, programs 556, 0 errors | PASS |
+| 3 | Other areas: `market.json`, `lane.json`, `alley.json`, `road.json` and the four .blend files untouched (byte-identical; `git status` shows no change) | PASS |
+| 4 | Programs 556 in ready / openingStart / play / playViews / pause / roof / inside (plain and `tut`). `op2_perf.cjs medium`: outside max 442 calls (<= 450), inside kitchen 394 (<= 400), tris max 494k (<= 500k); `tut`: 401 / 395, 474k | PASS |
+| 5 | `drunk_test.mjs` ALL PASS; `tut_train_test.cjs` ALL PASS; `markers_test.cjs` fails 0; `op2_t7.cjs` and `op2_t7.cjs tut`: skip == natural end, 0 mismatches; `stage_patrol_trace.cjs --cmp` identical to base (max diff 0, 2455 frames), spots equal | PASS |
+| 6 | `npm run stage:check` (check + lint + `export --check` for market, lane, alley, road, station), `npm run stage:test` | PASS |
+| 7 | Round trip (`tools/stage_roundtrip_test.sh station 5602`): `prop.bench.s01` +3 m in z, lamp `stn.02` +1 m in x. Bench collider (-23.8..-21.4, -77.8..-76.8, h 1.1) exists, the old one is gone, a ray hits the seat at the new spot (0.48) and not at the old (0.12); the lamp's collider, light point and `lampPos` slot moved, the three states stay pulse / steady / flicker; the player walking east along z -77.3 stops at x -24.10; seed equal, programs 556, 0 errors. JSON restored by the script | PASS |
+
+Scratchpad: the built bundle is `scratchpad/station/game.js`.
+
+## Not done / next
+
+- Nothing is left of design steps 1-5. Code-side positions that stay lint inputs (canopy columns, dead lantern, station solid, the tutorial start under the canopy) are unchanged.
+

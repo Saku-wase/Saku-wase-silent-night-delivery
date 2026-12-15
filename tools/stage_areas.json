@@ -170,5 +170,32 @@
       "festoon",
       "dray"
     ]
+  },
+  "station": {
+    "blend": "stage/station.blend",
+    "json": "src/stage/station.json",
+    "kit": "chunk",
+    "version": 2,
+    "bounds": {
+      "x0": -36,
+      "x1": -21.3,
+      "z0": -81,
+      "z1": -57
+    },
+    "chunks": {
+      "stn": {
+        "z0": -999,
+        "z1": 999
+      }
+    },
+    "required": [],
+    "types": [
+      "bench",
+      "churns",
+      "litter",
+      "cluster",
+      "cart",
+      "lamp"
+    ]
   }
 }

@@ -10,7 +10,7 @@ COLORS = {   # viewport colour by type (Solid shading "Object")
     'building': (0.45, 0.45, 0.47, 1), 'cover': (1.0, 0.5, 0.1, 1),
     'lbarrel': (0.75, 0.62, 0.38, 1), 'lcrate': (0.75, 0.62, 0.38, 1), 'handcart': (0.45, 0.28, 0.14, 1), 'litterLane': (0.5, 0.35, 0.2, 1),
     'lantern': (1.0, 0.85, 0.2, 1), 'unlit': (0.45, 0.4, 0.2, 1), 'stranger': (0.2, 0.8, 0.3, 1), 'stash': (0.6, 0.3, 0.8, 1),
-    'trough': (0.5, 0.5, 0.45, 1), 'signPost': (0.5, 0.5, 0.5, 1), 'pillarBox': (0.7, 0.1, 0.1, 1), 'cab': (0.3, 0.25, 0.2, 1), 'dray': (0.6, 0.3, 0.8, 1),
+    'trough': (0.5, 0.5, 0.45, 1), 'signPost': (0.5, 0.5, 0.5, 1), 'pillarBox': (0.7, 0.1, 0.1, 1), 'cab': (0.3, 0.25, 0.2, 1), 'dray': (0.6, 0.3, 0.8, 1), 'bench': (0.35, 0.25, 0.15, 1), 'churns': (0.6, 0.6, 0.62, 1),
     'litter': (0.5, 0.35, 0.2, 1), 'tutSpot2': (0.2, 0.8, 0.3, 1), 'tutSpot3': (0.2, 0.8, 0.3, 1),
 }
 
@@ -102,6 +102,12 @@ def build(t, p, col=None):
         key = 'pillarBox'; m.cyl(0.3, 1.6, 10)
     elif t == 'cab':   # the cab (x +-0.9, z -1.1..+0.9 behind) and the horse towards -z (Blender +Y)
         key = 'cab'; m.box(-0.9, 0.9, -1.1, 1.0, 0, 2.3); m.box(-0.3, 0.3, 1.0, 4.5, 0, 2.3)
+    elif t == 'bench':   # x +-1.2, z +-0.5; the back rest on the -z side (Blender +Y)
+        key = 'bench'; m.box(-1.0, 1.0, -0.4, 0.1, 0, 0.48); m.box(-1.0, 1.0, 0.32, 0.4, 0, 1.1)
+    elif t == 'churns':
+        n = int(p.get('n', 3)); key = 'churns.n%d' % n
+        for k in range(n):
+            m.cyl(0.2, 0.7, 8, 0.0, k * 0.5, 0.0)
     elif t == 'dray':   # the whole road, wall to wall, collider 3 m high (z +-0.55)
         key = 'dray'; m.box(-6.5, 6.5, -0.55, 0.55, 0, 3.0)
     elif t == 'cluster':

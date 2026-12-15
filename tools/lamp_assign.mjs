@@ -14,7 +14,7 @@ const lamps = [];
 const add = (id, area, x, z, extra = {}) => lamps.push({ id, area, x, z, ...extra });
 // excluded lamps stay steady (reason in the doc)
 const EXCL = { 'arch': 'the arch lamp: archtrain.js already shudders it when the train passes', 'lamp.r03': 'the title flythrough (dread.js) puts this lamp out on a script' };
-for (const l of CODE_LAMPS.filter(l => l.area === 'station')) add(l.id, 'station', l.x, l.z);
+for (const l of J('station').lamps) add(l.id, 'station', l.x, l.z);   // station.json, in the order of the ids (stn.01..03 = the order along the forecourt)
 const mk = J('market'); const nn = (list, from) => { const out = [], rest = [...list]; let cur = from; while (rest.length) { rest.sort((a, b) => Math.hypot(a.x - cur.x, a.z - cur.z) - Math.hypot(b.x - cur.x, b.z - cur.z)); cur = rest.shift(); out.push(cur); } return out; };
 const stn = lamps.filter(l => l.area === 'station');
 for (const l of nn(mk.lamps.filter(l => (l.p || {}).lit !== false), stn[stn.length - 1])) add(l.id, 'market', l.x, l.z);

@@ -109,5 +109,18 @@ ok(M.strings.filter(s => s.type === 'festoon').length === 4 && M.strings.filter(
   near(A.anchors.dray.z, -49.6, 'dray z'); const mv = deriveArea({ ...RJ, props: RJ.props.map(q => q.id === 'prop.trough.r01' ? { ...q, x: q.x + 2 } : q) }, {});
   ok(findBox(mv.propColliders, S(-31.8, -57.4, -30.8, -55.0, 0.9)) && !findBox(mv.propColliders, solids[0]), 'road: moving the trough +2 m in x moves its collider');
 }
+// ---- station (v2): legacy literals of src/stage.js `stn` chunk at origin/main cba2f75
+{
+  const SJ = JSON.parse(fs.readFileSync(new URL('../src/stage/station.json', import.meta.url))), A = deriveArea(SJ, {});
+  const solids = [S(-23.8, -80.8, -21.4, -79.8, 1.1), S(-35.4, -80.5, -33.5, -79.9, 0.8), S(-25.3, -80.3, -22.6, -78.5, 2)];
+  ok(A.propColliders.length === 3 && A.covers.length === 0, 'station: 3 prop colliders (bench, churns, luggage), no cover, none for the cart');
+  solids.forEach((b, i) => ok(findBox(A.propColliders, b), 'station collider ' + i));
+  ok(A.byType('cart').length === 1 && A.byType('cart')[0]._col === null, 'station: the cart has no collider (col: false)');
+  ok(A.lamps.length === 3 && A.lamps.map(l => l.p.light).join() === 'pulse,steady,flicker', 'station: lamps stn.01..03 pulse, steady, flicker');
+  const mv = deriveArea({ ...SJ, props: SJ.props.map(q => q.id === 'prop.bench.s01' ? { ...q, z: q.z + 3 } : q) }, {});
+  ok(findBox(mv.propColliders, S(-23.8, -77.8, -21.4, -76.8, 1.1)) && !findBox(mv.propColliders, solids[0]), 'station: moving the bench +3 m in z moves its collider');
+  const cn = deriveArea({ ...SJ, props: SJ.props.map(q => q.id === 'prop.churns.s01' ? { ...q, p: { n: 5 } } : q) }, {});
+  ok(findBox(cn.propColliders, S(-35.4, -80.5, -32.5, -79.9, 0.8)), 'station: 5 churns widen the collider');
+}
 console.log(fails ? `stage_rules_test: ${fails} FAIL` : 'stage_rules_test: all PASS');
 process.exit(fails ? 1 : 0);

@@ -15,7 +15,7 @@ async function dump() {
   await p.addInitScript(() => { const real = performance.now.bind(performance); window.__frozen = null; performance.now = () => window.__frozen === null ? real() : window.__frozen; });
   await p.goto(`http://localhost:${port}/?debug&nolock&q=medium&tutorial&noopening`);
   await p.waitForFunction(() => window.__snd && __snd.ready, null, { timeout: 900000 });
-  await p.evaluate(() => { window.__frozen = 1234567; }); await p.waitForTimeout(1500);
+  await p.evaluate(() => { window.__frozen = 1234567; __snd.G.t = 0; }); await p.waitForTimeout(1500);   // G.t = 0: the lamp states (lampstate.js, looks only) follow G.t, so every dump sees the same factors
   const meta = await p.evaluate(([names, sc]) => {
     const out = [], skip = new Set([__snd.ext.sky, __snd.ext.snow]);
     const add = (key, root) => root.traverse(o => { if (!o.geometry || (!o.isMesh && !o.isPoints)) return; if (o.name === 'passerby' || o.name === 'skyLid') return; out.push([key, o]); });
