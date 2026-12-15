@@ -8,10 +8,12 @@ import { pbr, metricBox, metricUV } from './pbr.js';
 import { W, HW, FL2 } from './level.js';
 import * as SN from './snow.js';
 import { winAtlas, winUV, winCell, hearthFlicker } from './winatlas.js';
-import { buildLane, roundSign, policeNotice } from './lane.js';
+import { buildLane, roundSign } from './lane.js';
+import { buildSceneDecals } from './decals.js';
 import { LANE_Z, FZ, START } from './stageconst.js';
 import { LANE } from './stagedata.js';
 import * as LS from './lampstate.js';
+import { mb, me } from './rndmark.js';
 export { START };   // one source: src/stageconst.js
 export const ROOF_Y = 6.4, RIDGE_Y = 8.4, RIDGE_Z = 5.5;
 export const roofY = (z) => z < RIDGE_Z ? ROOF_Y + z / RIDGE_Z * (RIDGE_Y - ROOF_Y) : RIDGE_Y - (z - RIDGE_Z) / (11 - RIDGE_Z) * (RIDGE_Y - ROOF_Y);
@@ -128,6 +130,7 @@ export function buildExterior(scene, colliders, interact) {
     for (const k in bufs) { const g = mergeGeometries(bufs[k]); if (!g) continue; if (k === 'brick') tintBrick(g); { const fm = new THREE.Mesh(g, mats[k]); fm.layers.enable(2); if (k === 'litH') fm.onBeforeRender = () => hearthFlicker(mats.litH); scene.add(fm); } }
   }
 
+  mb('ext.ground');
   // ---------- A1 ground ----------
   // lit lantern positions (x, z of the lamp head): warm pools are baked into road + flag colour
   // data: stage/lane.blend (prop.lantern.*): [x, side, lit]; the wall of `side` fixes z. The count of LIT ones is the PointLight count (fixed at 5 by the exporter)
@@ -234,6 +237,7 @@ float rvn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh2(
     const im = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.17, 0.17, 0.02, 16), pbr('rusty_painted_metal', { tile: 0.5, tint: 0x666666 }), cs.length), m4 = new THREE.Matrix4();
     cs.forEach(([x, z], i) => { m4.makeTranslation(x, 0.125, z); im.setMatrixAt(i, m4); }); scene.add(im); }
 
+  me('ext.ground');
   // ---------- A2/A3/A4 facade kit ----------
   const back = (xa, xb) => put('dark', new THREE.PlaneGeometry(xb - xa, 6.8).rotateY(Math.PI), (xa + xb) / 2, 3.4, -0.2);
   back(X0, 0); back(11, 38.5);
@@ -328,6 +332,7 @@ float rvn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh2(
   }
   function wreathAt(x, y, z) { wreathBits.push([x, y, z]); }
   function plot(i, x0) {
+    mb('ext.terrace.p' + i);
     const v = (((i * 7) % 3) + 3) % 3, isPub = i === 2, lit1 = v === 1, lit2 = v === 2;
     const dA = x0 + 0.5, dB = x0 + 1.45, dT = doorTop(dB - dA), zc = Fz + 0.06;
     box(W, 6.8, 0.3, inv, x0 + W / 2, 3.4, -0.15, true);
@@ -343,7 +348,7 @@ float rvn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh2(
     sashWin(uN[0], uN[1], uN[2], uN[3], v, 1, 2, { lintel: !lintel });
     pipe(x0 + 0.18, 6.0);
     if (isPub) pub(x0);
-    else if (i % 2) { const p = new THREE.Mesh(new THREE.PlaneGeometry(0.45, 0.62), L({ map: policeNotice })); p.rotation.y = Math.PI; p.position.set(x0 + 2.2, 1.6, Fz - 0.006); scene.add(p); }
+    me('ext.terrace.p' + i);
   }
   // ---------- A8 the Bell: moulded pilasters, panelled risers, mullioned etched glass, gilded fascia, scrolled sign bracket ----------
   const pubLights = [];
@@ -389,6 +394,7 @@ float rvn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh2(
 
   // ---------- terrace row ----------
   for (let i = I0; i <= 6; i++) { if (i === 0 || i === 1) continue; plot(i, i * W); }   // No. 28 (two plots wide) is built separately
+  mb('ext.terrace.row');
   // continuous plinth (chamfered), string course at 3.0 m, cornice with dentils and jointed coping
   { const gaps = [[11, 16.5]]; for (let i = I0; i <= 6; i++) if (i !== 0 && i !== 1 && i !== 2) gaps.push([i * W + 0.36, i * W + 1.59]); gaps.push([4.76, 6.24]);
     gaps.sort((a, b) => a[0] - b[0]); let cur = X0;
@@ -437,7 +443,9 @@ float rvn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh2(
   function wreath(x, y, z) { wreathBits.push([x, y, z]); }
   wreath(5.5, 1.75, Fz + 0.01);
 
+  me('ext.terrace.row');
   const laneParts = buildLane(scene, colliders);
+  mb('ext.no28');
 
   // ---------- No. 28: the real house, with openings the parlour shows through ----------
   const fz = -0.22, T = 0.16, zc28 = Fz + 0.14, T28 = 0.28;
@@ -455,8 +463,7 @@ float rvn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh2(
   pipe(0.18, 6.0); pipe(10.82, 6.0);
   const door = box(1.0, 2.3, 0.06, inv, 5.5, 1.15, -0.32, true);
   door.userData.action = 'front_out'; door.userData.label = '28番地の玄関'; interact.push(door);
-  const plate = tex(256, 128, (g, w, h) => { g.fillStyle = '#8a6a2a'; g.fillRect(0, 0, w, h); g.strokeStyle = '#5a4416'; g.lineWidth = 6; g.strokeRect(6, 6, w - 12, h - 12); g.fillStyle = 'rgba(255,230,150,.25)'; g.fillRect(8, 8, w - 16, 4); g.fillStyle = '#1a120c'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `84px ${FONT.fell}`; g.fillText('28', w / 2, h / 2 + 6); });
-  const np = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.15), L({ map: plate })); np.position.set(5.5, 2.45, -0.345); np.rotation.y = Math.PI; scene.add(np);
+  // (the brass "28" plate is a decal of stage/lane.blend now: face.no28, built by src/decals.js)
 
   // wreaths (torus 8x16 + bow + berries), merged
   wreathBits.forEach(([x, y, z]) => {
@@ -502,6 +509,8 @@ float rvn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh2(
     stash.userData = { take, ladder: m, x: sx, z: sz };
   }
 
+  me('ext.no28');
+  buildSceneDecals(scene);   // data: the police notices, bills and number plate of stage/lane.blend (15_decals), merged per material
   // ---------- A9 gas lanterns: tapered glazed lantern, crown + finial, scrolled bracket; 7 instances ----------
   const lamps = [];
   const glowTex = tex(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,236,190,1)'); r.addColorStop(.1, 'rgba(255,190,100,.55)'); r.addColorStop(.3, 'rgba(255,160,70,.2)'); r.addColorStop(.6, 'rgba(255,140,50,.06)'); r.addColorStop(1, 'rgba(255,140,50,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });

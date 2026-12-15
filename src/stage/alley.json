@@ -1,7 +1,7 @@
 {
-"version": 2,
+"version": 3,
 "area": "alley",
-"source": {"blend": "stage/alley.blend", "sha256": "013b3864e394b21a1c84e07eb533973b2115d6e77d35775e31f27a2e17cace16"},
+"source": {"blend": "stage/alley.blend", "sha256": "d81d83d71d2fd1a8efd61908936e474328627e13cf8bf79ad7267d2b8c4daa1a"},
 "bounds": {"x0": -57, "x1": -34.5, "z0": -52, "z1": -9},
 "props": [
   {"id": "prop.cluster.a01", "type": "cluster", "x": -56.45, "y": 0, "z": -47.1, "ry": 0, "chunk": "alleyN", "p": {}, "col": [-0.55, 0.55, -1.1, 1.1, 1], "parts": [{"type": "barrel", "x": -56.5, "y": 0, "z": -47.6, "ry": 0, "p": {}}, {"type": "barrel", "x": -56.4, "y": 0, "z": -46.6, "ry": 0, "p": {"hex": "#3a2c1c"}}]},
@@ -30,6 +30,10 @@
   {"id": "str.laundry.w5", "type": "laundry", "a": [-56.96, 4.4, -17], "b": [-53.04, 4.4, -16.8], "chunk": "alleyS", "p": {"seed": 4}},
   {"id": "str.laundry.w6", "type": "laundry", "a": [-48, 4.6, -12.96], "b": [-48.2, 4.6, -9.04], "chunk": "alleyS", "p": {"seed": 5}},
   {"id": "str.laundry.w7", "type": "laundry", "a": [-41, 5.2, -12.96], "b": [-41.2, 5.2, -9.04], "chunk": "alleyS", "p": {"seed": 7}}
+],
+"decals": [
+  {"id": "dcl.alley.bend", "type": "wallLamp", "host": "face.alleyS.b1", "u": 0.5, "v": 3, "p": {"light": "steady"}},
+  {"id": "dcl.alley.plate", "type": "plate", "host": "face.alleyN.e", "u": 2.2, "v": 2.85, "p": {"h": 0.17, "row": 9, "w": 1.2}}
 ],
 "tutorial": {
   "barrel": {"h": 1.5, "id": "tut.barrel", "r": 0.52, "x": -56, "z": -30.5}

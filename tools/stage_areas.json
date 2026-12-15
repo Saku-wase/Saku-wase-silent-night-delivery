@@ -49,7 +49,7 @@
     "blend": "stage/lane.blend",
     "json": "src/stage/lane.json",
     "kit": "lane",
-    "version": 2,
+    "version": 3,
     "bounds": {
       "x0": -23,
       "x1": 31,
@@ -90,13 +90,14 @@
       "stranger",
       "passerby",
       "stash"
-    ]
+    ],
+    "decals": true
   },
   "alley": {
     "blend": "stage/alley.blend",
     "json": "src/stage/alley.json",
     "kit": "chunk",
-    "version": 2,
+    "version": 3,
     "bounds": {
       "x0": -57,
       "x1": -34.5,
@@ -128,13 +129,14 @@
       "tutSpot2",
       "tutSpot3",
       "constable"
-    ]
+    ],
+    "decals": true
   },
   "road": {
     "blend": "stage/road.blend",
     "json": "src/stage/road.json",
     "kit": "chunk",
-    "version": 2,
+    "version": 3,
     "bounds": {
       "x0": -34.5,
       "x1": -21.3,
@@ -169,13 +171,14 @@
       "lamp",
       "festoon",
       "dray"
-    ]
+    ],
+    "decals": true
   },
   "station": {
     "blend": "stage/station.blend",
     "json": "src/stage/station.json",
     "kit": "chunk",
-    "version": 2,
+    "version": 3,
     "bounds": {
       "x0": -36,
       "x1": -21.3,
@@ -196,6 +199,7 @@
       "cluster",
       "cart",
       "lamp"
-    ]
+    ],
+    "decals": true
   }
 }

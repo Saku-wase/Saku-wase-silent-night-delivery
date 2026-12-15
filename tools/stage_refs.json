@@ -8,6 +8,93 @@
    "z0": -5.2,
    "z1": 0.6
   },
+  "FACES": {
+   "face.stn": {
+    "area": "station",
+    "chunk": "stn",
+    "ox": -36,
+    "oz": -81,
+    "nx": 0,
+    "nz": 1,
+    "len": 30,
+    "h": 11
+   },
+   "face.alleyN.e": {
+    "area": "alley",
+    "chunk": "alleyN",
+    "ox": -53,
+    "oz": -52,
+    "nx": -1,
+    "nz": 0,
+    "len": 22,
+    "h": 12.5
+   },
+   "face.alleyS.b1": {
+    "area": "alley",
+    "chunk": "alleyS",
+    "ox": -53,
+    "oz": -13,
+    "nx": 0,
+    "nz": 1,
+    "len": 18.5,
+    "h": 12.5
+   },
+   "face.road3.h2": {
+    "area": "road",
+    "chunk": "road3",
+    "ox": -34.5,
+    "oz": 13.5,
+    "nx": 1,
+    "nz": 0,
+    "len": 22,
+    "h": 10.6
+   },
+   "face.lane.far": {
+    "area": "lane",
+    "ox": -23,
+    "oz": -4.6,
+    "nx": 0,
+    "nz": 1,
+    "len": 54,
+    "h": 6
+   },
+   "face.terrace": {
+    "area": "lane",
+    "ox": 38.5,
+    "oz": -0.42,
+    "nx": 0,
+    "nz": -1,
+    "len": 61.5,
+    "h": 6
+   },
+   "face.no28": {
+    "area": "lane",
+    "ox": 11,
+    "oz": -0.28,
+    "nx": 0,
+    "nz": -1,
+    "len": 11,
+    "h": 6
+   },
+   "face.arch.n": {
+    "area": "lane",
+    "ox": -21.1,
+    "oz": -4.6,
+    "nx": 0,
+    "nz": 1,
+    "len": 4.2,
+    "h": 2.3
+   },
+   "face.arch.s": {
+    "area": "lane",
+    "ox": -16.9,
+    "oz": 0,
+    "nx": 0,
+    "nz": -1,
+    "len": 4.2,
+    "h": 2.3
+   }
+  },
   "FZ": -0.42,
   "LADDER_FOOT": {
    "x": 3.3,
@@ -99,6 +186,53 @@
      "x": 3.3,
      "z": -1.55
     }
+   },
+   "faces": {
+    "face.lane.far": {
+     "ox": -23,
+     "oz": -4.6,
+     "nx": 0,
+     "nz": 1,
+     "len": 54,
+     "h": 6,
+     "chunk": null
+    },
+    "face.terrace": {
+     "ox": 38.5,
+     "oz": -0.42,
+     "nx": 0,
+     "nz": -1,
+     "len": 61.5,
+     "h": 6,
+     "chunk": null
+    },
+    "face.no28": {
+     "ox": 11,
+     "oz": -0.28,
+     "nx": 0,
+     "nz": -1,
+     "len": 11,
+     "h": 6,
+     "chunk": null
+    },
+    "face.arch.n": {
+     "ox": -21.1,
+     "oz": -4.6,
+     "nx": 0,
+     "nz": 1,
+     "len": 4.2,
+     "h": 2.3,
+     "chunk": null
+    },
+    "face.arch.s": {
+     "ox": -16.9,
+     "oz": 0,
+     "nx": 0,
+     "nz": -1,
+     "len": 4.2,
+     "h": 2.3,
+     "chunk": null
+    }
    }
   },
   "alley": {
@@ -126,6 +260,26 @@
     "ref.alley_in": {
      "x": -55,
      "z": -49.2
+    }
+   },
+   "faces": {
+    "face.alleyN.e": {
+     "ox": -53,
+     "oz": -52,
+     "nx": -1,
+     "nz": 0,
+     "len": 22,
+     "h": 12.5,
+     "chunk": "alleyN"
+    },
+    "face.alleyS.b1": {
+     "ox": -53,
+     "oz": -13,
+     "nx": 0,
+     "nz": 1,
+     "len": 18.5,
+     "h": 12.5,
+     "chunk": "alleyS"
     }
    }
   },
@@ -161,6 +315,17 @@
      "x": -34.4,
      "z": 4
     }
+   },
+   "faces": {
+    "face.road3.h2": {
+     "ox": -34.5,
+     "oz": 13.5,
+     "nx": 1,
+     "nz": 0,
+     "len": 22,
+     "h": 10.6,
+     "chunk": "road3"
+    }
    }
   },
   "station": {
@@ -195,7 +360,122 @@
      "x": -30,
      "z": -80.95
     }
+   },
+   "faces": {
+    "face.stn": {
+     "ox": -36,
+     "oz": -81,
+     "nx": 0,
+     "nz": 1,
+     "len": 30,
+     "h": 11,
+     "chunk": "stn"
+    }
    }
   }
- }
+ },
+ "decalTypes": {
+  "sign": {
+   "mats": [
+    "vc",
+    "sign"
+   ],
+   "p": {
+    "w": 1.2,
+    "h": 0.3,
+    "idx": 0,
+    "d": 0.1
+   },
+   "enums": {
+    "idx": 16
+   }
+  },
+  "timetable": {
+   "mats": [
+    "vc",
+    "glassD"
+   ],
+   "p": {
+    "w": 1.6,
+    "h": 1.2
+   }
+  },
+  "wallClock": {
+   "mats": [
+    "vc",
+    "lampG"
+   ],
+   "p": {}
+  },
+  "plate": {
+   "mats": [
+    "vc",
+    "fascia"
+   ],
+   "p": {
+    "row": 9,
+    "w": 1.2,
+    "h": 0.17
+   },
+   "enums": {
+    "row": 10
+   }
+  },
+  "wallLamp": {
+   "mats": [
+    "vc",
+    "lampG",
+    "add",
+    "addSoft"
+   ],
+   "p": {
+    "light": "steady"
+   },
+   "lamp": true
+  },
+  "numberPlate": {
+   "mats": [],
+   "p": {
+    "text": "No. 9",
+    "d": 0.12
+   },
+   "texts": [
+    "No. 9",
+    "28"
+   ]
+  },
+  "notice": {
+   "scene": true,
+   "p": {
+    "d": 0.305,
+    "curl": true,
+    "rz": 0
+   }
+  },
+  "bill": {
+   "scene": true,
+   "p": {
+    "d": 0.305,
+    "rz": 0
+   }
+  },
+  "billTorn": {
+   "scene": true,
+   "p": {
+    "d": 0.025,
+    "cell": 0,
+    "scale": 1
+   },
+   "enums": {
+    "cell": 4
+   },
+   "rnd": true
+  }
+ },
+ "lightStates": [
+  "steady",
+  "pulse",
+  "flicker",
+  "off"
+ ]
 }

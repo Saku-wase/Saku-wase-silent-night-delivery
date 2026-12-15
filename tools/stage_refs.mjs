@@ -4,6 +4,7 @@
 //   node tools/stage_refs.mjs --check  exit 1 when a file on disk is stale
 import fs from 'node:fs';
 import * as C from '../src/stageconst.js';
+import { DECAL_TYPES, LIGHT_STATES } from '../src/structrules.js';
 const root = new URL('..', import.meta.url).pathname;
 export const registry = JSON.parse(fs.readFileSync(root + 'tools/stage_areas.json', 'utf8'));
 const r4 = v => Math.round(v * 1e4) / 1e4;
@@ -11,7 +12,7 @@ export function buildRefs() {
   const consts = {}; for (const [k, v] of Object.entries(C)) consts[k] = v;
   const rect = (x0, x1, z0, z1) => ({ x0, x1, z0, z1 });
   const lane = registry.lane;
-  const out = { consts, areas: {} };
+  const out = { consts, areas: {}, decalTypes: JSON.parse(JSON.stringify(DECAL_TYPES)), lightStates: LIGHT_STATES };
   if (lane) {
     const b = lane.bounds, bands = (lane.rules && lane.rules.noColBands) || [];
     out.areas.lane = {
@@ -46,6 +47,8 @@ export function buildRefs() {
       points: { 'ref.back_door': { x: -30, z: -80.95 } },
     };
   }
+  // host faces of the decals (stageconst.js FACES), per area: drawn as thin wire boxes in 90_reference (ref.face.*) and the frames the exporter projects a decal onto
+  for (const [id, f] of Object.entries(C.FACES)) { const a = (out.areas[f.area] ||= {}); (a.faces ||= {})[id] = { ox: f.ox, oz: f.oz, nx: f.nx, nz: f.nz, len: f.len, h: f.h, chunk: f.chunk || null }; }
   return JSON.parse(JSON.stringify(out), (k, v) => typeof v === 'number' ? r4(v) : v);
 }
 export function buildRules() {

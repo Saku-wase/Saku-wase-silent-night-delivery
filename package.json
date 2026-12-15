@@ -15,7 +15,8 @@
     "stage:check": "node tools/stage_check.mjs && node tools/stage_lint.mjs && bash tools/stage_run.sh tools/stage_export.py --area all --check",
     "stage:check:fast": "node tools/stage_check.mjs && node tools/stage_lint.mjs",
     "stage:test": "node detail_loop/stage_rules_test.mjs",
-    "stage:refs": "node tools/stage_refs.mjs"
+    "stage:refs": "node tools/stage_refs.mjs",
+    "stage:preview": "node tools/stage_preview.cjs"
   },
   "dependencies": {
     "three": "0.160.0"

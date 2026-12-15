@@ -19,7 +19,9 @@ for (const [name, cfg] of Object.entries(registry)) {
   try { if (cfg.version === 1) deriveMarket(JSON.parse(JSON.stringify(J))); else deriveArea(JSON.parse(JSON.stringify(J)), rules[name] || {}); } catch (e) { err(name, 'derive: ' + e.message); }
   const walk = (it) => { if (!(it.type in TYPES)) err(name, 'unknown type ' + it.type + ' (' + (it.id || '') + ')'); (it.parts || []).forEach(walk); };
   (J.props || []).forEach(walk);
-  const all = [...(J.buildings || []), ...(J.props || []), ...(J.lamps || []), ...(J.strings || [])].map(x => x.id);
+  const all = [...(J.buildings || []), ...(J.props || []), ...(J.lamps || []), ...(J.strings || []), ...(J.decals || [])].map(x => x.id);
+  if ((J.decals || []).length && !cfg.decals) err(name, 'decals in an area that does not take them (registry decals: true)');
+  for (const d of J.decals || []) if (d.type === 'wallLamp' && !LIGHT_STATES.includes(d.p && d.p.light)) err(name, `${d.id}: light must be one of ${LIGHT_STATES.join(' / ')}`);
   if (cfg.chunks) for (const x of [...(J.props || []), ...(J.lamps || []), ...(J.strings || [])]) if (Object.keys(cfg.chunks).length > 1 && !(x.chunk in cfg.chunks)) err(name, `${x.id} has no valid chunk`);
   if (new Set(all).size !== all.length) err(name, 'duplicate ids');
   // lamp look (custom property `light`): every lamp and lantern carries one of the four states
@@ -40,7 +42,7 @@ for (const [name, cfg] of Object.entries(registry)) {
   if (J.source.blend !== cfg.blend) err(name, `source.blend is ${J.source.blend}`);
   if (!fs.existsSync(blend)) err(name, 'missing ' + cfg.blend);
   else { const h = crypto.createHash('sha256').update(fs.readFileSync(blend)).digest('hex'); if (h !== J.source.sha256) err(name, `the .blend does not match the JSON (source.sha256). Re-export: npm run stage:export (or run stage_export_run.py in Blender)`); }
-  summary.push(`${name}: ${(J.props || []).length} props`);
+  summary.push(`${name}: ${(J.props || []).length} props` + ((J.decals || []).length ? `, ${J.decals.length} decals` : ''));
 }
 // registry <-> stagedata.js
 const sd = fs.readFileSync(root + 'src/stagedata.js', 'utf8');

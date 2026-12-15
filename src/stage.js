@@ -7,10 +7,11 @@ import * as D from './stagedeco.js';
 import { VIEW } from './drunkview.js';
 import { MARKET as MK, ALLEY as AL, ROADA as RD, STATION as ST } from './stagedata.js';
 import * as LS from './lampstate.js';
+import { mb, me } from './rndmark.js';
 import { R, hex, DEFAULTS } from './stagerules.js';
 
 export const TUT_START = MK.TUT_START;           // under the station canopy, looking south-west (data: stage/market.blend -> src/stage/market.json)
-import { ROAD, VIA_H, VIA_DECK, ARCH_X, ALLEY_X } from './stageconst.js';
+import { ROAD, VIA_H, VIA_DECK, ARCH_X, ALLEY_X, FACES } from './stageconst.js';
 export { ROAD, VIA_H, VIA_DECK, ARCH_X, ALLEY_X };   // one source: src/stageconst.js (re-exported so the old imports keep working)
 export const BARROW = MK.BARROW;                 // tutorial prop (moved here from the lane); placed in Blender
 export const BARREL = { x: AL.tutorial.barrel.x, z: AL.tutorial.barrel.z, r: AL.tutorial.barrel.r, h: AL.tutorial.barrel.h };   // alley hide spot (tutorial data, placed in stage/alley.blend)
@@ -31,8 +32,8 @@ const zsegs = (za, zb, cuts) => { const out = []; let cur = za; [...cuts].sort((
 export function buildStage(scene, colliders, interact) {
   const M = D.extendMats(makeMats());
   const chunks = [], lamps = [], extras = [];
-  const mk = (name, vis) => { const c = new Chunk(name, vis, M); chunks.push(c); return c; };
-  const done = (c) => { D.finish(c); c.flush(scene); c.colliders.forEach(k => colliders.push(k)); return c; };
+  const mk = (name, vis) => { const c = new Chunk(name, vis, M); chunks.push(c); mb('stage.' + c.name); return c; };
+  const done = (c) => { me('stage.' + c.name); D.finish(c); c.flush(scene); c.colliders.forEach(k => colliders.push(k)); return c; };
   const plane = (c, key, x0, z0, x1, z1, y) => { const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0); g.rotateX(-Math.PI / 2); g.translate((x0 + x1) / 2, y, (z0 + z1) / 2); c.put(key, g); };
   // id / area: the lamp's identity for src/lampstate.js (looks only: its glass, halo, pool follow one factor); a lamp of a code table (station) passes a CODE_LAMPS id as `id` and no `light`
   const lampAt = (c, x, z, o = {}, id, area) => { const L = o.lit !== false && id ? LS.register({ id, area, x, y: 3.3, z, light: o.light || LS.codeLamp(id).light }) : null; LS.tag(c, L); P.lamp(c, x, z, o); LS.tag(c, null); if (o.lit !== false) lamps.push(new THREE.Vector3(x, 3.3, z)); c.colliders.push({ x0: x - 0.12, x1: x + 0.12, z0: z - 0.12, z1: z + 0.12, y0: 0, y1: 3 }); };
@@ -40,6 +41,7 @@ export function buildStage(scene, colliders, interact) {
 
   // ---- the road strip between z = za and zb: carriageway, kerbs, pavements (east one leaves the lane's apron / dropped kerb alone) ----
   function roadStrip(c, za, zb) {
+    mb('strip.' + c.name);
     plane(c, 'ground', ROAD.w1, za, ROAD.e0, zb, 0.0);
     c.box('flags', ROAD.w0, 0, za, ROAD.w1, 0.12, zb); c.box('stone', ROAD.w1 - 0.02, 0, za, ROAD.w1 + 0.1, 0.13, zb);
     zsegs(za, zb, [[-3.6, -1.0]]).forEach(([a, b]) => { c.box('flags', ROAD.e0, 0, a, -24, 0.12, b); c.box('stone', ROAD.e0 - 0.1, 0, a, ROAD.e0 + 0.02, 0.13, b); });
@@ -50,6 +52,7 @@ export function buildStage(scene, colliders, interact) {
     for (let z = za + 2; z < zb - 1; z += 3.7 + 2 * hash(z, 3)) { const r = 0.5 + 0.9 * hash(z, 5), g = new THREE.CylinderGeometry(r, r, 0.004, 12); g.scale(1, 1, 0.55 + 0.4 * hash(z, 8)); g.translate(-32 + 6 * hash(z, 9) + 1.5, 0.011, z); c.put('vc', g, 0x0e131a); }
     for (let z = za; z < zb - 0.5; z += 11) { const len = Math.min(11, zb - z); SN.drift(len, 0.34, 0.07, ROAD.w1 - 0.02, 0.0, z + len / 2, { ry: Math.PI / 2 }); zsegs(z, z + len, [[-3.7, -0.9]]).forEach(([a, b]) => SN.drift(b - a, 0.3, 0.06, ROAD.e0 + 0.0, 0.0, (a + b) / 2, { ry: -Math.PI / 2 })); }
     P.litter(c, -29, (za + zb) / 2, 3, 10, za);
+    me('strip.' + c.name);
   }
   // ---- the viaduct's west face between z0 and z1: soot-black brick, blind arches, girders on top ----
   function viaduct(c, z0, z1) {
@@ -110,13 +113,33 @@ export function buildStage(scene, colliders, interact) {
   };
   // the station's layout data (stage/station.blend -> src/stage/station.json): props in the legacy order (bench, churns, litter, luggage cluster, cart); colliders derived (the cart has none)
   const stnProps = (c) => ['bench', 'churns', 'litter', 'cluster', 'cart'].forEach((t) => ST.byType(t).forEach((it) => { buildProp(c, it); if (it._col) c.colliders.push({ ...it._col }); }));
+  // the code-owned wall frames the decals are placed on (src/stageconst.js FACES): the facades are built on the very same Frame, so a decal follows its wall
+  const fr = (id) => [FACES[id].ox, FACES[id].oz, FACES[id].nx, FACES[id].nz];
+  // decals (bills, notices, signs, plates, the wall lamp): data in decals[] of the area file (stage/<area>.blend, collection 15_decals) -> the cards of one host face, on that face's Frame
+  const decalsOn = (A, c, F, face) => A.decals.byHost(face).forEach((d) => {
+    const p = d.p;
+    switch (d.type) {
+      case 'sign': signAt(F, d.u, d.v, p.w, p.h, p.idx, { d: p.d }); break;
+      case 'timetable': F.box('vc', d.u - p.w / 2, d.u + p.w / 2, d.v, d.v + p.h, 0.05, 0.1, 0x14110d); F.quad('glassD', d.u - p.w / 2 + 0.1, d.v + 0.1, p.w - 0.2, p.h - 0.2, 0.11); break;
+      case 'wallClock': {
+        const g = new THREE.CylinderGeometry(0.45, 0.45, 0.1, 16); g.rotateX(Math.PI / 2); const [cx, cz] = F.pt(d.u, 0.12); g.translate(cx, d.v, cz); c.put('vc', g, 0x14110d);
+        const g2 = new THREE.CylinderGeometry(0.38, 0.38, 0.02, 16); g2.rotateX(Math.PI / 2); const [cx2, cz2] = F.pt(d.u, 0.19); g2.translate(cx2, d.v, cz2); c.put('lampG', g2);
+        F.box('vc', d.u - 0.04, d.u + 0.04, d.v, d.v + 0.34, 0.2, 0.22, 0x14110d); F.box('vc', d.u, d.u + 0.28, d.v - 0.04, d.v + 0.04, 0.2, 0.22, 0x14110d); break; }
+      case 'plate': D.signBoard(c, F, d.u, d.v, p.row, p.w, p.h); break;
+      case 'wallLamp': {   // a lamp of src/lampstate.js (id = the decal id without `dcl.`), its light point (stage.lamps, post lampPos) and the glass / halo / pools of stagedeco.wallLamp
+        const [lx, lz] = F.pt(d.u, 0.55), L = LS.register({ id: d.id.replace(/^dcl\./, ''), area: d.face.area, x: lx, y: d.v + 0.1, z: lz, light: p.light });
+        LS.tag(c, L); D.wallLamp(c, F, d.u, d.v); LS.tag(c, null); lamps.push(new THREE.Vector3(lx, d.v + 0.1, lz)); break; }
+      case 'numberPlate': { const [px, pz] = F.pt(d.u, p.d); house.plate = textMesh(c.group, signTexture([p.text], 128, 64, '#8a6a2a', '#2a1c08'), 0.34, 0.17, px, d.v, pz, Math.atan2(F.nx, F.nz)); break; }
+      default: console.warn('stage: unknown decal type', d.type);
+    }
+  });
   // tutorial-prop positions the facades must leave free are handled by layout; here are the lamps / props of each zone
   const AX = ALLEY_X;
 
   // =========================================================== station + start (north end of the road)
   {
     const c = mk('stn', (x, z) => z < -34);
-    const F = Frame(c, -36, -81, 0, 1);                                  // faces south, u runs east (x = -36 + u)
+    const F = Frame(c, ...fr('face.stn'));                               // faces south, u runs east (x = -36 + u)
     facade(c, F, 30, 11, { brick: 'brick', fh: 5.2, seed: 3, spacing: 3, skip: () => true, chimneys: 2, tone: 0.95 });
     [13.2, 17, 20.8, 24.6, 28.2].forEach((u, i) => windowAt(F, u, 1.0, 1.3, 3.4, i % 2 === 0));
     for (let u = 1.5; u < 29; u += 3) windowAt(F, u, 6.2, 1.0, 2.2, hash(u, 5) < 0.45);
@@ -129,11 +152,9 @@ export function buildStage(scene, colliders, interact) {
     const gr = new THREE.PlaneGeometry(7.9, 3.3); gr.rotateX(-Math.PI / 2); gr.rotateX(0.1); gr.translate(-30, 3.72, -79.35); c.put('glassRoof', gr);
     c.box('vc', -30.12, 2.75, -78.62, -29.88, 3.15, -78.38, 0x14110d);   // dead lantern under the canopy
     const pg = new THREE.PlaneGeometry(6, 5); pg.rotateX(-Math.PI / 2); pg.translate(-29.5, 0.135, -78.2); c.put('add', pg);
-    signAt(F, 6, 4.2, 4.15, 1.05, 0, { d: 0.12 });
+    decalsOn(ST, c, F, 'face.stn');   // data: the enamel station sign, the timetable board and the wall clock (decals of stage/station.blend)
     // platform bench, timetable board, milk churns, a wall clock
     stnProps(c);   // data: stage/station.blend -> src/stage/station.json (bench, milk churns, litter, luggage cluster, cart + the colliders derived from them); in the legacy order
-    F.box('vc', 18.2, 19.8, 1.0, 2.2, 0.05, 0.1, 0x14110d); F.quad('glassD', 18.3, 1.1, 1.4, 1.0, 0.11);
-    { const g = new THREE.CylinderGeometry(0.45, 0.45, 0.1, 16); g.rotateX(Math.PI / 2); const [cx, cz] = F.pt(22.5, 0.12); g.translate(cx, 5.0, cz); c.put('vc', g, 0x14110d); const g2 = new THREE.CylinderGeometry(0.38, 0.38, 0.02, 16); g2.rotateX(Math.PI / 2); const [cx2, cz2] = F.pt(22.5, 0.19); g2.translate(cx2, 5.0, cz2); c.put('lampG', g2); F.box('vc', 22.46, 22.54, 5.0, 5.34, 0.2, 0.22, 0x14110d); F.box('vc', 22.5, 22.78, 4.96, 5.04, 0.2, 0.22, 0x14110d); }
     c.solid(-36, -97, -6, -80.75);
     roadStrip(c, -81, -57); viaduct(c, -81, -57);
     ST.lamps.forEach((l) => lampAt(c, l.x, l.z, { ...(l.p || {}) }, l.id, 'station'));   // data: stn.01..03 with their `light` state
@@ -188,9 +209,9 @@ export function buildStage(scene, colliders, interact) {
     plane(c, 'ground', -57, -52, -53, -30, 0.0);
     c.box('vc', -55.4, 0.0, -52, -54.6, 0.012, -30, 0x14110e);                          // central channel
     const FW = Frame(c, -57, -30, 1, 0);  facade(c, FW, 22, 13, { brick: 'dkbrick', seed: 21, tone: 0.7, wet: true, doors: [[15, 0x2a1c14, 0]], lit: 0.16, boards: 0.5, spacing: 2.6, chimneys: 2, shops: [[15, 1.9, 10, 0, 0, false]] });
-    const FE = Frame(c, -53, -52, -1, 0); facade(c, FE, 22, 12.5, { brick: 'dkbrick', seed: 22, tone: 0.75, wet: true, doors: [[5, 0x1a1a18, 0], [16, 0x2a1c14, 0]], lit: 0.18, boards: 0.4, spacing: 2.6, chimneys: 2, shops: [[16, 1.9, 7, 0, 0, false]] });
+    const FE = Frame(c, ...fr('face.alleyN.e')); facade(c, FE, 22, 12.5, { brick: 'dkbrick', seed: 22, tone: 0.75, wet: true, doors: [[5, 0x1a1a18, 0], [16, 0x2a1c14, 0]], lit: 0.18, boards: 0.4, spacing: 2.6, chimneys: 2, shops: [[16, 1.9, 7, 0, 0, false]] });
     D.facadeDetail(c, FW, 22, 13, { seed: 21, pipes: [7.5], litUpper: 0.26 }); D.facadeDetail(c, FE, 22, 12.5, { seed: 22, pipes: [10.5], litUpper: 0.26 });
-    { const [fx, fz] = FE.pt(2.2, 0); D.signBoard(c, FE, 2.2, 2.85, 9); }   // street-name plate at the alley mouth
+    decalsOn(AL, c, FE, 'face.alleyN.e');   // data: the street-name plate at the alley mouth
     c.solid(-90, -52, -57, -29); c.solid(-53, -52, -34.5, -29);
     alleyProps(c, 'alleyN');   // data: stage/alley.blend (clusters + colliders, litter, laundry, lamps)
     SN.drift(22, 0.25, 0.05, -56.97, 0.0, -41, { ry: Math.PI / 2 }); SN.drift(22, 0.25, 0.05, -53.03, 0.0, -41, { ry: -Math.PI / 2 });
@@ -204,10 +225,10 @@ export function buildStage(scene, colliders, interact) {
     c.box('vc', -55.4, 0.0, -30, -54.6, 0.012, -9, 0x14110e); c.box('vc', -57, 0.0, -11.4, -34.5, 0.012, -10.6, 0x14110e);
     const FW = Frame(c, -57, -9, 1, 0);  facade(c, FW, 21, 13, { brick: 'dkbrick', seed: 23, tone: 0.7, wet: true, doors: [[6, 0x2a1c14, 0]], lit: 0.12, boards: 0.6, spacing: 2.6, chimneys: 2 });
     const FE = Frame(c, -53, -30, -1, 0); facade(c, FE, 17, 12.5, { brick: 'dkbrick', seed: 24, tone: 0.75, wet: true, doors: [[8, 0x1a1a18, 0]], lit: 0.14, boards: 0.5, spacing: 2.6, chimneys: 1 });
-    const FB1 = Frame(c, -53, -13, 0, 1); facade(c, FB1, 18.5, 12.5, { brick: 'dkbrick', seed: 25, tone: 0.8, wet: true, doors: [[11, 0x2a1c14, 0]], lit: 0.18, boards: 0.4, spacing: 2.6 });
+    const FB1 = Frame(c, ...fr('face.alleyS.b1')); facade(c, FB1, 18.5, 12.5, { brick: 'dkbrick', seed: 25, tone: 0.8, wet: true, doors: [[11, 0x2a1c14, 0]], lit: 0.18, boards: 0.4, spacing: 2.6 });
     const FB2 = Frame(c, -34.5, -9, 0, -1); facade(c, FB2, 22.5, 12.5, { brick: 'dkbrick', seed: 26, tone: 0.75, wet: true, doors: [[16, 0x1a1a18, 0]], lit: 0.2, boards: 0.4, spacing: 2.6 });
     D.facadeDetail(c, FW, 21, 13, { seed: 23, pipes: [10.5, 16.5], litUpper: 0.24 }); D.facadeDetail(c, FE, 17, 12.5, { seed: 24, pipes: [4.6], litUpper: 0.24 }); D.facadeDetail(c, FB1, 18.5, 12.5, { seed: 25, pipes: [7], litUpper: 0.24 }); D.facadeDetail(c, FB2, 22.5, 12.5, { seed: 26, pipes: [9, 20], litUpper: 0.24 });
-    { const [lx, lz] = FB1.pt(0.5, 0.55); const L = LS.register({ id: 'alley.bend', area: 'alley', x: lx, y: 3.1, z: lz, light: LS.codeLamp('alley.bend').light }); LS.tag(c, L); D.wallLamp(c, FB1, 0.5, 3.0); LS.tag(c, null); lamps.push(new THREE.Vector3(lx, 3.1, lz)); }   // the one gas lamp at the bend
+    decalsOn(AL, c, FB1, 'face.alleyS.b1');   // data: the one gas lamp at the bend (wallLamp: lamp 'alley.bend', its state, light point and pools)
     c.solid(-90, -30, -57, -8.4); c.solid(-53, -30, -34.5, -13); c.solid(-57, -9.4, -34.5, -8.4);
     alleyProps(c, 'alleyS');   // data: stage/alley.blend
     SN.drift(18, 0.25, 0.05, -56.97, 0.0, -20, { ry: Math.PI / 2 }); SN.drift(18, 0.25, 0.05, -53.03, 0.0, -22, { ry: -Math.PI / 2 });
@@ -243,11 +264,9 @@ export function buildStage(scene, colliders, interact) {
     const c = mk('road3', (x, z) => z > -40 && x > -62 && x < -9);
     roadStrip(c, -9, 25); viaduct(c, 5.7, 25);
     // house 2: x -46.5..-34.5, z -8.5..13.5, facing the road. Door at z = 4.0 (u = 13.5 - 4.0 = 9.5)
-    const FH = Frame(c, -34.5, 13.5, 1, 0);
+    const FH = Frame(c, ...fr('face.road3.h2'));
     facade(c, FH, 22, 10.6, { brick: 'brick', seed: 41, tone: 1.0, fh: 3.4, doors: [[9.5, 0x1d2a22, 1]], doorW: 1.1, spacing: 2.8, litFn: (f, i) => (f === 1 && (i === 1 || i === 5)) || (f === 0 && i === 2), wreaths: [[9.5, 1.95]], chimneys: 3, driftY: 0.12 });
-    signAt(FH, 9.5, 2.78, 1.2, 0.3, 14, { d: 0.1 });
-    const [px, pz] = FH.pt(9.5 + 1.2, 0.1);
-    house.plate = textMesh(c.group, signTexture(['No. 9'], 128, 64, '#8a6a2a', '#2a1c08'), 0.34, 0.17, px + 0.02, 1.45, pz, Math.PI / 2);
+    decalsOn(RD, c, FH, 'face.road3.h2');   // data: house 2's enamel sign and the "No. 9" plate
     const [wx, wz] = FH.pt(9.5, 0.1); house.door = { x: wx, z: wz };
     c.solid(-46.5, -8.5, -34.5, 13.5);
     // south block closing the west side, the end wall closing the road

@@ -8,10 +8,10 @@
 | ファイル | 場所 | 動かせるもの | 消してはいけない名前 |
 |---|---|---|---|
 | `stage/market.blend` | 市場跡（チュートリアルの1つ目） | 屋台、荷車、木箱、樽、ガス灯、紐、酔っぱらいと巡回路、手押し車 | `tut.barrow` `npc.tut_start` `npc.drunk_post` `path.drunk_wander` |
-| `stage/lane.blend` | 路地（アーチから家の前の通りまで） | 樽、木箱、手押し車、ゴミ・藁・フンの山、壁のガス灯、洗濯紐、通りがかりの女性、黒ずくめの男、煙突掃除の梯子置き場 | `npc.stranger` `path.passerby` `anchor.stash` |
-| `stage/alley.blend` | 裏路地（市場の南口から、大通りへ曲がるところまで） | 木箱・樽の山、ゴミ、洗濯紐、ガス灯、巡査の巡回路、隠れ樽、チュートリアルの立ち位置2つ | `tut.barrel` `npc.tut_spot2` `npc.tut_spot3` `path.constable` |
-| `stage/road.blend` | 大通り（Commercial St.。駅前の道から2番の家の前、行き止まりまで） | 水飲み桶、標識、ポストの箱、辻馬車の列、木箱・樽の山、ガス灯、ゴミ、吊りランタンの紐、ひっくり返った荷馬車の位置 | `anchor.dray` |
-| `stage/station.blend` | 駅（駅の裏口の前。チュートリアルの開始位置のある場所） | ベンチ、ミルク缶の列、荷物の山、手押し車、ゴミ、ガス灯3つ | （なし） |
+| `stage/lane.blend` | 路地（アーチから家の前の通りまで） | 樽、木箱、手押し車、ゴミ・藁・フンの山、壁のガス灯、洗濯紐、通りがかりの女性、黒ずくめの男、煙突掃除の梯子置き場、貼り紙・ビラ・28番の表札 | `npc.stranger` `path.passerby` `anchor.stash` |
+| `stage/alley.blend` | 裏路地（市場の南口から、大通りへ曲がるところまで） | 木箱・樽の山、ゴミ、洗濯紐、ガス灯、巡査の巡回路、隠れ樽、チュートリアルの立ち位置2つ、道の名前の札、曲がり角の壁のガス灯 | `tut.barrel` `npc.tut_spot2` `npc.tut_spot3` `path.constable` |
+| `stage/road.blend` | 大通り（Commercial St.。駅前の道から2番の家の前、行き止まりまで） | 水飲み桶、標識、ポストの箱、辻馬車の列、木箱・樽の山、ガス灯、ゴミ、吊りランタンの紐、ひっくり返った荷馬車の位置、2番の家の看板と表札 | `anchor.dray` |
+| `stage/station.blend` | 駅（駅の裏口の前。チュートリアルの開始位置のある場所） | ベンチ、ミルク缶の列、荷物の山、手押し車、ゴミ、ガス灯3つ、駅の看板・時刻表・壁時計 | （なし） |
 
 - 複数のエリアを同時に開くことはできますが、**同じ `.blend` を二人で同時に編集することはできません**（下の「注意」を参照）。別々のエリアなら、同時に編集して大丈夫です。
 - どのエリアも書き出しの操作は同じです。`.blend` を開いて、Scripting タブの `stage_export_run.py` を実行するだけです（エリアはファイル名から自動で決まります）。
@@ -98,6 +98,42 @@
 5. ベンチとミルク缶の回転は効きません（向きはゲームの中で決まっています。書き出しのときに警告が出ます）。手押し車は回転が効きます。
 6. 書き出しと push は他のエリアと同じです（`git add stage/station.blend src/stage/station.json`）。
 
+## 貼り紙・看板（デカール）の編集
+
+壁に貼ってあるもの（警察の貼り紙、剥がれかけたビラ、店や家の看板、駅の時計や時刻表、住所の表札、裏路地の壁のガス灯）は、各エリアの `15_decals` コレクションにあります。`station.blend` `alley.blend` `road.blend` `lane.blend` の4つです（`market.blend` にはありません）。
+ひとつが「薄い板」で、板の位置が貼ってある場所です。壁そのもの（建物）はまだコードの中にあり、Blender には出ていません。壁の位置は `90_reference` の青い枠（`ref.face.*`）で見えます。
+
+### 開き方と動かし方
+
+1. エリアの `.blend` を開き、`7` で真上から見ます。`15_decals` の板を選びます。青い枠が、その板が貼れる壁です。
+2. `G` で動かします。壁の上を左右（枠に沿って）に動かすのが `u`、上下が `v` です。壁から離れる向きは動かさないでください（板は壁から 5 cm 前後に浮いています。0.5 m 以上離れると警告、1 m 以上でエラーです）。
+3. 板の向きは自動で壁のほうを向きます。`R` で回しても無視されます（警告が出ます）。紙を傾けたいときは、カスタムプロパティ `rz`（度）を使います（貼り紙 `notice` とビラ `bill` だけ）。
+4. 書き出し（Scripting の `stage_export_run.py` を実行）で、板の位置から `u` `v` `d` が計算されて JSON に入ります。壁の上で枠からはみ出すと、警告が出て枠の中に寄せられます。
+
+### 種類（`type`）と、変えてよい値
+
+| `type` | 何か | カスタムプロパティ |
+|---|---|---|
+| `sign` | 琺瑯の看板（駅の名前、2番の家の看板） | `idx`（0～15。看板の絵の番号）、`w` `h`（大きさ）、`d`（壁からの距離） |
+| `timetable` | 駅の時刻表 | `w` `h` |
+| `wallClock` | 駅の壁時計 | なし |
+| `plate` | 道の名前の札（裏路地の入口） | `row`（0～9。札の絵の段）、`w` `h` |
+| `wallLamp` | 壁のガス灯（裏路地の曲がり角） | `light`（steady / pulse / flicker / off。下の「ガス灯の灯り方」と同じ） |
+| `numberPlate` | 真鍮の表札 | `text`（`No. 9` か `28` だけ）、`d` |
+| `notice` | 警察の貼り紙 | `curl`（右上が丸まっているか）、`rz`、`d` |
+| `bill` | 重ねて貼ったビラ | `rz`、`d` |
+| `billTorn` | 破れて泥のはねたビラ | `cell`（0～3。ビラの絵の番号）、`scale`（1 か 0.6）、`d` |
+
+- **看板の名前や表札の文字は、ゲームにある絵・文字の中から選ぶだけです**（`idx` `row` `cell` `text` は、範囲外だと書き出しがエラーになります）。新しい名前や文字を増やすには、絵（アトラス）を描き直すので、コードの変更になります。
+- どの板も、いまの値は元のゲームと同じです。動かしたぶんだけ貼る位置が変わります。
+- `billTorn`（22枚）の傾きは、乱数でゲーム側が決めます。順番（名前の番号順）を入れ替えたり、枚数を変えたりすると、ほかの貼り紙の傾きも変わります（路地のゴミなどの見た目は変わりません）。
+- 増やす・消す：`Shift+D` で複製し、`host`（どの壁か）はそのままにします。**板を増やしても描画の負荷は増えません**（路地の貼り紙・ビラは種類ごとに1つにまとめて描いています。駅・裏路地・大通りの看板は、元からある材質を使います）。`host` を別の壁に書き換えると、その壁に移ります（そのエリアの `ref.face.*` の名前だけです）。
+- 壁のガス灯 `dcl.alley.bend` は、点いている灯りの数（光源の数）が変わらないよう、消さないでください。名前の `dcl.` を取った `alley.bend` が灯りの名前です（`src/lampcode.js` の表はなくなりました）。
+
+### 壁に付いて動く、とは
+
+板は壁の枠（`u` = 壁に沿った位置、`v` = 高さ、`d` = 壁からの距離）で位置が決まります。いまの壁はコードの中にあるので動かせませんが、建物が Blender に出てくる次の段階では、建物を動かすと板も一緒についていきます（`host` の名前は、そのとき建物の名前に自動で置き換わります）。
+
 ## 準備（最初の1回だけ）
 
 - **Blender 4.5 LTS** を入れます。バージョンは `tools/stage_bpy_version` に書いてあります（4.5.x）。違うバージョンで保存すると、エージェント側で開けなくなることがあります。
@@ -162,6 +198,10 @@
 - エリアの一覧は `tools/stage_areas.json`（レジストリ）。`--area` で選びます。`npm run stage:export` は、JSON と食い違っている `.blend` だけを全エリアから探して書き出します。
 - 共通の定数（道幅、高架の高さ、アーチ位置、レーンの壁の位置、スタート位置）は `src/stageconst.js` の1か所です。Blender からは動かせません。`node tools/stage_refs.mjs` が、そこから `tools/stage_refs.json`（`90_reference` の元）と `src/stage/rules.json`（壁際は当たり判定なし、など）を作ります。
 - 乱数：`src/textures.js` の `rndRegion(名前, K, fn)` が、データ駆動の部分（ゴミなど）の乱数の消費数を K 回に固定します。レイアウトを変えても、その後に作られるテクスチャは変わりません（`?debug` で K と実際の回数をログに出します）。
+- 構造物のデータ（`version: 3`）：`decals[]`（`src/stage/<エリア>.json`）。壁の枠は `src/stageconst.js` の `FACES`、純粋な導出は `src/structrules.js`、ゲーム側は `stage.js` の `decalsOn`（チャンク上の看板など）と `src/decals.js`（路地の貼り紙・ビラを材質ごとに1つにまとめる）。Blender 側は `tools/stage_decals.py`。設計は `detail_loop/blender_structures_design.md`、実装記録は `detail_loop/blender_structures_impl.md`。
+- 予算の検査：`tools/stage_budget.json`（各チャンクの材質キーの基準、三角形の上限）、`tools/stage_tris.mjs`（三角形の見積もり）。`node tools/stage_lint.mjs` が、デカールがチャンクに新しい材質を足していないか、三角形が 495k を超えないかを見ます。
+- 乱数の K（`src/stage/rndk.json`）：`node detail_loop/rndk_measure.cjs PORT --write`（`?rndk` で、レガシーコードの印 `mb()` / `me()` の間の乱数の消費数を数えます）。`rndSlots` / `snowSlots`（`src/textures.js` `src/snow.js`）は、次の段階の建物が使う部品です。
+- 参考のゴースト（任意）：`npm run stage:preview` で、ゲームが実際に作っている壁・地面・高架を `stage/preview/<エリア>.glb`（git に入りません）に書き出し、Blender の Scripting で `tools/stage_preview_import.py` を実行すると `95_preview`（選べない、書き出しに含まれない、書き出しのたびに消える）に出ます。
 - 横断検査：`node tools/stage_lint.mjs`（スタート位置やアーチの通り道を当たり判定がふさいでいないか、など）。
 - ラウンドトリップ試験：`bash tools/stage_roundtrip_test.sh lane 5180`（`alley` `road` `station` も同じ形で動きます。路地は、木箱の山を 2 m、隠れ樽を 1 m、巡回路の点を 2 m 動かして確かめます。`road` は、水飲み桶を東へ 2 m、荷馬車を南へ 2 m 動かして、当たり判定とプレイヤーが止まる位置を確かめます。`station` は、ベンチを南へ 3 m、ガス灯 `stn.02` を東へ 1 m 動かして確かめます）。
 - 巡査の動きの記録：`node detail_loop/stage_patrol_trace.cjs PORT --save FILE`（比べるときは `--cmp FILE`）。
@@ -172,7 +212,7 @@
 
 ## ガス灯の「灯り方」（`light`）
 
-屋外のガス灯・壁のランタンには、カスタムプロパティ `light` があります（market の `lamp`、alley / road の `lamp`、lane の `lantern`）。**見た目だけ**で、当たり判定や見つかりやすさは変わりません。
+屋外のガス灯・壁のランタンには、カスタムプロパティ `light` があります（market の `lamp`、alley / road / station の `lamp`、alley の壁のガス灯 `wallLamp`、lane の `lantern`）。**見た目だけ**で、当たり判定や見つかりやすさは変わりません。
 
 | `light` の値 | 見た目 |
 |---|---|
@@ -183,6 +223,6 @@
 
 変え方：Blender でガス灯を選び、Object プロパティの Custom Properties で `light` の文字を書き換えます（上の4つのどれか。ほかの文字だと書き出しがエラーになります）。そのあと「書き出しと push」の手順で書き出してください。`lit = 0`（もともと点かない灯り）には効きません。
 
-- 裏路地の曲がり角の壁の灯りだけは Blender になく、`src/lampcode.js` の表で変えます（駅前の3つの灯りは `stage/station.blend` に移りました。ほかのエリアと同じく Blender で変えます）。
+- 裏路地の曲がり角の壁の灯りは、`alley.blend` の `15_decals` にある `dcl.alley.bend`（`type` は `wallLamp`）です。ほかのガス灯と同じく、カスタムプロパティ `light` で変えます（`src/lampcode.js` の表はなくなりました）。
 - アーチの灯り（電車が通ると揺れる）、タイトルで消える大通りの灯り（`lamp.r03`）は、`steady` のままにしてください。
 - 自動で振り分け直すときは `node tools/lamp_assign.mjs --write`、そのあと `bash tools/stage_run.sh tools/lamp_apply.py` と `npm run stage:export` です。

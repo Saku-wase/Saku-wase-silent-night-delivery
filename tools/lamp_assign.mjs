@@ -6,6 +6,8 @@
 // Never touches the shared rnd stream of the game (this is an offline script with its own generator).
 import fs from 'node:fs';
 import { CODE_LAMPS } from '../src/lampcode.js';
+import { FACES } from '../src/stageconst.js';
+import { facePt } from '../src/structrules.js';
 const J = (n) => JSON.parse(fs.readFileSync(new URL(`../src/stage/${n}.json`, import.meta.url)));
 const WRITE = process.argv.includes('--write');
 
@@ -19,7 +21,7 @@ const mk = J('market'); const nn = (list, from) => { const out = [], rest = [...
 const stn = lamps.filter(l => l.area === 'station');
 for (const l of nn(mk.lamps.filter(l => (l.p || {}).lit !== false), stn[stn.length - 1])) add(l.id, 'market', l.x, l.z);
 const dead = [...mk.lamps.filter(l => (l.p || {}).lit === false).map(l => l.id), ...J('road').lamps.filter(l => (l.p || {}).lit === false).map(l => l.id), ...J('lane').props.filter(p => p.type === 'lantern' && (p.p || {}).lit === false).map(p => p.id)];
-const al = J('alley').lamps.map(l => ({ id: l.id, x: l.x, z: l.z })); const bend = CODE_LAMPS.find(l => l.id === 'alley.bend'); al.push({ id: bend.id, x: bend.x, z: bend.z });
+const al = J('alley').lamps.map(l => ({ id: l.id, x: l.x, z: l.z })); for (const d of J('alley').decals.filter(d => d.type === 'wallLamp')) { const [x, z] = facePt(FACES[d.host], d.u, 0.55); al.push({ id: d.id.replace(/^dcl\./, ''), x, z }); }   // the wall lamp is a decal now (its light point sits 0.55 m off the wall)
 al.sort((a, b) => a.z - b.z).forEach(l => add(l.id, 'alley', l.x, l.z));
 J('road').lamps.filter(l => (l.p || {}).lit !== false).sort((a, b) => a.z - b.z).forEach(l => add(l.id, 'road', l.x, l.z));
 J('lane').props.filter(p => p.type === 'lantern' && (p.p || {}).lit !== false).sort((a, b) => a.x - b.x).forEach(p => add(p.id, 'lane', p.x, p.z));

@@ -1,7 +1,7 @@
 {
-"version": 2,
+"version": 3,
 "area": "station",
-"source": {"blend": "stage/station.blend", "sha256": "4ed219202b034ba0e2f04e2d2a71252ebccb1def977f4de60f72744a9ecd7a69"},
+"source": {"blend": "stage/station.blend", "sha256": "2df3770779db31e1f4aa8251c992d92447438c8b89f7177d3c6fcfed10e80fef"},
 "bounds": {"x0": -36, "x1": -21.3, "z0": -81, "z1": -57},
 "props": [
   {"id": "prop.bench.s01", "type": "bench", "x": -22.6, "y": 0, "z": -80.3, "ry": 0, "p": {}},
@@ -16,5 +16,10 @@
   {"id": "stn.03", "x": -33.8, "z": -62, "p": {"light": "flicker"}}
 ],
 "strings": [
+],
+"decals": [
+  {"id": "dcl.station.clock", "type": "wallClock", "host": "face.stn", "u": 22.5, "v": 5, "p": {}},
+  {"id": "dcl.station.sign", "type": "sign", "host": "face.stn", "u": 6, "v": 4.2, "p": {"d": 0.12, "h": 1.05, "idx": 0, "w": 4.15}},
+  {"id": "dcl.station.timetable", "type": "timetable", "host": "face.stn", "u": 19, "v": 1, "p": {"h": 1.2, "w": 1.6}}
 ]
 }

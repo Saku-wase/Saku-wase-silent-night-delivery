@@ -17,6 +17,22 @@ export function rndRegion(name, K, fn) {
   return r;
 }
 
+// Slotted regions (blender_structures_design.md 6.2). `table` = the legacy slots in build order [{ id, K }] (K = draws of that item with legacy data); `items` = the data items (each with an `id`),
+// `build(item)` draws from the stream. Each item starts from exactly its legacy seed whatever the others drew; an item that is not in the table (a new one) runs in its own forked stream; a legacy
+// slot whose item is gone (deleted) still advances the stream by its K. After the group the stream is "legacy start + sum of K": editing one item never changes the randomness of another, nor of anything built later.
+const skipSeed = (s, K) => { for (let i = 0; i < K; i++) s = (s * 16807) % MOD; return s; };
+const forkSeed = (str) => { let h = 2166136261; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619) >>> 0; return (h % (MOD - 1)) + 1; };
+export function rndSlots(group, table, items, build) {
+  const s0 = seed, c0 = calls, byId = new Map(items.map(it => [it.id, it])); let at = s0, K0 = 0;
+  for (const { id, K } of table) {
+    const it = byId.get(id); seed = at; if (it) { const c1 = calls; build(it); const used = calls - c1; if (used !== K && typeof window !== 'undefined' && /[?&]debug/.test(location.search)) console.info(`rndSlots ${group}.${id}: drew ${used} (legacy ${K})`); }
+    at = skipSeed(at, K); K0 += K; byId.delete(id);
+  }
+  for (const it of byId.values()) { seed = forkSeed(group + ':' + it.id); build(it); }
+  seed = at; calls = c0 + K0;
+}
+export { skipSeed as rndSkip };
+
 export function tex(w, h, draw, repeat, opts = {}) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   draw(c.getContext('2d'), w, h);

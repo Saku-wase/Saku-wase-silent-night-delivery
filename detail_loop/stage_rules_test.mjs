@@ -122,5 +122,32 @@ ok(M.strings.filter(s => s.type === 'festoon').length === 4 && M.strings.filter(
   const cn = deriveArea({ ...SJ, props: SJ.props.map(q => q.id === 'prop.churns.s01' ? { ...q, p: { n: 5 } } : q) }, {});
   ok(findBox(cn.propColliders, S(-35.4, -80.5, -32.5, -79.9, 0.8)), 'station: 5 churns widen the collider');
 }
+// ---- decals (phase 1): the poses equal the legacy world positions of main 6ed816f, a decal follows its wall, the enums are the atlases
+{
+  const { decalPose, decalPoseOn, checkDecal, faceOf, facePt } = await import('../src/structrules.js');
+  const D = (n) => deriveArea(JSON.parse(fs.readFileSync(new URL(`../src/stage/${n}.json`, import.meta.url))), {}).decals;
+  const st = D('station'), al = D('alley'), rd = D('road'), ln = D('lane');
+  ok(st.list.length === 3 && al.list.length === 2 && rd.list.length === 2 && ln.list.length === 37, 'decal counts 3 / 2 / 2 / 37');
+  const at = (A, id) => A.list.find(d => d.id === id);
+  // legacy: stage.js 132 signAt(F, 6, ...) d 0.12 on Frame(-36, -81, 0, 1): x -30, z -80.88; lamp (lx, 3.1, lz) = FB1.pt(0.5, 0.55) = (-52.5, -12.45)
+  const P1 = at(st, 'dcl.station.sign').pose; near(P1.x, -30, 'sign.x'); near(P1.z, -80.88, 'sign.z'); near(P1.y, 4.2, 'sign.v');
+  const L2 = at(al, 'dcl.alley.bend'), [lx, lz] = facePt(faceOf(L2.host), L2.u, 0.55); near(lx, -52.5, 'lamp.x'); near(lz, -12.45, 'lamp.z'); near(L2.v + 0.1, 3.1, 'lamp light y');   // the light point sits 0.55 m off the wall
+  const P3 = at(rd, 'dcl.road.plate9').pose; near(P3.x, -34.5 + 0.12, 'plate9.x'); near(P3.z, 13.5 - 10.7, 'plate9.z'); near(P3.ry, Math.PI / 2, 'plate9 facing');
+  const P4 = at(ln, 'dcl.lane.plate28').pose; near(P4.x, 5.5, 'plate28.x'); near(P4.z, -0.345, 'plate28.z'); near(P4.y, 2.45, 'plate28.y'); near(Math.abs(P4.ry), Math.PI, 'plate28 faces -z');
+  const n8 = at(ln, 'dcl.lane.n08').pose; near(n8.x, -3 * 5.5 + 2.2, 'terrace notice x'); near(n8.z, -0.426, 'terrace notice z');
+  const nA = at(ln, 'dcl.lane.n06').pose, nB = at(ln, 'dcl.lane.n07').pose; near(nA.x, -19.2, 'arch notice n x'); near(nA.z, -4.588, 'arch notice n z'); near(nB.x, -18, 'arch notice s x'); near(nB.z, -0.012, 'arch notice s z');
+  ok(ln.byType('billTorn').length === 22 && ln.byType('notice').length === 11 && ln.byType('bill').length === 3, 'lane: 22 torn bills, 11 notices, 3 bills');
+  const first = ln.byType('billTorn')[0].pose; near(first.x, -19.9 + 0, 'tb01.x'); near(first.z, -4.575, 'tb01.z (z + 0.005)'); near(ln.byType('billTorn')[5].pose.z, -0.433, 'tb06.z (terrace, facing -z)');
+  ok(ln.byType('billTorn').map(d => d.id).join() === Array.from({ length: 22 }, (_, i) => 'dcl.lane.tb' + String(i + 1).padStart(2, '0')).join(), 'torn bills stay in the legacy order (their tilt is drawn in that order)');
+  // follows the wall: the same decal on a face shifted by (+3, -2) is shifted by (+3, -2); turned a quarter, it stays on the face
+  const s = at(st, 'dcl.station.sign'), f0 = faceOf(s.host), f1 = { ...f0, ox: f0.ox + 3, oz: f0.oz - 2 };
+  near(decalPoseOn(f1, s).x - decalPoseOn(f0, s).x, 3, 'follows the wall in x'); near(decalPoseOn(f1, s).z - decalPoseOn(f0, s).z, -2, 'follows the wall in z');
+  const r90 = { ...f0, nx: 1, nz: 0 }; near(decalPoseOn(r90, s).x, f0.ox + 0.12, 'quarter turn: the offset runs along the new normal'); near(decalPoseOn(r90, s).z, f0.oz - 6, 'quarter turn: u runs along the new wall');
+  // enums are the atlases only
+  const bad = (it, area) => { try { checkDecal(it, area); return false; } catch (e) { return true; } };
+  ok(bad({ ...s, p: { ...s.p, idx: 16 } }) && !bad(s), 'sign idx 0..15 (the 16 SIGNS cells)'); ok(bad({ ...at(al, 'dcl.alley.plate'), p: { ...at(al, 'dcl.alley.plate').p, row: 10 } }), 'plate row 0..9 (the fascia atlas)');
+  ok(bad({ ...at(rd, 'dcl.road.plate9'), p: { text: 'No. 11' } }), 'number plate text is an enum'); ok(bad({ ...s, host: 'face.nowhere' }), 'unknown host'); ok(bad({ ...s, type: 'graffiti' }), 'unknown type');
+  ok(bad({ ...ln.list[0], host: 'face.stn' }, 'lane') && !bad(ln.list[0], 'lane'), 'a host of another area is refused'); ok(bad({ ...at(ln, 'dcl.lane.tb01'), p: { cell: 4 } }), 'torn bill cell 0..3');
+}
 console.log(fails ? `stage_rules_test: ${fails} FAIL` : 'stage_rules_test: all PASS');
 process.exit(fails ? 1 : 0);

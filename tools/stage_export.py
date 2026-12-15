@@ -15,6 +15,7 @@ sys.path.insert(0, HERE)
 from stage_common import ROOT, script_args, parse, from_bl, TYPES, REQUIRED, PARAMS, registry, refs, chunk_of as _chunk_of, ANCHOR_X, LIGHT_STATES
 from stage_proxy import proxy_mesh
 import stage_json
+import stage_decals
 
 ROOT = os.path.abspath(os.path.join(HERE, '..'))
 GUI = not bpy.app.background
@@ -41,6 +42,22 @@ def need_open(blend):
 PROXY_TYPES = set('stall cart crate barrel sack post chestnut hay planks cluster lamp hideBarrel lbarrel lcrate handcart litterLane lantern stranger stash litter trough signPost pillarBox cab dray bench churns'.split())
 
 
+def decal_objects():
+    return [o for o in bpy.data.objects if o.get('type') in stage_decals.type_names() and not o.name.startswith('ref.')]
+
+
+def strip_preview():
+    """the optional preview ghosts (collection 95_preview, tools/stage_preview_import.py) never belong in the committed file"""
+    c = bpy.data.collections.get('95_preview')
+    if c is None:
+        return
+    for o in list(c.objects):
+        bpy.data.objects.remove(o, do_unlink=True)
+    bpy.data.collections.remove(c)
+    for me in [m for m in bpy.data.meshes if m.users == 0]:
+        bpy.data.meshes.remove(me)
+
+
 def refresh_proxies():
     """rebuild the proxy mesh of every prop so size params (w, s, h, r, col) show the real size"""
     for o in bpy.data.objects:
@@ -52,6 +69,7 @@ def refresh_proxies():
         if t == 'cluster' and col is None:
             continue
         o.data = proxy_mesh(t, p, col=col, unique=o.name if t == 'cluster' else None)
+    stage_decals.refresh_decal_proxies(decal_objects())
 
 
 def val(o, k, default):
@@ -377,7 +395,7 @@ def export_v2(name, cfg):
     for n in cfg['required']:
         if n not in names:
             err('required object missing: ' + n)
-    J = {'version': 2, 'area': name, 'source': {'blend': cfg['blend'], 'sha256': ''}, 'bounds': cfg['bounds'], 'props': [], 'strings': [], 'npc': {}, 'paths': {}, 'anchors': {}}
+    J = {'version': cfg.get('version', 2), 'area': name, 'source': {'blend': cfg['blend'], 'sha256': ''}, 'bounds': cfg['bounds'], 'props': [], 'strings': [], 'npc': {}, 'paths': {}, 'anchors': {}}
     if 'lamp' in cfg['types']:
         J['lamps'] = []
     allowed = set(cfg['types'])
@@ -390,6 +408,8 @@ def export_v2(name, cfg):
             warn('%s: no type property, ignored' % o.name); continue
         if o.parent is not None and o.parent.get('type') == 'cluster':
             continue   # a part of a cluster (read with its parent)
+        if t in stage_decals.type_names():
+            continue   # decals (15_decals) are exported below
         if t not in allowed:
             err('%s: type "%s" is not allowed in %s (allowed: %s)' % (o.name, t, name, ', '.join(sorted(allowed)))); continue
         if t in PROPS:
@@ -452,6 +472,8 @@ def export_v2(name, cfg):
             check_keys(o, t); x, y, z, ry = pose(o, 'npc'); J['anchors']['stash'] = {'x': x, 'z': z}
         else:
             err('%s: no exporter for type %s' % (o.name, t))
+    if cfg.get('decals'):
+        J['decals'] = stage_decals.export_decals(name, [o for o in decal_objects() if not any(c.name.startswith('9') for c in o.users_collection)], err, warn)
     for k, v in (cfg.get('minCount') or {}).items():
         if sum(1 for p in J['props'] if p['type'] == k) < v:
             err('at least %d "%s" needed (an instanced mesh with 0 instances would drop a shader program)' % (v, k))
@@ -473,10 +495,11 @@ def run_area(name, blend, out):
     ERR.clear(); WARN.clear()
     need_open(blend)
     if A["--save"] or (GUI and not A["--check"]):
+        strip_preview()
         refresh_proxies()
         bpy.ops.wm.save_mainfile(compress=False)
     path = bpy.data.filepath if GUI else blend
-    J = export_v2(name, cfg) if cfg.get('version', 1) == 2 else export()
+    J = export_v2(name, cfg) if cfg.get('version', 1) >= 2 else export()
     for w in WARN:
         print('stage_export WARNING [%s]:' % name, w)
     if ERR:

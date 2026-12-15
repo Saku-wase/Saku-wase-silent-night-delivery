@@ -106,3 +106,22 @@ ANCHOR_X = {'dray': -28.0}   # an anchor that exports only z keeps this x (DRAY.
 PARAMS.update({
     'bench': {}, 'churns': {'n': 3},
 })
+
+
+# ---- decals (phase 1): the types and the host faces come from tools/stage_refs.json (written by tools/stage_refs.mjs from src/structrules.js / src/stageconst.js: one source)
+def decal_types():
+    return refs()['decalTypes']
+
+
+def faces_of(area):
+    """{face id: {ox, oz, nx, nz, len, h, chunk}} of the host faces the area owns"""
+    return refs()['areas'].get(area, {}).get('faces', {})
+
+
+def face_uv(f, x, z):
+    """three-space world (x, z) -> (u along the wall, d along the normal) in the face's frame (structrules.js faceUV)"""
+    return (x - f['ox']) * f['nz'] - (z - f['oz']) * f['nx'], (x - f['ox']) * f['nx'] + (z - f['oz']) * f['nz']
+
+
+def face_pt(f, u, d):
+    return f['ox'] + u * f['nz'] + d * f['nx'], f['oz'] - u * f['nx'] + d * f['nz']

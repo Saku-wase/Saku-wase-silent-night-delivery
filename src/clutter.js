@@ -192,15 +192,10 @@ function buildClutterBody(scene) {
     const gr = g.createLinearGradient(w - 50, h - 50, w, h); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.5)'); g.fillStyle = gr; g.fillRect(w - 50, h - 50, 50, 50);
   };
   const billAtlas = tex(1024, 360, (g) => { for (let c = 0; c < 4; c++) { g.save(); g.translate(c * 256, 0); g.beginPath(); g.rect(0, 0, 256, 360); g.clip(); drawBill(g, c); g.restore(); } });
-  // [x, y, z, cell, facing(+1 = faces +z far wall, -1 = faces -z our facades)]
-  const bills = [[-19.9, 1.5, -4.58, 0, 1], [-18.7, 1.7, -4.58, 1, 1], [-17.6, 1.45, -4.58, 2, 1], [11.9, 1.7, -4.27, 1, 1], [26.0, 1.6, -4.27, 2, 1], [-0.5, 1.5, -0.428, 3, -1]];
-  for (const i of [-3, -1, 3, 5]) bills.push([i * 5.5 + 5.05, 1.5, -0.428, (i + 9) % 4, -1], [i * 5.5 + 1.75, 1.35, -0.428, (i + 6) % 4, -1]);   // beside each police notice (x0 + 2.2)
-  // C5: low bills (0.35-0.9 m), torn and mud-splashed, on the stallrisers: [x, y, z, cell, facing, scale]
-  [[9.9, 0.52, -4.27, 1, 1], [13.0, 0.62, -4.27, 3, 1], [24.4, 0.5, -4.27, 0, 1], [27.0, 0.7, -4.27, 2, 1], [-19.0, 0.58, -4.58, 3, 1], [-16.9, 0.48, -4.58, 0, 1], [-7.4, 0.55, -0.428, 2, -1], [18.3, 0.6, -0.428, 1, -1]]
-    .forEach(([x, y, z, k, f]) => bills.push([x, y, z, k, f, 0.6]));
-  const billGeos = bills.map(([x, y, z, k, f, sc = 1]) => {
-    const g = new THREE.PlaneGeometry((0.5 + (k % 3) * 0.05) * sc, 0.7 * sc), uv = g.attributes.uv; for (let v = 0; v < uv.count; v++) uv.setX(v, (k + uv.getX(v)) / 4);
-    if (f < 0) g.rotateY(Math.PI); g.rotateZ(rr(-0.05, 0.05)); g.translate(x, y, z + 0.005 * f); return g.toNonIndexed();
+  // the 22 torn bills are decals of stage/lane.blend (type billTorn, 15_decals; the host face gives the side and the facing): [cell, scale] as data, the tilt rr() is drawn in id order (= the legacy order)
+  const billGeos = LANE.decals.byType('billTorn').map((d) => {
+    const k = d.p.cell, sc = d.p.scale, P = d.pose, g = new THREE.PlaneGeometry((0.5 + (k % 3) * 0.05) * sc, 0.7 * sc), uv = g.attributes.uv; for (let v = 0; v < uv.count; v++) uv.setX(v, (k + uv.getX(v)) / 4);
+    if (P.nz < 0) g.rotateY(Math.PI); g.rotateZ(rr(-0.05, 0.05)); g.translate(P.x, P.y, P.z); return g.toNonIndexed();
   });
   add(new THREE.Mesh(mergeGeometries(billGeos), L({ map: billAtlas, alphaTest: 0.4, side: THREE.DoubleSide })));
 }

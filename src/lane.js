@@ -12,6 +12,8 @@ import * as SN from './snow.js';
 import { FONT, fitFont } from './fonts.js';
 import { VIA_H, VIA_DECK, LANE_Z } from './stageconst.js';
 import { LANE } from './stagedata.js';
+import { mb, me } from './rndmark.js';
+import { DMAT } from './decals.js';
 export { LANE_Z };
 
 function shopWindow(goods) {   // 512x320 painted goods, native resolution, no bars (bars are geometry)
@@ -83,7 +85,7 @@ export const policeNotice = tex(32, 44, (g) => {
   g.fillStyle = '#7a1a1a'; g.fillRect(4, 40, 24, 1);
   g.fillStyle = 'rgba(40,28,14,.5)'; g.fillRect(0, 0, 32, 1); g.fillRect(0, 43, 32, 1); g.fillRect(0, 0, 1, 44); g.fillRect(31, 0, 1, 44);   // darker paste margin
 });
-const noticePlane = () => { const g = new THREE.PlaneGeometry(0.45, 0.62, 2, 2), ps = g.attributes.position; for (let i = 0; i < ps.count; i++) if (ps.getX(i) > 0.1 && ps.getY(i) > 0.1) ps.setZ(i, 0.02); else if ((ps.getX(i) > 0.1 && ps.getY(i) > -0.1) || (ps.getY(i) > 0.1 && ps.getX(i) > -0.1)) ps.setZ(i, 0.006); g.computeVertexNormals(); return g; };   // curled top-right corner
+// (the curled notice card, `noticePlane`, moved to src/decals.js with the notices and bills themselves)
 
 function billsTex() {   // layered torn bills, one 256x256 atlas
   return tex(256, 256, (g) => {
@@ -169,6 +171,7 @@ export function buildLane(scene, colliders) {
 
   // materials
   const potM = L({ color: 0x5a3020 }), blackM = L({ color: 0x050506 }), noticeM = L({ map: policeNotice }), billM = L({ map: billsTex() }), sacksM = L({ color: 0x6a5a3a }), boardM = L({ map: lodgingTex() }), roundM = {};
+  DMAT.notice = noticeM; DMAT.bill = billM;   // the materials of the lane's decals (src/decals.js merges every notice and bill per material); billsTex() draws from the rnd stream here, in its legacy place
   const oak = L({ color: 0x24170e }), iron = L({ color: 0x0d0d0d }), dark = L({ color: 0x100e0c }), paint = L({ color: 0x3a3630 });
   const plaster = pbr('worn_plaster_wall', { tile: 1.4, tint: 0xb2a284, vertexColors: true });
   const stone = SN.clingSnow(pbr('old_stone_wall', { tile: 1.6, tint: 0x5e5852, vertexColors: true, normalScale: 0.6 }).clone(), 0.8);
@@ -441,22 +444,17 @@ export function buildLane(scene, colliders) {
   ];
   let x = -17;
   types.forEach(([kind, wd, name, goods], i) => {
+    mb('lane.far.b' + i);
     const g = new THREE.Group(); g.position.set(x + wd / 2, 0, zf); if (kind === 'timber') g.rotation.z = (rnd() - 0.5) * 0.03; scene.add(g); g.updateMatrix();
     if (kind === 'timber') { timberShop(g, wd, name, goods, i); if (i % 2 === 0) hanging(g, wd * 0.42, 3.6, 0.4, name.split(' ')[0], name === 'PAWNBROKER' ? 1 : 0); }
     else if (kind === 'stone') stoneTenement(g, wd, i);
     else warehouse(g, wd, i);
     colliders.push({ x0: x, x1: x + wd, z0: zf - 6, z1: zf + 0.7, y0: 0, y1: 30 });
-    // police bills pasted at eye level
-    if ([1, 2, 4, 6].includes(i)) {
-      // on the shop door, never on the glass
-      const p = new THREE.Mesh(noticePlane(), noticeM); add(p, x + wd / 2 + wd * 0.3, 1.45, zf + 0.405);
-      // bills go on the stone tenement next door
-      if (i === 2 || i === 4) { const b = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.55), billM); b.rotation.z = 0.05; add(b, x + wd + (i === 4 ? 2.1 : 0.7), 1.45, zf + 0.31); }
-    }
-    if (i === 3) { const pn = new THREE.Mesh(noticePlane(), noticeM); scene.add(pn); pn.position.set(3.0, 1.5, -4.295); const bl = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.55), billM); bl.rotation.z = -0.04; scene.add(bl); bl.position.set(1.0, 1.2, -4.295); }
+    me('lane.far.b' + i);
     x += wd;
   });
 
+  mb('lane.arch');
   // ---------- railway arch at the start (glazed white tiles inside, brick outside) ----------
   const archG = new THREE.Group(); archG.position.set(-19, 0, (zf + 0) / 2); scene.add(archG); archG.updateMatrix(); base = archG.matrix;
   const R = 2.3, SPR = 2.0, LEN = 4.2, HALF = (0 - zf) / 2;
@@ -492,10 +490,11 @@ export function buildLane(scene, colliders) {
   [[-LEN / 2 - 0.12, -Math.PI / 2], [LEN / 2 + 0.62, Math.PI / 2]].forEach(([px, ry]) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(4.2, VIA_H - SPR - R), stM); m.rotation.y = ry; m.position.set(px, (VIA_H + SPR + R) / 2, 0); archG.add(m); });
   colliders.push({ x0: -21.4, x1: -16.8, z0: -14, z1: zf - 0.0, y0: 0, y1: 20 });   // the viaduct solid either side of the arch (stage.js adds the rest of it, z -81..-14 and 10..25)
   colliders.push({ x0: -21.4, x1: -16.8, z0: 0.0, z1: 10, y0: 0, y1: 20 });
-  [[-0.2, -HALF + 0.012], [1.0, HALF - 0.012]].forEach(([dx, dz], k) => { const p = new THREE.Mesh(noticePlane(), noticeM); p.rotation.y = k ? Math.PI : 0; add(p, dx, 1.55, dz, archG); });
+  // (the two police notices inside the arch are decals of stage/lane.blend now: face.arch.n / face.arch.s, built by src/decals.js)
   const archLamp = new THREE.PointLight(0xffc070, 4.2, 9, 1.6); archLamp.name = 'archLamp'; add(archLamp, 0.5, 3.2, 0, archG);
   base = archG.matrix; put(B({ color: 0xffd28a }), new THREE.BoxGeometry(0.18, 0.24, 0.18), 0.5, 3.6, -HALF + 0.3);
 
+  me('lane.arch'); mb('lane.end');
   // ---------- dead end: coped wall with piers, arched wrought-iron gate, church with buttressed tower and spire ----------
   base = new THREE.Matrix4();
   bx(brick, 1.2, 7, 6, 30.6, 3.5, zf / 2); bx(dress, 1.5, 0.2, 6.3, 30.6, 7.1, zf / 2);
@@ -516,6 +515,7 @@ export function buildLane(scene, colliders) {
   const clock = tex(256, 256, (g) => { g.scale(8, 8); g.fillStyle = '#000'; g.fillRect(0, 0, 32, 32); g.fillStyle = '#e0d6b0'; g.beginPath(); g.arc(16, 16, 15, 0, 7); g.fill(); g.fillStyle = '#1a140c'; g.fillRect(15, 4, 2, 12); g.fillRect(15, 6, 2, 10); });
   const cf = new THREE.Mesh(new THREE.CircleGeometry(1.2, 20), B({ map: clock, transparent: true, fog: false })); cf.rotation.y = -Math.PI / 2; add(cf, 34.73, 18, -3);
 
+  me('lane.end');
   // ---------- B5: back-row skyline behind the far side (dark bucket: no extra draw calls) ----------
   base = new THREE.Matrix4();
   { const brH = [14, 19, 12, 21, 16, 11, 18, 15], brSmoke = [3, 5, 6];

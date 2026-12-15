@@ -12,8 +12,8 @@ for name, cfg in registry().items():
     bpy.ops.wm.open_mainfile(filepath=bp)
     n = 0
     for o in bpy.data.objects:
-        if o.get('type') in ('lamp', 'lantern'):
-            o['light'] = ST.get(o.name, 'steady')
+        if o.get('type') in ('lamp', 'lantern', 'wallLamp'):
+            o['light'] = ST.get(o.name[4:] if o.name.startswith('dcl.') else o.name, 'steady')   # a wall lamp decal `dcl.alley.bend` is the lamp `alley.bend`
             n += 1
     if n:
         bpy.ops.wm.save_mainfile(compress=False)

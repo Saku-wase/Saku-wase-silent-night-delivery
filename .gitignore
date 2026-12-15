@@ -12,3 +12,4 @@ __pycache__/
 scripts/.fontcache/
 *.blend1
 *.blend@
+stage/preview/

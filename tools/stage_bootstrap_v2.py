@@ -6,8 +6,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from mathutils import Matrix
 from stage_common import ROOT, to_bl, refs, chunk_of, ANCHOR_X
 from stage_proxy import COLORS, proxy_mesh, M
+import stage_decals
+from stage_common import faces_of
 
-COLLS = ['20_props', '22_litter', '23_lamps', '30_strings', '40_npc', '45_anchors', '50_tutorial', '90_reference']
+COLLS = ['15_decals', '20_props', '22_litter', '23_lamps', '30_strings', '40_npc', '45_anchors', '50_tutorial', '90_reference']
 
 
 def build(area, cfg, J, out):
@@ -19,6 +21,8 @@ def build(area, cfg, J, out):
     for n in COLLS:
         if n == '50_tutorial' and not J.get('tutorial'):
             continue   # lane has none
+        if n == '15_decals' and not J.get('decals'):
+            continue
         c = bpy.data.collections.new(n); root.children.link(c); COLL[n] = c
 
     def setprops(o, d):
@@ -110,6 +114,9 @@ def build(area, cfg, J, out):
         o = bpy.data.objects.new('anchor.' + name, proxy_mesh(name, {})); place(o, a.get('x', ANCHOR_X.get(name, 0.0)), 0, a['z'], a.get('ry', 0), '45_anchors'); o.color = COLORS[name]
         setprops(o, {'type': name})
 
+    for d in J.get('decals', []):   # v3: decals (bills, notices, signs, plates, the wall lamp) on the host faces
+        stage_decals.add_decal(COLL['15_decals'], d, faces_of(area))
+
     # ---- reference (hide_select, ignored by the export): outlines + points from tools/stage_refs.json
     R = refs()['areas'].get(area, {})
     def ref_box(name, x0, z0, x1, z1, h=0.02):
@@ -122,6 +129,8 @@ def build(area, cfg, J, out):
     for name, pt in R.get('points', {}).items():
         ref_box(name, pt['x'] - 0.2, pt['z'] - 0.2, pt['x'] + 0.2, pt['z'] + 0.2, 0.05)
 
+    if J.get('decals'):
+        stage_decals.add_face_refs(COLL['90_reference'], faces_of(area))
     txt = bpy.data.texts.new('stage_export_run.py')
     txt.write("import bpy, runpy\nrunpy.run_path(bpy.path.abspath('//../tools/stage_export.py'), run_name='__main__')\n")
     b = J['bounds']

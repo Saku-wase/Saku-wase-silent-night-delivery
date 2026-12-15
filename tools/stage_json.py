@@ -13,6 +13,7 @@ BLDG_KEYS = ['id', 'x0', 'x1', 'z0', 'z1', 'h', 'front', 'u0', 'len', 'style', '
 SHOP_KEYS = ['u', 'side', 'name', 'awn', 'lit']
 LAMP_KEYS = ['id', 'x', 'z', 'chunk', 'p']
 STR_KEYS = ['id', 'type', 'a', 'b', 'chunk', 'p']
+DECAL_KEYS = ['id', 'type', 'host', 'u', 'v', 'p']
 ANGLES = {'ry', 'yaw', 'h_ang'}
 
 
@@ -109,6 +110,13 @@ def string(s):
     return ordered(s, STR_KEYS)
 
 
+def decal(d):
+    d = dict(d)
+    d['u'], d['v'] = num(d['u']), num(d['v'])
+    d['p'] = sorted_dict(d.get('p', {}))
+    return ordered(d, DECAL_KEYS)
+
+
 def canonical(J):
     out = {
         'version': 1,
@@ -150,7 +158,7 @@ def _deep(v, key=None):
 def canonical_v2(J):
     """v2 area file: props (+ lanterns, litter ...), strings, npc / paths / anchors blocks; item arrays sorted by natural id"""
     out = {
-        'version': 2,
+        'version': J.get('version', 2),
         'area': J['area'],
         'source': {'blend': J['source']['blend'], 'sha256': J['source'].get('sha256', '')},
         'bounds': ordered(clean(J['bounds']), ['x0', 'x1', 'z0', 'z1']),
@@ -159,6 +167,8 @@ def canonical_v2(J):
     if J.get('lamps'):   # alley: wall-free street lamps (id, x, z, chunk, p)
         out['lamps'] = sorted((lamp(l) for l in J['lamps']), key=lambda l: natkey(l['id']))
     out['strings'] = sorted((string(s) for s in J.get('strings', [])), key=lambda s: natkey(s['id']))
+    if J.get('decals'):   # v3: bills, notices, signs, plates, the wall lamp (id, type, host face, u, v, p)
+        out['decals'] = sorted((decal(d) for d in J['decals']), key=lambda d: natkey(d['id']))
     if J.get('tutorial'):   # alley: the hide barrel {id, x, z, r, h}
         out['tutorial'] = _deep(J['tutorial'])
     if J.get('npc'):
@@ -175,13 +185,13 @@ def _line(v):
 
 
 def dumps(J):
-    C = canonical_v2(J) if J.get('version', 1) == 2 else canonical(J)
+    C = canonical_v2(J) if J.get('version', 1) >= 2 else canonical(J)
     lines = ['{']
     keys = list(C)
     for i, k in enumerate(keys):
         v = C[k]
         tail = ',' if i < len(keys) - 1 else ''
-        if k in ('buildings', 'props', 'lamps', 'strings'):
+        if k in ('buildings', 'props', 'lamps', 'strings', 'decals'):
             lines.append('"%s": [' % k)
             for j, e in enumerate(v):
                 lines.append('  ' + _line(e) + (',' if j < len(v) - 1 else ''))

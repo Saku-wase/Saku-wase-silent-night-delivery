@@ -11,6 +11,21 @@ const canvasTex = (w, h, fn, srgb = true) => {
 let seed = 1337, rndN = 0;
 const rnd = () => { rndN++; seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
 if (typeof window !== 'undefined' && /[?&]debug/.test(window.location.search)) window.__snowRnd = () => ({ n: rndN, seed });   // determinism check: the seeded stream must not change
+export const getSnowSeed = () => ({ n: rndN, seed }), snowCalls = () => rndN;
+// Slotted regions for the snow stream (the same contract as textures.js rndRegion / rndSlots): the stream after the region is "start + K draws".
+const skipSnow = (s, K) => { for (let i = 0; i < K; i++) s = (s * 1664525 + 1013904223) >>> 0; return s; };
+export function snowRegion(name, K, fn) {
+  const s0 = seed, n0 = rndN, r = fn(), used = rndN - n0;
+  seed = skipSnow(s0, K); rndN = n0 + K;
+  if (used !== K && typeof window !== 'undefined' && /[?&]debug/.test(window.location.search)) console.info(`snowRegion ${name}: drew ${used} (legacy ${K})`);
+  return r;
+}
+export function snowSlots(group, table, items, build) {
+  const s0 = seed, n0 = rndN, byId = new Map(items.map(it => [it.id, it])); let at = s0, K0 = 0;
+  for (const { id, K } of table) { const it = byId.get(id); seed = at; if (it) build(it); at = skipSnow(at, K); K0 += K; byId.delete(id); }
+  for (const it of byId.values()) { let h = 2166136261; const str = group + ':' + it.id; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619) >>> 0; seed = h || 1; build(it); }
+  seed = at; rndN = n0 + K0;
+}
 const hash = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 const vnoise = (x, y) => { const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
   return (hash(ix, iy) * (1 - u) + hash(ix + 1, iy) * u) * (1 - v) + (hash(ix, iy + 1) * (1 - u) + hash(ix + 1, iy + 1) * u) * v; };

@@ -15,6 +15,23 @@ COLORS = {   # viewport colour by type (Solid shading "Object")
 }
 
 
+# decal cards: type -> (params -> (width, height, z of the bottom edge)); the sizes follow src/stagedeco.js / stagekit.js (the builders), see structrules.js DECAL_TYPES
+DECAL_SIZE = {
+    'sign': lambda p: (float(p.get('w', 1.2)), float(p.get('h', 0.3)), 0.0),
+    'timetable': lambda p: (float(p.get('w', 1.6)), float(p.get('h', 1.2)), 0.0),
+    'wallClock': lambda p: (0.9, 0.9, -0.45),
+    'plate': lambda p: (float(p.get('w', 1.2)), float(p.get('h', 0.17)), 0.0),
+    'wallLamp': lambda p: (0.24, 0.34, 0.0),
+    'numberPlate': lambda p: (0.34, 0.17, -0.085) if str(p.get('text', 'No. 9')) != '28' else (0.3, 0.15, -0.075),
+    'notice': lambda p: (0.45, 0.62, -0.31),
+    'bill': lambda p: (0.55, 0.55, -0.275),
+    'billTorn': lambda p: ((0.5 + (int(p.get('cell', 0)) % 3) * 0.05) * float(p.get('scale', 1)), 0.7 * float(p.get('scale', 1)), -0.35 * float(p.get('scale', 1))),
+}
+DECAL_COLORS = {'sign': (0.1, 0.2, 0.45, 1), 'timetable': (0.3, 0.3, 0.35, 1), 'wallClock': (0.85, 0.8, 0.6, 1), 'plate': (0.7, 0.55, 0.2, 1), 'wallLamp': (1.0, 0.85, 0.2, 1),
+                'numberPlate': (0.7, 0.55, 0.2, 1), 'notice': (0.9, 0.86, 0.7, 1), 'bill': (0.8, 0.72, 0.5, 1), 'billTorn': (0.8, 0.72, 0.5, 1)}
+COLORS.update(DECAL_COLORS)
+
+
 class M:
     def __init__(self):
         self.v, self.f = [], []
@@ -110,6 +127,14 @@ def build(t, p, col=None):
             m.cyl(0.2, 0.7, 8, 0.0, k * 0.5, 0.0)
     elif t == 'dray':   # the whole road, wall to wall, collider 3 m high (z +-0.55)
         key = 'dray'; m.box(-6.5, 6.5, -0.55, 0.55, 0, 3.0)
+    elif t in DECAL_SIZE:   # decal cards (phase 1): the card w x h, 2 cm thick, its front towards -Y; bottom-anchored (sign, timetable, plate, wallLamp) or centred on the object origin
+        w, h, base = DECAL_SIZE[t](p)
+        key = 'decal.%s.%g.%g' % (t, w, h)
+        if t == 'wallLamp':
+            m.box(-0.1, 0.1, -0.7, 0.0, 0, 0.34)
+        else:
+            m.box(-w / 2, w / 2, -0.02, 0.0, base, base + h)
+        m.wedge(-0.02 if t != 'wallLamp' else -0.7, base + h * 0.4, base + h * 0.6)
     elif t == 'cluster':
         b = col
         key = 'cluster.' + ','.join('%g' % v for v in b)

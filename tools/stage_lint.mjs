@@ -4,10 +4,13 @@ import fs from 'node:fs';
 import * as C from '../src/stageconst.js';
 import { deriveMarket, deriveArea } from '../src/stagerules.js';
 import { registry, buildRules } from './stage_refs.mjs';
+import { DECAL_TYPES, faceOf } from '../src/structrules.js';
+import { areaDecalTris } from './stage_tris.mjs';
 const root = new URL('..', import.meta.url).pathname;
 const rules = buildRules(), errs = [], warns = [];
 const A = {};
 for (const [name, cfg] of Object.entries(registry)) { const J = JSON.parse(fs.readFileSync(root + cfg.json, 'utf8')); A[name] = { cfg, J, D: cfg.version === 1 ? deriveMarket(J) : deriveArea(J, rules[name] || {}) }; }
+const budget = JSON.parse(fs.readFileSync(root + 'tools/stage_budget.json', 'utf8'));
 const inside = (k, x, z, pad = 0) => k.x0 - pad < x && x < k.x1 + pad && k.z0 - pad < z && z < k.z1 + pad;
 const overlap = (k, r) => k.x0 < r.x1 && k.x1 > r.x0 && k.z0 < r.z1 && k.z1 > r.z0;
 const allCols = () => Object.entries(A).flatMap(([n, a]) => (a.D.propColliders || []).map(k => [n, k]));
@@ -55,6 +58,21 @@ if (A.road) {
   for (const l of A.road.J.lamps || []) if (l.z > band.z0 - 0.2 && l.z < band.z1 + 0.2) warns.push(`${l.id} (z ${l.z}) is inside the dray band`);
   for (const it of A.road.J.props) if (it.x < ROADC.w0 || it.x > ROADC.e1) warns.push(`${it.id} (x ${it.x}) is off the road`);
   if (Math.abs(dz - (-49.6)) > 3) warns.push(`anchor.dray z ${dz}: the title flythrough shot "dray" (flythrough.js) looks at z -49.6`);
+}
+// decals (phase 1): on their wall, inside its extent, no new material key in the host's chunk, the triangle budget (design 7)
+for (const [name, a] of Object.entries(A)) {
+  const seen = new Map();
+  for (const d of a.J.decals || []) {
+    const f = faceOf(d.host), T = DECAL_TYPES[d.type];
+    if (d.u < 0 || d.u > f.len) warns.push(`${d.id}: u ${d.u} is outside ${d.host} (0..${f.len})`);
+    if (d.v < 0 || d.v > f.h) warns.push(`${d.id}: v ${d.v} is outside ${d.host} (0..${f.h})`);
+    if (d.p && d.p.d !== undefined && (d.p.d < 0 || d.p.d > 0.6)) warns.push(`${d.id}: d ${d.p.d} (the card floats ${d.p.d} m off ${d.host})`);
+    const key = d.host + '|' + Math.round(d.u * 4) + '|' + Math.round(d.v * 4); if (seen.has(key)) warns.push(`${d.id} lies on top of ${seen.get(key)} (${d.host})`); seen.set(key, d.id);
+    if (f.chunk) { const base = budget.chunkKeys[f.chunk] || []; for (const m of T.mats || []) if (!base.includes(m)) errs.push(`${d.id}: material key "${m}" is not in the baseline of chunk ${f.chunk} (it would add a draw call there); see tools/stage_budget.json`); }
+  }
+  const t = areaDecalTris(a.J), t0 = (budget.decalTris || {})[name] || 0;
+  if (t - t0 > budget.limits.areaTrisWarn) warns.push(`${name}: decals add ${t - t0} triangles over the baseline (> ${budget.limits.areaTrisWarn})`);
+  if (budget.perf && budget.perf.tris + (t - t0) > budget.limits.trisWarn) errs.push(`${name}: projected maximum ${budget.perf.tris + (t - t0)} triangles exceeds ${budget.limits.trisWarn} (limit ${budget.limits.tris})`);
 }
 warns.forEach(w => console.log('stage_lint warning:', w));
 if (errs.length) { errs.forEach(e => console.log('stage_lint FAIL:', e)); process.exit(1); }

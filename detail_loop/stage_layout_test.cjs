@@ -1,5 +1,5 @@
 // Test L (layout equality). The branch's geometry equals the baseline's as a triangle multiset, plus colliders, lamps, covers, NPC values, RNG seed.
-//   node detail_loop/stage_layout_test.cjs --port P [--chunks market,stn,alleyN,...] [--scene lane] (--save FILE | --cmp FILE)
+//   node detail_loop/stage_layout_test.cjs --port P [--chunks market,stn,alleyN,...] [--scene lane] (--save FILE | --cmp FILE) [--allow-merge]
 // Needs a dev server on P (?debug&nolock&q=medium&tutorial&noopening). --chunks dumps those stage chunks (their groups); --scene lane dumps every Mesh / InstancedMesh under
 // __snd.laneRoots (instance matrices applied; sky, snow and the passer-by card skipped). The page clock is frozen after load so the sway animations compare equal.
 const fs = require('fs');
@@ -83,7 +83,7 @@ const near = (a, b, tol = T6) => JSON.stringify(a, (k, v) => typeof v === 'numbe
   if (!cmp) return;
   const base = JSON.parse(fs.readFileSync(cmp)); let fails = 0; const ok = (c, m) => { console.log(c ? 'PASS' : 'FAIL', m); if (!c) fails++; };
   const ptc = x => { const h = {}; for (const m of x.meshes) { if (m.missing) continue; const k = m.key + '|' + m.sig + (m.points ? '|P' : ''); h[k] = (h[k] || 0) + m.n; } return JSON.stringify(Object.entries(h).sort()); };
-  ok(d.meshes.length === base.meshes.length, `mesh count equal (${d.meshes.length}/${base.meshes.length})`);
+  ok(a.includes('--allow-merge') || d.meshes.length === base.meshes.length, `mesh count equal${a.includes('--allow-merge') ? ' (skipped: --allow-merge, decal merge)' : ''} (${d.meshes.length}/${base.meshes.length})`);
   ok(ptc(d) === ptc(base), 'vertex counts equal per (group, material signature)');
   const PA = pool(d.meshes), PB = pool(base.meshes); let un = 0, tot = 0;
   for (const [k, A] of PA) { const B = PB.get(k); if (!B) { console.log('  no baseline pool for', k); un += A.length; continue; } const [u, t] = cmpPools(A, B); if (u) console.log('  unmatched', k, u, 'meshes:', d.meshes.filter(m => m.key + '|' + m.sig === k).map(m => (m.name || '?') + ':' + m.n + (m.path ? '@' + m.path : '')).slice(0, 12).join(' ')); un += u; tot += t; }

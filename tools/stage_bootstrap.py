@@ -14,7 +14,7 @@ CFG = registry()[A['--area']]
 A['--json'] = A['--json'] or os.path.join(ROOT, CFG['json'])
 A['--out'] = A['--out'] or os.path.join(ROOT, CFG['blend'])
 J = json.load(open(A['--json']))
-if J.get('version', 1) == 2:   # v2 area files (lane ...) have their own builder
+if J.get('version', 1) >= 2:   # v2 / v3 area files (lane ...) have their own builder
     import stage_bootstrap_v2
     stage_bootstrap_v2.build(A['--area'], CFG, J, A['--out'])
     raise SystemExit(0)
