@@ -623,7 +623,7 @@ export function createCityscape({ scene, moon, skyFill, boxes, resY }) {   // bo
   // ---- the railway viaduct (London & Blackwall type): brick arches on two straight legs with a 12 degree kink at the main road, 125 m south of the ridge; houses keep to either side, streets pass under it
   const VIA = { pts: [[-420, 160], [-29, 128], [520, 70]], legs: [], bays: [], len: 0 };
   for (let li = 0; li < 2; li++) {
-    const [ax, az] = VIA.pts[li], [bx, bz] = VIA.pts[li + 1], dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz), ux = dx / len, uz = dz / len, yaw = Math.atan2(-uz, ux), leg = { ax, az, ux, uz, len, yaw, s0: VIA.len, idx: new Set() };
+    const [ax, az] = VIA.pts[li], [bx, bz] = VIA.pts[li + 1], dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz), ux = dx / len, uz = dz / len, yaw = Math.atan2(-uz, ux), leg = { ax, az, ux, uz, len, yaw, s0: VIA.len, idx: new Set(), last: Math.ceil((len - 9) / 9) - 1 };   // last = the final bay's index: the remainder of the leg (len is not a multiple of 9) belongs to it, so the train does not blink off over the kink
     for (let i = 0; i * 9 < len - 9; i++) {
       const px = ax + ux * 9 * i, pz = az + uz * 9 * i, cx = px + ux * 4.5, cz = pz + uz * 4.5;
       if (inEx(cx, cz) || inEx(px, pz)) continue;
@@ -1309,7 +1309,7 @@ export function createCityscape({ scene, moon, skyFill, boxes, resY }) {   // bo
       api.camY = camera.position.y;
       { const tt = api.opT ?? api.freeze ?? t, TL = VIA.len + 120;   // api.opT / api.opS: the opening's time and the express's position along the viaduct (src/opentrain.js): both trains are pure functions of the opening time while it runs   // two trains run the line in 70 s: the up train east to west... (phase TRAIN_PH), the down train the other way (TRAIN_PH2)
         const place = (tr, sTr, dir, uP, uD, uL, uLD, uSmP, uSmD) => {
-          const sc = Math.max(0, Math.min(VIA.len - .01, sTr)), v = viaAt(sc), on = sTr >= 0 && sTr < VIA.len && v.leg.idx.has(Math.floor(v.sl / 9)), ux = v.leg.ux * dir, uz = v.leg.uz * dir;
+          const sc = Math.max(0, Math.min(VIA.len - .01, sTr)), v = viaAt(sc), on = sTr >= 0 && sTr < VIA.len && v.leg.idx.has(Math.min(Math.floor(v.sl / 9), v.leg.last)), ux = v.leg.ux * dir, uz = v.leg.uz * dir;
           tr.visible = on; tr.position.set(v.x, 0, v.z); tr.rotation.y = v.leg.yaw + (dir < 0 ? Math.PI : 0);
           uSmP.set(v.x + ux * 4.4, on ? 16.3 : -99, v.z + uz * 4.4); uSmD.set(ux, 0, uz); uL.set(v.x, on ? 0 : -99, v.z); uLD.set(ux, 0, uz);
         };
