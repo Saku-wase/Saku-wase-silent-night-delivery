@@ -131,7 +131,7 @@ export function buildStage(scene, colliders, interact) {
   // the station's layout data (stage/station.blend -> src/stage/station.json): props in the legacy order (bench, churns, litter, luggage cluster, cart); colliders derived (the cart has none)
   const stnProps = (c) => ['bench', 'churns', 'litter', 'cluster', 'cart'].forEach((t) => ST.byType(t).forEach((it) => { buildProp(c, it); if (it._col) c.colliders.push({ ...it._col }); }));
   // decals (bills, notices, signs, plates, the wall lamp): data in decals[] of the area file (stage/<area>.blend, collection 15_decals) -> the cards of one host face, on that face's Frame
-  const decalsOn = (A, c, F, face) => A.decals.byHost(face).forEach((d) => {
+  const decalsOn = (A, c, F, face) => (A.decals ? A.decals.byHost(face) : []).forEach((d) => {
     const p = d.p;
     switch (d.type) {
       case 'sign': signAt(F, d.u, d.v, p.w, p.h, p.idx, { d: p.d }); break;

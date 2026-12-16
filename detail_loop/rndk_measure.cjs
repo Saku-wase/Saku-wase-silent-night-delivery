@@ -16,7 +16,7 @@ const a = process.argv.slice(2), port = a[0] || 5381, write = a.includes('--writ
   const open = {}, K = {};
   for (const [k, id, r, s] of d.marks) { if (k === 'b') { if (open[id]) throw new Error('nested / repeated begin ' + id); open[id] = [r, s]; } else { const o = open[id]; if (!o) throw new Error('end without begin ' + id); K[id] = [r - o[0], s - o[1]]; delete open[id]; } }
   if (Object.keys(open).length) throw new Error('unclosed marks ' + Object.keys(open));
-  const group = (id) => id.startsWith('lane.far') ? 'lane.far' : id.startsWith('ext.terrace') ? 'ext.terrace' : id.startsWith('facade.') || id.startsWith('strip.') || id.startsWith('drift.') ? 'stage.' + id.split('.')[1] : id.startsWith('stage.') ? 'chunks' : id;
+  const group = (id) => id.startsWith('lane.far') ? 'lane.far' : id.startsWith('ext.terrace') ? 'ext.terrace' : id.startsWith('facade.') || id.startsWith('strip.') || id.startsWith('drift.') ? 'stage.' + id.split('.')[1] : id.startsWith('fac.') || id.startsWith('fdrift.') ? 'stage.' + (id.split('.')[1] === 'station' ? 'stn' : id.split('.')[1]) : id.startsWith('stage.') ? 'chunks' : id;
   const out = { rnd: {}, snow: {} };
   for (const [id, [r, s]] of Object.entries(K)) { const g = group(id); if (r) (out.rnd[g] ||= []).push([id, r]); if (s) (out.snow[g] ||= []).push([id, s]); }
   out.seed = d.seed; out.snow_after = d.snow; out.regions = d.rndK;

@@ -142,12 +142,16 @@
   ],
   "stage.stn": [
    [
-    "facade.stn.1",
-    2
+    "fac.station.1.stn",
+    14
    ],
    [
     "strip.stn",
     6
+   ],
+   [
+    "fdrift.station.1.stn",
+    1
    ]
   ],
   "chunks": [
@@ -186,52 +190,76 @@
   ],
   "stage.market": [
    [
-    "facade.market.1",
+    "fac.market.1.n",
     30
    ],
    [
-    "facade.market.2",
+    "fac.market.2.s1",
     13
    ],
    [
-    "facade.market.3",
+    "fac.market.3.s2",
     16
    ],
    [
-    "facade.market.4",
+    "fac.market.4.w",
     21
    ],
    [
     "drift.market",
     7
+   ],
+   [
+    "fdrift.market.1.n",
+    1
+   ],
+   [
+    "fdrift.market.4.w",
+    1
    ]
   ],
   "stage.alleyN": [
    [
-    "facade.alleyN.1",
+    "fac.alleyN.1.w",
     19
    ],
    [
-    "facade.alleyN.2",
+    "fac.alleyN.2.e",
     18
+   ],
+   [
+    "fdrift.alleyN.1.w",
+    1
+   ],
+   [
+    "fdrift.alleyN.2.e",
+    1
    ]
   ],
   "stage.alleyS": [
    [
-    "facade.alleyS.1",
+    "fac.alleyS.1.w",
     18
    ],
    [
-    "facade.alleyS.2",
+    "fac.alleyS.2.e",
     17
    ],
    [
-    "facade.alleyS.3",
+    "fac.alleyS.3.b1",
     15
    ],
    [
-    "facade.alleyS.4",
+    "fac.alleyS.4.b2",
     18
+   ],
+   [
+    "fdrift.alleyS.1.w",
+    1
+   ],
+   [
+    "fdrift.alleyS.2.e",
+    1
    ]
   ],
   "stage.road1": [
@@ -240,8 +268,12 @@
     6
    ],
    [
-    "facade.road1.1",
+    "fac.road1.1.e",
     15
+   ],
+   [
+    "fdrift.road1.1.e",
+    1
    ]
   ],
   "stage.road2": [
@@ -250,8 +282,12 @@
     6
    ],
    [
-    "facade.road2.1",
+    "fac.road2.1.e",
     13
+   ],
+   [
+    "fdrift.road2.1.e",
+    1
    ]
   ],
   "stage.road3": [
@@ -260,17 +296,21 @@
     9
    ],
    [
-    "facade.road3.1",
+    "fac.road3.1.h2",
     20
+   ],
+   [
+    "fdrift.road3.1.h2",
+    1
    ]
   ],
   "stage.roadEnd": [
    [
-    "facade.roadEnd.1",
+    "fac.roadEnd.1.sb",
     9
    ],
    [
-    "facade.roadEnd.2",
+    "fac.roadEnd.2.se",
     12
    ]
   ]
