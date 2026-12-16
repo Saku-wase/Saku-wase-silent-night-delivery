@@ -1,7 +1,7 @@
 {
 "version": 3,
 "area": "station",
-"source": {"blend": "stage/station.blend", "sha256": "8f2eac7edac78796a13f01b7c89f845d3fa385497b321d3709f62d905b68a759"},
+"source": {"blend": "stage/station.blend", "sha256": "e63b4b0a92c7cbd5924a17aeeb9e4e29e405e951b59771320832a954253ddb34"},
 "bounds": {"x0": -36, "x1": -21.3, "z0": -81, "z1": -57},
 "props": [
   {"id": "prop.bench.s01", "type": "bench", "x": -22.6, "y": 0, "z": -80.3, "ry": 0, "p": {}},

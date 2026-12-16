@@ -7,10 +7,11 @@ from mathutils import Matrix
 from stage_common import ROOT, to_bl, refs, chunk_of, ANCHOR_X
 from stage_proxy import COLORS, proxy_mesh, M
 import stage_decals
+import stage_struct
 import stage_ground
 from stage_common import faces_of
 
-COLLS = ['05_ground', '06_roads', '15_decals', '20_props', '22_litter', '23_lamps', '30_strings', '40_npc', '45_anchors', '50_tutorial', '90_reference']
+COLLS = ['05_ground', '06_roads', '10_buildings', '15_decals', '20_props', '22_litter', '23_lamps', '30_strings', '40_npc', '45_anchors', '50_tutorial', '90_reference']
 
 
 def build(area, cfg, J, out):
@@ -22,6 +23,8 @@ def build(area, cfg, J, out):
     for n in COLLS:
         if n == '50_tutorial' and not J.get('tutorial'):
             continue   # lane has none
+        if n == '10_buildings' and not J.get('structures'):
+            continue
         if n == '15_decals' and not J.get('decals'):
             continue
         if n == '05_ground' and not J.get('ground'):
@@ -119,8 +122,11 @@ def build(area, cfg, J, out):
         o = bpy.data.objects.new('anchor.' + name, proxy_mesh(name, {})); place(o, a.get('x', ANCHOR_X.get(name, 0.0)), 0, a['z'], a.get('ry', 0), '45_anchors'); o.color = COLORS[name]
         setprops(o, {'type': name})
 
+    for b in J.get('structures', []):   # v3 (phase 4a): the blocks and their facade panels, before the decals (a decal is a child of its panel)
+        stage_struct.add_block(COLL, b)
+
     for d in J.get('decals', []):   # v3: decals (bills, notices, signs, plates, the wall lamp) on the host faces
-        stage_decals.add_decal(COLL['15_decals'], d, faces_of(area))
+        stage_decals.add_decal(COLL['15_decals'], d, {**faces_of(area), **stage_struct.faces_from_json(J, area)})
 
     for g in J.get('ground', []):   # v3: roads, kerbs, pavements, ground planes, puddles
         stage_ground.add_ground(COLL, g)
@@ -138,7 +144,7 @@ def build(area, cfg, J, out):
         ref_box(name, pt['x'] - 0.2, pt['z'] - 0.2, pt['x'] + 0.2, pt['z'] + 0.2, 0.05)
 
     if J.get('decals'):
-        stage_decals.add_face_refs(COLL['90_reference'], faces_of(area))
+        stage_decals.add_face_refs(COLL['90_reference'], {k: v for k, v in faces_of(area).items() if not k.startswith('fac.')})
     txt = bpy.data.texts.new('stage_export_run.py')
     txt.write("import bpy, runpy\nrunpy.run_path(bpy.path.abspath('//../tools/stage_export.py'), run_name='__main__')\n")
     b = J['bounds']

@@ -1,7 +1,7 @@
 {
 "version": 3,
 "area": "market",
-"source": {"blend": "stage/market.blend", "sha256": "230d6c150ad825f51b0a695fc7664836d6debe518ba47aaa2e73b9b86252de75"},
+"source": {"blend": "stage/market.blend", "sha256": "1e6c037d7ac1225b0f47f1fd342590e1a5822438b4b09e3e322bb5e8d41eaf31"},
 "bounds": {"x0": -72, "x1": -34.5, "z0": -81, "z1": -52},
 "props": [
   {"id": "prop.cart.c01", "type": "cart", "x": -68, "y": 0, "z": -57, "ry": 28.6479, "p": {}, "col": [-1, 1.8, -1.2, 1.2, 1]},

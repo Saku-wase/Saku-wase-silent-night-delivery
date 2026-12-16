@@ -1,7 +1,7 @@
 {
 "version": 3,
 "area": "road",
-"source": {"blend": "stage/road.blend", "sha256": "d3363928791b1458927d1f6c34c8edc18b887b39933a511375cc35e9c5b7ce9c"},
+"source": {"blend": "stage/road.blend", "sha256": "33ba8709bbc8d1b8244faf7b4d343005b8bbfc797920b8359a1ad51e6268bc49"},
 "bounds": {"x0": -34.5, "x1": -21.3, "z0": -57, "z1": 26},
 "props": [
   {"id": "prop.cab.c01", "type": "cab", "x": -26.7, "y": 0, "z": 16.6, "ry": 0, "chunk": "road3", "p": {}},

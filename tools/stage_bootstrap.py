@@ -19,7 +19,7 @@ if CFG.get('kit') == 'house':
     import stage_house
     stage_house.build(A['--area'], CFG, J, A['--out'])
     raise SystemExit(0)
-if J.get('version', 1) >= 2:   # v2 / v3 area files (lane ...) have their own builder
+if J.get('version', 1) >= 2 and A['--area'] != 'market':   # v2 / v3 area files (lane ...) have their own builder
     import stage_bootstrap_v2
     stage_bootstrap_v2.build(A['--area'], CFG, J, A['--out'])
     raise SystemExit(0)
@@ -79,20 +79,10 @@ def params(it, always=()):
     return p
 
 
-# ---- buildings
-FRONT_ROT = {'S': 0, 'E': 90, 'N': 180, 'W': -90}
-for b in J['buildings']:
-    w, d = b['x1'] - b['x0'], b['z1'] - b['z0']
-    rot = FRONT_ROT[b['front']]
-    if rot in (90, -90):
-        w, d = d, w
-    me = building_mesh('px.' + b['id'], w, d, b['h'], front, wall)
-    o = mkobj(b['id'], me)
-    place(o, (b['x0'] + b['x1']) / 2, 0, (b['z0'] + b['z1']) / 2, rot, '10_buildings'); color(o, 'building')
-    setprops(o, {'type': 'building', 'u0': b.get('u0', 0.0), 'len': b.get('len', 0.0), 'pipes': b.get('pipes', []),
-                 'style_json': json.dumps(b.get('style', {}), separators=(',', ':'), sort_keys=True),
-                 'shops_json': json.dumps(b.get('shops', []), separators=(',', ':')),
-                 'extra_json': json.dumps(b.get('extra', {}), separators=(',', ':'), sort_keys=True)})
+# ---- buildings (phase 4a: market.json is version 3 and carries structures[]: blocks with facade panels; the proxy drawings and facade ids live in tools/stage_struct.py)
+import stage_struct
+for b in J.get('structures', []):
+    stage_struct.add_block(COLL, b)
 
 
 # ---- props
@@ -162,7 +152,7 @@ for s in J['strings']:
 n = J['npc']
 o = mkobj('npc.tut_start', proxy_mesh('npcStart', {})); place(o, n['tutStart']['x'], 0, n['tutStart']['z'], n['tutStart']['yaw'] - 180, '40_npc'); color(o, 'npcStart'); setprops(o, {'type': 'npcStart'})
 o = mkobj('npc.drunk_post', proxy_mesh('npcPost', {})); place(o, n['drunkPost']['x'], 0, n['drunkPost']['z'], n['drunkPost']['h'], '40_npc'); color(o, 'npcPost'); setprops(o, {'type': 'npcPost'})
-dw = n['drunkWander']
+dw = n.get('drunkWander') or J['paths']['drunkWander']
 o = curve('path.drunk_wander', [to_bl(x, 0, z) for x, z in dw['pts']], '40_npc', cyclic=True)
 setprops(o, {'type': 'path', 'speed': dw['speed'], 'pause': dw['pause']})
 T = J['tutorial']

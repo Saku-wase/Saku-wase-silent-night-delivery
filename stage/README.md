@@ -133,7 +133,29 @@
 
 ### 壁に付いて動く、とは
 
-板は壁の枠（`u` = 壁に沿った位置、`v` = 高さ、`d` = 壁からの距離）で位置が決まります。いまの壁はコードの中にあるので動かせませんが、建物が Blender に出てくる次の段階では、建物を動かすと板も一緒についていきます（`host` の名前は、そのとき建物の名前に自動で置き換わります）。
+板は壁の枠（`u` = 壁に沿った位置、`v` = 高さ、`d` = 壁からの距離）で位置が決まります。駅・裏路地・大通りの板は、建物の壁（`fac.<エリア>.<番号>.<名前>`）の子になっていて、建物を動かすと板も一緒についていきます（`host` の名前は建物の壁の名前です）。路地の壁（`lane.far`、`terrace` など）は、まだコードの中にあるので動かせません。
+
+## 建物の編集（市場・裏路地・大通り・駅）
+
+建物は「箱（ブロック）」と、その壁の「パネル（ファサード）」で表します。窓、扉、店先、煙突、雪は、ゲームがパラメータから作ります。Blender で動かすのは、箱と数字だけです。市場（`market.blend`）は、このとき `version 3` になりました（`paths` に酒飲みの巡回路）。
+
+### 開き方と動かし方
+
+1. エリアの `.blend` を開き、`7` で真上から見ます。コレクション `10_buildings` に、箱（`bld.<エリア>.<番号>.<名前>`）が入っています。
+2. 箱は `G` で動かせます。向きは 90 度ずつ（`R` `Z` `9` `0`）だけです。大きさは、箱のメッシュ（Edit Mode で面を動かす）か、スケールで変えます。幅、奥行き、高さが、そのまま建物の寸法になります。
+3. 箱の子の板（`fac.…`）が壁です。`face`（N / E / S / W）は、箱のどの面に壁があるか（ゲームが決めるので、箱を回すと追従します）。`len`（壁の長さ）、`u0`（壁の始まり）、`off`（壁面を箱の面からずらす量）。
+4. 壁の見た目は、壁のカスタムプロパティです。`spacing`（窓の間隔）、`fh`（1階の高さ = 階の高さ）、`brick`（`brick` / `dkbrick`）、`lit`（灯りの窓の割合）、`boards`（板張りの割合）、`chimneys`（煙突の数）、`tone`、`seed`、`doorW`、`wet`、`skip`、`pool`、`steps`、`driftY`。リストのもの（`doors` `shops` `shopfronts` `windows` `bigDoors` `drift` `detail` `litList` `wreaths`）は、`<名前>_json` に JSON で入っています。
+5. 店の看板は、既にある絵だけから選びます（`shops` の看板番号は 0～15、`shopfronts` の店名は 0～9）。新しい絵は足せません。
+6. 壁にはゲームが描く窓の割り付けを、Blender が「線画（`<壁>.d.*`）」で見せます。書き出しのたびに作り直されるので、線画は触らないでください。
+7. 書き出し（`stage_export_run.py`）で `structures[]` が JSON に入ります。箱の外形が当たり判定（y 30 までの箱）になり、壁の枠、板、雪、扉、窓が、箱に付いて動きます。
+
+### 守ること
+
+- 箱の回転は 90 度の倍数、X と Y の回転は 0。箱の外形が違うと検査が止めます。
+- `h`（高さ）は、箱の高さです。同じ箱の壁は、すべて同じ高さです。
+- 名前の番号順が、ゲームが作る順番です。順番を入れ替えると、雪の流れが変わります。新しい建物の雪は、自分だけの乱数で作るので、ほかの建物に影響しません。
+- 乱数と雪の数 K は `src/stage/rndk.json` にあります。壁を足しても既存の建物の雪は動きません。
+- 検査：`npm run stage:check`（Blender 側の窓割りと、ゲーム側の窓割りが一致しているかも見ます）。
 
 ## 道・歩道・地面の編集
 
@@ -276,12 +298,13 @@
 - エリアの一覧は `tools/stage_areas.json`（レジストリ）。`--area` で選びます。`npm run stage:export` は、JSON と食い違っている `.blend` だけを全エリアから探して書き出します。
 - 共通の定数（道幅、高架の高さ、アーチ位置、レーンの壁の位置、スタート位置）は `src/stageconst.js` の1か所です。Blender からは動かせません。`node tools/stage_refs.mjs` が、そこから `tools/stage_refs.json`（`90_reference` の元）と `src/stage/rules.json`（壁際は当たり判定なし、など）を作ります。
 - 乱数：`src/textures.js` の `rndRegion(名前, K, fn)` が、データ駆動の部分（ゴミなど）の乱数の消費数を K 回に固定します。レイアウトを変えても、その後に作られるテクスチャは変わりません（`?debug` で K と実際の回数をログに出します）。
-- 構造物のデータ（`version: 3`）：`decals[]`（`src/stage/<エリア>.json`）。壁の枠は `src/stageconst.js` の `FACES`、純粋な導出は `src/structrules.js`、ゲーム側は `stage.js` の `decalsOn`（チャンク上の看板など）と `src/decals.js`（路地の貼り紙・ビラを材質ごとに1つにまとめる）。Blender 側は `tools/stage_decals.py`。設計は `detail_loop/blender_structures_design.md`、実装記録は `detail_loop/blender_structures_impl.md`。
+- 構造物のデータ（`version: 3`）：`decals[]` と `structures[]`（`src/stage/<エリア>.json`）。建物の壁の枠は箱から導出（`structrules.js` の `facadeFrame` / `deriveStructures`。ゲーム側は `stage.js` の `buildFacades` `dressFacades` `driftsOf`、雪の枠は `slotted`）。路地の壁の枠だけ `src/stageconst.js` の `FACES`（古い4枚は `LEGACY_FACES`、今は使っていません）、純粋な導出は `src/structrules.js`、ゲーム側は `stage.js` の `decalsOn`（チャンク上の看板など）と `src/decals.js`（路地の貼り紙・ビラを材質ごとに1つにまとめる）。Blender 側は `tools/stage_decals.py`。設計は `detail_loop/blender_structures_design.md`、実装記録は `detail_loop/blender_structures_impl.md`。
 - 予算の検査：`tools/stage_budget.json`（各チャンクの材質キーの基準、三角形の上限）、`tools/stage_tris.mjs`（三角形の見積もり）。`node tools/stage_lint.mjs` が、デカールがチャンクに新しい材質を足していないか、三角形が 495k を超えないかを見ます。
 - 乱数の K（`src/stage/rndk.json`）：`node detail_loop/rndk_measure.cjs PORT --write`（`?rndk` で、レガシーコードの印 `mb()` / `me()` の間の乱数の消費数を数えます）。`rndSlots` / `snowSlots`（`src/textures.js` `src/snow.js`）は、次の段階の建物が使う部品です。
 - 参考のゴースト（任意）：`npm run stage:preview` で、ゲームが実際に作っている壁・地面・高架を `stage/preview/<エリア>.glb`（git に入りません）に書き出し、Blender の Scripting で `tools/stage_preview_import.py` を実行すると `95_preview`（選べない、書き出しに含まれない、書き出しのたびに消える）に出ます。
 - 地面のデータ（`ground[]`）：`GROUND_TYPES` と `deriveGround` は `src/structrules.js`。ゲーム側は `stage.js`（`roadStrip`、市場、裏路地）、`exterior.js`（路地の通りと歩道）、`puddles.js`、`clutter.js`。`market.json` は version 1 のまま `ground[]` を持ちます。雪の乱数は `snowAt`（スロット `strip.<チャンク>` と `drift.market`、K は `rndk.json`）。元の値は `tools/legacy/ground.mjs`。往復試験：`bash tools/stage_roundtrip_ground.sh PORT`。
 - 横断検査：`node tools/stage_lint.mjs`（スタート位置やアーチの通り道を当たり判定がふさいでいないか、など）。
+- 建物のラウンドトリップ：`node detail_loop/stage_roundtrip_struct.cjs PORT before FILE` で元の値を取り、`bash tools/stage_roundtrip_struct.sh PORT 1|2 FILE`（箱を動かし、窓の間隔を変え、書き出し、ゲームで確かめ、元に戻して全ファイルが同じバイトか見ます）。
 - ラウンドトリップ試験：`bash tools/stage_roundtrip_test.sh lane 5180`（`alley` `road` `station` も同じ形で動きます。路地は、木箱の山を 2 m、隠れ樽を 1 m、巡回路の点を 2 m 動かして確かめます。`road` は、水飲み桶を東へ 2 m、荷馬車を南へ 2 m 動かして、当たり判定とプレイヤーが止まる位置を確かめます。`station` は、ベンチを南へ 3 m、ガス灯 `stn.02` を東へ 1 m 動かして確かめます）。
 - 巡査の動きの記録：`node detail_loop/stage_patrol_trace.cjs PORT --save FILE`（比べるときは `--cmp FILE`）。
 - オブジェクトを別のエリアへ移すとき：`tools/stage_transfer.py`（`tut.barrel` を市場から外した作業の記録。受け取る側は JSON から `npm run stage:bootstrap -- --area alley` で作ります）。

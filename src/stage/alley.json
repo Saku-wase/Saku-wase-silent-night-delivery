@@ -1,7 +1,7 @@
 {
 "version": 3,
 "area": "alley",
-"source": {"blend": "stage/alley.blend", "sha256": "f25e3cf53e06ad83328d6740d8fe129759fc7ec1c6ce3a2c749dc03c7f2e5045"},
+"source": {"blend": "stage/alley.blend", "sha256": "10816a7a91a98d8883f6ff1615b36cb400653d452aade2eba31a963dd338158d"},
 "bounds": {"x0": -57, "x1": -34.5, "z0": -52, "z1": -9},
 "props": [
   {"id": "prop.cluster.a01", "type": "cluster", "x": -56.45, "y": 0, "z": -47.1, "ry": 0, "chunk": "alleyN", "p": {}, "col": [-0.55, 0.55, -1.1, 1.1, 1], "parts": [{"type": "barrel", "x": -56.5, "y": 0, "z": -47.6, "ry": 0, "p": {}}, {"type": "barrel", "x": -56.4, "y": 0, "z": -46.6, "ry": 0, "p": {"hex": "#3a2c1c"}}]},

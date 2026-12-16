@@ -139,3 +139,36 @@ Blender cannot read the game's meshopt GLBs: `house_glb_export.js` re-exports un
 ## Follow-up: slim house.blend (branch `claude/blender-house`, rebuilt from main 1eecf04)
 
 `stage/house.blend` is about 0.13 MB (was 15.5 MB with the embedded furniture meshes; that file is in no commit of this branch). The display meshes come from a local gitignored cache made by `npm run stage:models` (`tools/stage_models.cjs` writes `stage/cache/house_glb/*.glb` with the game's own `place()`, `tools/stage_models.py` bundles them into `stage/cache/house_models.blend`); the .blend links them. Without the cache the file opens with wire boxes and exports the same. `stage_export.py --save` and `stage_move.py` save house.blend compressed. Re-run on the slim file: stage:check, stage:test, stage_lint OK; JSON exported with and without the cache is identical to `src/stage/house.json` of 3ad32c3 except `source.sha256` (the blend is a new file); layout lane + house `--cmp` all PASS (0 unmatched of 219 811 triangles, programs 556); Emily trace, patrol trace, ground test identical; drunk, tut_train, markers (fails 0), op2_t7 lane + tut PASS; op2_perf calls / tris equal to base (tut opening max differs by 2 triangles, the known timing flake); house round trip all PASS and byte-identical with and without the cache.
+
+# Phase 4a: buildings in market, alley, road and station
+
+Branch `claude/blender-buildings`, base main a74cf9f (phases 0 to 3). Phase 4b (lane far side, terrace) and phase 5 are not done.
+
+## What was built (phase 4a)
+
+| Part | Where |
+|---|---|
+| `structures[]` in `src/stage/{market,alley,road,station}.json`: `block` items `{id, type, x0, x1, z0, z1, h, chunk, col?, facades[]}`; a facade is `{id, face N/E/S/W, u0, len, off?, p}` (`p` = the parameters of `stagekit.facade()` and the shop / station / drift dressing: brick, seed, tone, fh, spacing, lit, boards, chimneys, wet, doorW, driftY, doors, shops, shopfronts, skip, litList, wreaths, windows, bigDoors, detail, drift, pool, steps). Ids end in `.<n>.<tag>`, so natural id order = legacy build order (`bld.alleyS.2.e`, `fac.alleyS.3.b1`, `fac.road3.1.h2`, `fac.station.1.stn`, `fac.market.1.n`). 1 + 5 + 6 + 4 blocks, 1 + 6 + 5 + 4 facades |
+| Pure derivation `deriveStructures`, `checkStructure`, `facadeFrame` (u axis = (nz, -nx), `off` along the normal), `facadeParams` (defaults), `facadeLayout` / `layoutText` (storeys, string courses, doors, windows with lit / dark / boards state, shop bands, chimneys, pipes), enums `BRICKS`, `SIGN_CELLS` 16, `FASCIA_ROWS` 10; the block collider is its box to y 30 | `src/structrules.js`; `deriveArea` / `deriveMarket` return `structs` (`blocks`, `facades`, `faces`, `inChunk`, `byId`) |
+| Game side: every chunk (stn, market, alleyN, alleyS, road1, road2, road3, roadEnd) builds its walls from `structs.inChunk(chunk)`: `buildFacades`, `dressFacades` (shop fronts, drainpipes, the decals of the wall), `solids`, `driftsOf` in `src/stage.js`. The station canopy follows the wall (`F.pt`); house 2's door comes from its facade | `src/stage.js`, `src/stagekit.js` |
+| Decals ride on the wall: their `host` is the facade id (`fac.alleyN.2.e`), the frame comes from the block. `faceOf(host, faces)`, `decalPose`, `checkDecal` take the derived faces; `FACES` keeps only the lane faces, the four chunk faces are in `LEGACY_FACES` (unused) | `src/structrules.js`, `src/stageconst.js` |
+| Snow: one stream slot per facade (`fac.*`: facade, its explicit windows, big doors) and one per facade's literal wall-foot drifts (`fdrift.*`), K measured (`rndk_measure.cjs`, run twice, identical) into `src/stage/rndk.json`; same total, seed 339365543 and snow stream after the build (n 23624, seed 2561802817) as the legacy. A new facade has no K and draws from its own forked stream, so it never shifts another building's snow | `src/stage.js` (`slotted`, `snowAt`), `src/stage/rndk.json`, `src/rndmark.js` (`rndkOn`) |
+| Blender: `10_buildings` holds a box per block (origin at the footprint centre, rotation a multiple of 90 degrees, size = the footprint and height) with one panel per facade as a child (origin on the wall plane, local +X = u, local -Y = outward normal) and the decals as children of the panel. Custom properties = the parameters (`<key>_json` for lists). The elevation drawing (`<id>.d.*`: courses, windows lit / dark / boards, doors, shop bands, chimneys, pipes) is regenerated on every Run / export from the Python port of the layout rules | `tools/stage_struct.py`, `stage_export.py`, `stage_json.py`, `stage_decals.py` |
+| Migration of the four areas (and market to version 3: `paths.drunkWander`, `anchors`; the old `building` type is an error); `compress` flag in the registry keeps every .blend near 100 KB | `tools/stage_struct_add.py`, `tools/legacy/structures.mjs` (-> `structures_table.json`, self-checked against the legacy literals), `tools/stage_areas.json` |
+| Parity: `stage:check` compares the Python layout with `facadeLayout` through `refs.layouts` (sha1 of `layoutText` per facade, `tools/stage_refs.json`); `stage_check` (ids, chunks, enums, sign cells, fascia rows), `stage_lint` (decals on facades, material keys), bootstraps build the blocks (`stage_bootstrap*.py`; a bootstrap of every area re-exports the committed JSON exactly) | `tools/` |
+| Tests | `stage_layout_test.cjs` (market, stn, alleyN, alleyS, road1, road2, road3, roadEnd + the lane scene), `stage_roundtrip_struct.cjs` + `tools/stage_roundtrip_struct.sh` (building moved, parameter changed), `stage_rules_test.mjs` (structure frames equal the legacy ones) |
+
+Code-owned (still): the lane faces (far side, terrace, no. 28, arch), the station canopy and its roof, the chimney snow caps' shapes, roads and kerbs; every parameter that is not in `FACADE_P`. A building cannot be added, deleted or rotated off the quarter turns by the game's rules: the exporter refuses (`stage_export.py`), `stage_check` checks.
+
+## Verification (phase 4a, branch against base a74cf9f)
+
+Filled in at the end of the work; see the handback.
+
+## Deviations (phase 4a)
+
+- `facade()` no longer marks `mb/me` itself; the marks sit around the new slots, so the old `facade.<chunk>.N` ids of `rndk.json` are gone (the sums are equal).
+- Each facade's literal drifts have a slot of their own (`fdrift.*`) and run after the chunk's facades, not interleaved as the legacy code did; the measurement was redone in that order, and the layout test shows 0 unmatched triangles.
+- `stage_areas.json`: a `compress` flag (market, station, alley, road) and an extra chunk `roadEnd` (rect at z 9999, reachable only through the explicit `chunk` of the block); both are bookkeeping.
+- Market is version 3 and has its own exporter branch; the market `lint` reads `structures`.
+- Python `r4` / `_fm` round half up like `Math.round` (a 1.40625 u-position differed in the last digit of the parity hash with Python's banker's rounding).
+- `LEGACY_FACES` is kept (not used by the game) for the legacy decal tool `tools/legacy/decals.mjs`.
