@@ -926,6 +926,7 @@ const SLIT_FRAME = 'linear-gradient(90deg,#000 0,#000 34%,transparent 44%,transp
 // the barrel: a wide gap between the staves, dark edges only framing the lane
 const BARREL_FRAME = 'linear-gradient(0deg,#000 0,rgba(0,0,0,.55) 9%,transparent 22%,transparent 78%,rgba(0,0,0,.55) 91%,#000 100%),linear-gradient(90deg,#000 0,#000 16%,rgba(0,0,0,.5) 24%,transparent 32%,transparent 68%,rgba(0,0,0,.5) 76%,#000 84%,#000 100%)';
 function enterHide(h) {
+  if (G.phase === 'inside') child.witnessHide(h, player);   // before hidden=true: did Emily clearly see you get in?
   G.hide = h; G.hideIn = { x: player.pos.x, z: player.pos.z, y: player.pos.y }; player.hidden = true; player.keys = {};
   vm.play(h.id === 'curtain' ? 'hidePush' : 'hideGrab');
   player.yaw = h.yaw; player.pitch = 0; hud.show('hideFrame'); A.creak(0.3);
@@ -951,6 +952,17 @@ child.onDoor = (d) => { const mx = d.hx + d.ux * d.w / 2, mz = d.hz + d.uz * d.w
 child.onGetUp = () => { A.creak(0.8); radio(G.said.getup ? '起きたぞ！ 隠れろ！' : 'まずい、起きたぞ！ どこかに隠れろ！ 衣装だんすでも、ベッドの下でもいい！', 3600); G.said.getup = true; };
 child.onBack = () => { radio(['……戻ったな。心臓に悪い。', '寝たか。……今のうちだ。', 'よし、ソファに戻った。'][child.stirs % 3], 2800); };
 child.onStir = () => { if (child.stirs === 1) radio('……待て。動くな。寝返りだ。', 3000); };
+// her state is readable from her voice: heard something / glimpsed you / saw you hide
+child.onReact = (kind) => {
+  if (G.phase !== 'inside') return;
+  hud.say('エミリー', { heard: '……なに？', glimpse: 'まって', witnessed: 'みつけた' }[kind], 1800, true);
+};
+// she opens a hide spot she saw you enter; returns whether you were still inside
+child.onOpenHide = (h) => {
+  if (G.hide !== h) return false;
+  A.creak(0.9); hud.say('エミリー', 'みーつけた', 1800, true); leaveHide(false);
+  return true;
+};
 
 // ---------- loop ----------
 const flick = (t, k) => Math.sin(t * k) * 0.5 + Math.sin(t * k * 2.37 + 1.3) * 0.3 + Math.sin(t * k * 5.1) * 0.2;
