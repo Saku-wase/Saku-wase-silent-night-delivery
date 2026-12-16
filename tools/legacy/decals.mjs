@@ -4,11 +4,12 @@
 // stage.js 132-136 / 193 / 210 / 248-250, lane.js 449-457 / 495, clutter.js 196-205, exterior.js 346 / 459.
 import fs from 'node:fs';
 import { decalPose } from '../../src/structrules.js';
-import { FACES } from '../../src/stageconst.js';
+import { FACES, LEGACY_FACES } from '../../src/stageconst.js';
+const ALL = { ...FACES, ...LEGACY_FACES };
 
 const out = { station: [], alley: [], road: [], lane: [] }, legacy = {};
 const add = (area, id, type, host, u, v, p, world) => { const it = { id, type, host, u, v, p }; out[area].push(it); legacy[id] = world; };
-const F = (id) => FACES[id], pt = (f, u, d) => [f.ox + u * f.nz + d * f.nx, f.oz - u * f.nx + d * f.nz];   // Frame.pt (stagekit.js)
+const F = (id) => ALL[id], pt = (f, u, d) => [f.ox + u * f.nz + d * f.nx, f.oz - u * f.nx + d * f.nz];   // Frame.pt (stagekit.js)
 
 // ---- station (stage.js 132-136): the frame is Frame(c, -36, -81, 0, 1)
 { const f = F('face.stn');
@@ -64,7 +65,7 @@ bills.forEach(([x, y, z, k, f, sc = 1], j) => {
 // ---- self-check: for the cards whose pose is the card centre (notice, bill, billTorn, numberPlate) the derived pose equals the legacy world position (x, z, y); a sign's x, z too (v is its bottom edge)
 let worst = 0, checked = 0;
 for (const [area, list] of Object.entries(out)) for (const it of list) {
-  const w = legacy[it.id], P = decalPose(it), got = [P.x, P.z, P.y];
+  const w = legacy[it.id], P = decalPose(it, ALL), got = [P.x, P.z, P.y];
   if (!(it.p && 'd' in it.p)) continue;   // timetable, plate, wallClock, wallLamp: offsets are fixed by their builders
   const n = it.type === 'sign' ? 2 : 3, e = Math.max(...got.slice(0, n).map((g, i) => Math.abs(g - w[i]))); worst = Math.max(worst, e); checked++;
   if (e > 1e-6) throw new Error(`${it.id}: derived ${got} vs legacy ${w}`);

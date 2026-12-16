@@ -8,7 +8,6 @@ import { tex } from './textures.js';
 import * as SN from './snow.js';
 import { FONT, fitFont } from './fonts.js';
 import * as LS from './lampstate.js';
-import { mb, me } from './rndmark.js';
 
 export const hash = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 export const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -208,8 +207,7 @@ export function doorAt(F, u, w, paint, o = {}) {
 }
 
 // whole front: brick slab with string courses, windows, doors, cornice, parapet, drainpipes and chimney stacks
-export function facade(c, F, len, H, o = {}) { const id = 'facade.' + c.name + '.' + (c._nf = (c._nf || 0) + 1); mb(id); facadeBody(c, F, len, H, o); me(id); }   // the marks measure the draws of the snow / texture streams (src/rndmark.js)
-function facadeBody(c, F, len, H, o = {}) {
+export function facade(c, F, len, H, o = {}) {   // the draws of the snow stream are measured and slotted per facade by stage.js (src/rndmark.js, snowSlots)
   const key = o.brick || 'brick', fh = o.fh || 3.5, nf = Math.max(1, Math.round((H - 0.8) / fh)), seed = o.seed || 1;
   F.box(key, 0, len, 0, H, -0.4, 0, 0, { tone: o.tone || 1, wet: o.wet });
   F.box('stone', 0, len, 0, 0.62, 0, 0.07, 0);                                  // plinth

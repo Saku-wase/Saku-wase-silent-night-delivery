@@ -14,6 +14,8 @@ SHOP_KEYS = ['u', 'side', 'name', 'awn', 'lit']
 LAMP_KEYS = ['id', 'x', 'z', 'chunk', 'p']
 STR_KEYS = ['id', 'type', 'a', 'b', 'chunk', 'p']
 DECAL_KEYS = ['id', 'type', 'host', 'u', 'v', 'p']
+STRUCT_KEYS = ['id', 'type', 'x0', 'x1', 'z0', 'z1', 'h', 'chunk', 'col', 'facades']
+FACADE_KEYS = ['id', 'face', 'u0', 'len', 'off', 'p']
 GROUND_KEYS = ['id', 'type', 'x0', 'x1', 'z0', 'z1', 'x', 'z', 'a', 'b', 'chunk', 'p']
 FUR_KEYS = ['id', 'kind', 'model', 'x', 'y', 'z', 'front', 'face', 'fit', 'back', 'cast', 'col']
 HIDE_KEYS = ['id', 'fur', 'x', 'z', 'y', 'yaw', 'exit']
@@ -133,6 +135,24 @@ def ground(g):
     return ordered(g, GROUND_KEYS)
 
 
+def structure(b):
+    b = dict(b)
+    for k in ('x0', 'x1', 'z0', 'z1', 'h'):
+        b[k] = num(b[k])
+    fl = []
+    for f in b.get('facades', []):
+        f = dict(f)
+        f['u0'], f['len'] = num(f.get('u0', 0)), num(f['len'])
+        if f.get('off'):
+            f['off'] = num(f['off'])
+        else:
+            f.pop('off', None)
+        f['p'] = sorted_dict(f.get('p', {}))
+        fl.append(ordered(f, FACADE_KEYS))
+    b['facades'] = fl
+    return ordered(b, STRUCT_KEYS)
+
+
 def canonical(J):
     out = {
         'version': 1,
@@ -189,6 +209,8 @@ def canonical_v2(J):
         out['decals'] = sorted((decal(d) for d in J['decals']), key=lambda d: natkey(d['id']))
     if J.get('ground'):   # v3: roads, kerbs, pavements, ground planes, puddles (id, type, extent, chunk, p)
         out['ground'] = sorted((ground(g) for g in J['ground']), key=lambda g: natkey(g['id']))
+    if J.get('structures'):   # v3: the buildings of the chunk kit (blocks with their facades, natural id order = the legacy build order)
+        out['structures'] = sorted((structure(b) for b in J['structures']), key=lambda b: natkey(b['id']))
     if J.get('tutorial'):   # alley: the hide barrel {id, x, z, r, h}
         out['tutorial'] = _deep(J['tutorial'])
     if J.get('npc'):
@@ -261,7 +283,20 @@ def dumps(J):
     for i, k in enumerate(keys):
         v = C[k]
         tail = ',' if i < len(keys) - 1 else ''
-        if k in ('buildings', 'props', 'lamps', 'strings', 'decals', 'ground', 'furniture', 'hides', 'lights'):
+        if k == 'structures':   # one block per line group: the block, then its facades one per line
+            lines.append('"structures": [')
+            for j, b in enumerate(v):
+                fl = b['facades']
+                head = _line({kk: vv for kk, vv in b.items() if kk != 'facades'})[:-1]
+                if fl:
+                    lines.append('  ' + head + ', "facades": [')
+                    for q, f in enumerate(fl):
+                        lines.append('    ' + _line(f) + (',' if q < len(fl) - 1 else ''))
+                    lines.append('  ]}' + (',' if j < len(v) - 1 else ''))
+                else:
+                    lines.append('  ' + head + ', "facades": []}' + (',' if j < len(v) - 1 else ''))
+            lines.append(']' + tail)
+        elif k in ('buildings', 'props', 'lamps', 'strings', 'decals', 'ground', 'furniture', 'hides', 'lights'):
             lines.append('"%s": [' % k)
             for j, e in enumerate(v):
                 lines.append('  ' + _line(e) + (',' if j < len(v) - 1 else ''))

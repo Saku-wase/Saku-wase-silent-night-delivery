@@ -1,7 +1,7 @@
 {
 "version": 3,
 "area": "station",
-"source": {"blend": "stage/station.blend", "sha256": "bf6935b1a3a13c46ecc7fb2b9963209c637ee90070442432c24d219e31f14d53"},
+"source": {"blend": "stage/station.blend", "sha256": "8f2eac7edac78796a13f01b7c89f845d3fa385497b321d3709f62d905b68a759"},
 "bounds": {"x0": -36, "x1": -21.3, "z0": -81, "z1": -57},
 "props": [
   {"id": "prop.bench.s01", "type": "bench", "x": -22.6, "y": 0, "z": -80.3, "ry": 0, "p": {}},
@@ -18,11 +18,16 @@
 "strings": [
 ],
 "decals": [
-  {"id": "dcl.station.clock", "type": "wallClock", "host": "face.stn", "u": 22.5, "v": 5, "p": {}},
-  {"id": "dcl.station.sign", "type": "sign", "host": "face.stn", "u": 6, "v": 4.2, "p": {"d": 0.12, "h": 1.05, "idx": 0, "w": 4.15}},
-  {"id": "dcl.station.timetable", "type": "timetable", "host": "face.stn", "u": 19, "v": 1, "p": {"h": 1.2, "w": 1.6}}
+  {"id": "dcl.station.clock", "type": "wallClock", "host": "fac.station.1.stn", "u": 22.5, "v": 5, "p": {}},
+  {"id": "dcl.station.sign", "type": "sign", "host": "fac.station.1.stn", "u": 6, "v": 4.2, "p": {"d": 0.12, "h": 1.05, "idx": 0, "w": 4.15}},
+  {"id": "dcl.station.timetable", "type": "timetable", "host": "fac.station.1.stn", "u": 19, "v": 1, "p": {"h": 1.2, "w": 1.6}}
 ],
 "ground": [
   {"id": "gnd.station.road", "type": "roadStrip", "z0": -81, "z1": -57, "chunk": "stn", "p": {"litterN": 10, "litterR": 3, "litterSeed": -81, "ruts": [-30.5, -27.6]}}
+],
+"structures": [
+  {"id": "bld.station.1.stn", "type": "block", "x0": -36, "x1": -6, "z0": -97, "z1": -80.75, "h": 11, "chunk": "stn", "facades": [
+    {"id": "fac.station.1.stn", "face": "S", "u0": 0, "len": 30, "off": -0.25, "p": {"bigDoors": [{"u": 6, "w": 1.9, "h": 2.8, "hex": "#3a2418", "lit": 1, "glass": 1}], "brick": "brick", "chimneys": 2, "drift": [[15, 30, 0.3, 0.06, 0, -0.02]], "fh": 5.2, "seed": 3, "skip": "all", "spacing": 3, "tone": 0.95, "windows": [[13.2, 1, 1.3, 3.4, 1], [17, 1, 1.3, 3.4, 0], [20.8, 1, 1.3, 3.4, 1], [24.6, 1, 1.3, 3.4, 0], [28.2, 1, 1.3, 3.4, 1], [1.5, 6.2, 1, 2.2, 0], [4.5, 6.2, 1, 2.2, 0], [7.5, 6.2, 1, 2.2, 1], [10.5, 6.2, 1, 2.2, 1], [13.5, 6.2, 1, 2.2, 0], [16.5, 6.2, 1, 2.2, 1], [19.5, 6.2, 1, 2.2, 0], [22.5, 6.2, 1, 2.2, 1], [25.5, 6.2, 1, 2.2, 0], [28.5, 6.2, 1, 2.2, 0]]}}
+  ]}
 ]
 }

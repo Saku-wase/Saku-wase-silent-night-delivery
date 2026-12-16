@@ -1,7 +1,7 @@
 {
 "version": 3,
 "area": "road",
-"source": {"blend": "stage/road.blend", "sha256": "f7811eb4c7131aee0fef511b4d1c660f386a00793a495c7fed99ff07d4ab47e9"},
+"source": {"blend": "stage/road.blend", "sha256": "d3363928791b1458927d1f6c34c8edc18b887b39933a511375cc35e9c5b7ce9c"},
 "bounds": {"x0": -34.5, "x1": -21.3, "z0": -57, "z1": 26},
 "props": [
   {"id": "prop.cab.c01", "type": "cab", "x": -26.7, "y": 0, "z": 16.6, "ry": 0, "chunk": "road3", "p": {}},
@@ -31,13 +31,31 @@
   {"id": "str.festoon.r01", "type": "festoon", "a": [-34.3, 5.2, -41], "b": [-25.4, 5.2, -41.5], "chunk": "road1", "p": {"n": 6, "sag": 0.9}}
 ],
 "decals": [
-  {"id": "dcl.road.plate9", "type": "numberPlate", "host": "face.road3.h2", "u": 10.7, "v": 1.45, "p": {"d": 0.12, "text": "No. 9"}},
-  {"id": "dcl.road.sign", "type": "sign", "host": "face.road3.h2", "u": 9.5, "v": 2.78, "p": {"d": 0.1, "h": 0.3, "idx": 14, "w": 1.2}}
+  {"id": "dcl.road.plate9", "type": "numberPlate", "host": "fac.road3.1.h2", "u": 10.7, "v": 1.45, "p": {"d": 0.12, "text": "No. 9"}},
+  {"id": "dcl.road.sign", "type": "sign", "host": "fac.road3.1.h2", "u": 9.5, "v": 2.78, "p": {"d": 0.1, "h": 0.3, "idx": 14, "w": 1.2}}
 ],
 "ground": [
   {"id": "gnd.road.r1", "type": "roadStrip", "z0": -57, "z1": -33, "chunk": "road1", "p": {"litterN": 10, "litterR": 3, "litterSeed": -57, "ruts": [-30.5, -27.6]}},
   {"id": "gnd.road.r2", "type": "roadStrip", "z0": -33, "z1": -9, "chunk": "road2", "p": {"litterN": 10, "litterR": 3, "litterSeed": -33, "ruts": [-30.5, -27.6]}},
   {"id": "gnd.road.r3", "type": "roadStrip", "z0": -9, "z1": 25, "chunk": "road3", "p": {"litterN": 10, "litterR": 3, "litterSeed": -9, "ruts": [-30.5, -27.6]}}
+],
+"structures": [
+  {"id": "bld.road1.1.e", "type": "block", "x0": -53, "x1": -34.5, "z0": -52, "z1": -33, "h": 12, "chunk": "road1", "facades": [
+    {"id": "fac.road1.1.e", "face": "E", "u0": 0, "len": 19, "p": {"boards": 0.25, "brick": "brick", "chimneys": 2, "doors": [[7, "#1c2a22", 0], [14.5, "#3a1416", 1]], "drift": [[9.5, 19, 0.3, 0.06, 0.12, 0.05]], "lit": 0.25, "seed": 31, "shops": [[7, 3, 2, "#7a2a22", "#c8b890"], [14.5, 3, 11, "#2a4a2a", "#c8c0a0"], [2.5, 2.6, 8, "#8a6a2a", "#d8c8a0", false]], "spacing": 2.6, "tone": 0.8}}
+  ]},
+  {"id": "bld.road2.1.e", "type": "block", "x0": -53, "x1": -34.5, "z0": -33, "z1": -13, "h": 12, "chunk": "road2", "facades": [
+    {"id": "fac.road2.1.e", "face": "E", "u0": 0, "len": 20, "p": {"boards": 0.2, "brick": "brick", "chimneys": 2, "doors": [[6.5, "#2a1c14", 0], [13.5, "#1a1a18", 0]], "drift": [[10, 20, 0.3, 0.06, 0.12, 0.05]], "lit": 0.28, "seed": 32, "shops": [[6.5, 3, 6, "#20405a", "#c8c0a0"], [13.5, 3, 4, "#4a2a3a", "#b8a888"], [19, 2.4, 3, "#2a5a3a", "#c8c0a0", false]], "spacing": 2.6, "tone": 0.85}}
+  ]},
+  {"id": "bld.road3.1.h2", "type": "block", "x0": -46.5, "x1": -34.5, "z0": -8.5, "z1": 13.5, "h": 10.6, "chunk": "road3", "facades": [
+    {"id": "fac.road3.1.h2", "face": "E", "u0": 0, "len": 22, "p": {"brick": "brick", "chimneys": 3, "doorW": 1.1, "doors": [[9.5, "#1d2a22", 1]], "drift": [[11, 22, 0.3, 0.06, 0.12, 0.05]], "driftY": 0.12, "fh": 3.4, "litList": [[1, 1], [1, 5], [0, 2]], "seed": 41, "spacing": 2.8, "tone": 1, "wreaths": [[9.5, 1.95]]}}
+  ]},
+  {"id": "bld.roadEnd.1.sb", "type": "block", "x0": -46.5, "x1": -34.5, "z0": 13.5, "z1": 26, "h": 11, "chunk": "roadEnd", "facades": [
+    {"id": "fac.roadEnd.1.sb", "face": "E", "u0": 1, "len": 11.5, "p": {"boards": 0.2, "brick": "brick", "chimneys": 2, "doors": [[5.5, "#2a1c14", 0]], "lit": 0.3, "seed": 42, "shops": [[5.5, 3, 9, "#20405a", "#c8c0a0"]], "tone": 0.85}}
+  ]},
+  {"id": "bld.roadEnd.2.se", "type": "block", "x0": -35, "x1": -16.8, "z0": 25, "z1": 29, "h": 11, "chunk": "roadEnd", "facades": [
+    {"id": "fac.roadEnd.2.se", "face": "N", "u0": 4.5, "len": 13.2, "p": {"boards": 0.3, "brick": "dkbrick", "doors": [[6.6, "#1a1a18", 0]], "lit": 0.2, "seed": 43, "tone": 0.8}}
+  ]},
+  {"id": "bld.roadEnd.3.v", "type": "block", "x0": -21.4, "x1": -16.8, "z0": 10, "z1": 29, "h": 6.4, "chunk": "roadEnd", "facades": []}
 ],
 "anchors": {
   "dray": {"z": -49.6}

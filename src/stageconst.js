@@ -14,18 +14,21 @@ export const PADS = { lane: { x: -28.4, z: -2.3, dir: +1 }, tut: { x: -28.4, z: 
 export const LADDER_FOOT = { x: 3.3, z: -1.55 };   // the No. 28 ladder (house-tied)
 export const ARCH_ZONE = { x0: -22.6, x1: -15.6, z0: -5.2, z1: 0.6 };   // the railway arch passage and its two mouths (archtrain.js ZONE)
 
-// Host faces of the decals (blender_structures_design.md 2.4, phase 1): the code-owned wall frames that bills, notices, signs and plates are placed on. A face is the Frame of stagekit.js:
-// origin (ox, oz), outward normal (nx, nz), u = (nz, -nx) runs along the wall, v is the height, d the offset along the normal. stage.js builds its facades on these same frames, so a
-// decal follows its wall by construction. `len` / `h` size the outline drawn in Blender (90_reference). `area` = the area file that owns the decals on it. In phase 4 each of these becomes
-// the id of a facade in the data and the decal `host` strings are renamed with it.
+// Host faces of the decals (blender_structures_design.md 2.4): the code-owned wall frames that bills, notices, signs and plates are placed on. A face is the Frame of stagekit.js:
+// origin (ox, oz), outward normal (nx, nz), u = (nz, -nx) runs along the wall, v is the height, d the offset along the normal. `len` / `h` size the outline drawn in Blender (90_reference).
+// `area` = the area file that owns the decals on it. Phase 4a: the walls of the chunk kit (station, alley, road) are facades of data buildings (structures[] of their area file, the decal `host` is the
+// facade id and the frame is derived from the block: src/structrules.js deriveStructures); what stays here are the lane's walls (4b / 5).
 export const FACES = {
-  'face.stn':       { area: 'station', chunk: 'stn',    ox: -36,   oz: -81,   nx: 0,  nz: 1,  len: 30,   h: 11 },     // station building, south face (u runs east)
-  'face.alleyN.e':  { area: 'alley',   chunk: 'alleyN', ox: -53,   oz: -52,   nx: -1, nz: 0,  len: 22,   h: 12.5 },   // alley, north half, east wall (faces west, u runs north)
-  'face.alleyS.b1': { area: 'alley',   chunk: 'alleyS', ox: -53,   oz: -13,   nx: 0,  nz: 1,  len: 18.5, h: 12.5 },   // alley bend, north wall of the road-side block (faces south, u runs east)
-  'face.road3.h2':  { area: 'road',    chunk: 'road3',  ox: -34.5, oz: 13.5,  nx: 1,  nz: 0,  len: 22,   h: 10.6 },   // house 2 (faces east onto the road, u runs north)
   'face.lane.far':  { area: 'lane', ox: -23,  oz: LANE_Z, nx: 0, nz: 1,  len: 54,   h: 6 },     // the far side of the lane (faces +z, u = x + 23)
   'face.terrace':   { area: 'lane', ox: 38.5, oz: FZ,     nx: 0, nz: -1, len: 61.5, h: 6 },     // the terrace facades (faces -z, u = 38.5 - x)
   'face.no28':      { area: 'lane', ox: 11,   oz: -0.28,  nx: 0, nz: -1, len: 11,   h: 6 },     // No. 28 (faces -z, u = 11 - x; plane z -0.28 = FZ + 0.14, exterior.js)
   'face.arch.n':    { area: 'lane', ox: -21.1, oz: LANE_Z, nx: 0, nz: 1, len: 4.2,  h: 2.3 },    // railway arch, north wall inside (faces +z, u = x + 21.1)
   'face.arch.s':    { area: 'lane', ox: -16.9, oz: 0,     nx: 0, nz: -1, len: 4.2, h: 2.3 },     // railway arch, south wall inside (faces -z, u = -16.9 - x)
+};
+// the frames the chunk kit's walls had before phase 4a (code literals); only the legacy decal table and the rules test read them
+export const LEGACY_FACES = {
+  'face.stn':       { area: 'station', chunk: 'stn',    ox: -36,   oz: -81,   nx: 0,  nz: 1,  len: 30,   h: 11 },
+  'face.alleyN.e':  { area: 'alley',   chunk: 'alleyN', ox: -53,   oz: -52,   nx: -1, nz: 0,  len: 22,   h: 12.5 },
+  'face.alleyS.b1': { area: 'alley',   chunk: 'alleyS', ox: -53,   oz: -13,   nx: 0,  nz: 1,  len: 18.5, h: 12.5 },
+  'face.road3.h2':  { area: 'road',    chunk: 'road3',  ox: -34.5, oz: 13.5,  nx: 1,  nz: 0,  len: 22,   h: 10.6 },
 };

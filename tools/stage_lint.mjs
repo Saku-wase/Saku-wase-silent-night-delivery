@@ -12,7 +12,7 @@ const root = new URL('..', import.meta.url).pathname;
 const rules = buildRules(), errs = [], warns = [];
 const A = {};
 let HJ = null;
-for (const [name, cfg] of Object.entries(registry)) { const J = JSON.parse(fs.readFileSync(root + cfg.json, 'utf8')); if (cfg.kit === 'house') { HJ = J; continue; } A[name] = { cfg, J, D: cfg.version === 1 ? deriveMarket(J) : deriveArea(J, rules[name] || {}) }; }
+for (const [name, cfg] of Object.entries(registry)) { const J = JSON.parse(fs.readFileSync(root + cfg.json, 'utf8')); if (cfg.kit === 'house') { HJ = J; continue; } A[name] = { cfg, J, D: name === 'market' ? deriveMarket(J) : deriveArea(J, rules[name] || {}) }; }
 const budget = JSON.parse(fs.readFileSync(root + 'tools/stage_budget.json', 'utf8'));
 const inside = (k, x, z, pad = 0) => k.x0 - pad < x && x < k.x1 + pad && k.z0 - pad < z && z < k.z1 + pad;
 const overlap = (k, r) => k.x0 < r.x1 && k.x1 > r.x0 && k.z0 < r.z1 && k.z1 > r.z0;
@@ -66,7 +66,7 @@ if (A.road) {
 for (const [name, a] of Object.entries(A)) {
   const seen = new Map();
   for (const d of a.J.decals || []) {
-    const f = faceOf(d.host), T = DECAL_TYPES[d.type];
+    const f = (a.D.structs && a.D.structs.faces[d.host]) || faceOf(d.host), T = DECAL_TYPES[d.type];
     if (d.u < 0 || d.u > f.len) warns.push(`${d.id}: u ${d.u} is outside ${d.host} (0..${f.len})`);
     if (d.v < 0 || d.v > f.h) warns.push(`${d.id}: v ${d.v} is outside ${d.host} (0..${f.h})`);
     if (d.p && d.p.d !== undefined && (d.p.d < 0 || d.p.d > 0.6)) warns.push(`${d.id}: d ${d.p.d} (the card floats ${d.p.d} m off ${d.host})`);

@@ -7,13 +7,13 @@ import * as D from './stagedeco.js';
 import { VIEW } from './drunkview.js';
 import { MARKET as MK, ALLEY as AL, ROADA as RD, STATION as ST } from './stagedata.js';
 import * as LS from './lampstate.js';
-import { mb, me } from './rndmark.js';
+import { mb, me, rndkOn } from './rndmark.js';
 import { R, hex, DEFAULTS } from './stagerules.js';
-import { breakupOptions, keepOutOf, driftStep } from './structrules.js';
+import { breakupOptions, keepOutOf, driftStep, facadeOptions, shopfrontList, detailOptions, shopExtra } from './structrules.js';
 import RNDK from './stage/rndk.json';
 
 export const TUT_START = MK.TUT_START;           // under the station canopy, looking south-west (data: stage/market.blend -> src/stage/market.json)
-import { ROAD, VIA_H, VIA_DECK, ARCH_X, ALLEY_X, LANE_Z, FACES } from './stageconst.js';
+import { ROAD, VIA_H, VIA_DECK, ARCH_X, ALLEY_X, LANE_Z } from './stageconst.js';
 export { ROAD, VIA_H, VIA_DECK, ARCH_X, ALLEY_X };   // one source: src/stageconst.js (re-exported so the old imports keep working)
 export const BARROW = MK.BARROW;                 // tutorial prop (moved here from the lane); placed in Blender
 export const BARREL = { x: AL.tutorial.barrel.x, z: AL.tutorial.barrel.z, r: AL.tutorial.barrel.r, h: AL.tutorial.barrel.h };   // alley hide spot (tutorial data, placed in stage/alley.blend)
@@ -34,8 +34,13 @@ const zsegs = (za, zb, cuts) => { const out = []; let cur = za; [...cuts].sort((
 // snow-stream slots of the ground builders (blender_structures_design.md 6.2): the item runs from its legacy start seed whatever the others drew, and the stream after it is "legacy start + K"
 // (K = src/stage/rndk.json, measured on the legacy data). A ground item the legacy had no slot for (a new road strip) draws from its own forked stream.
 const snowK = (id) => { for (const g of Object.values(RNDK.snow)) for (const [i, K] of g) if (i === id) return K; return null; };
-const snowAt = (group, slotId, items, build) => { const K = snowK(slotId); if (K === null) { items.forEach(build); return; }   // not measured yet (rndk_measure): draw straight from the stream
+const snowAt = (group, slotId, items, build) => { const K = snowK(slotId); if (K === null && rndkOn) { items.forEach(build); return; }   // measuring (rndk_measure): draw straight from the stream; otherwise an item with no K is NEW and draws from its own forked stream
   SN.snowSlots(group, K === null ? [] : [{ id: slotId, K }], items.map((it, i) => ({ ...it, id: i === 0 && K !== null ? slotId : it.id })), build); };
+// the slots of the buildings: one per facade (`fac.*`: facade + its explicit windows and doors) and one per facade's literal wall-foot drifts (`fdrift.*`), in the legacy build order of the chunk's group (rndk.json)
+const slotted = (group, prefix, items, build) => {
+  if (rndkOn) { items.forEach((it) => { mb(it.id); build(it); me(it.id); }); return; }
+  SN.snowSlots(group, (RNDK.snow[group] || []).filter(([id]) => id.startsWith(prefix)).map(([id, K]) => ({ id, K })), items, build);
+};
 const LANE_APRON = [[-3.6, -1.0]], LANE_DROP = [[LANE_Z, 0]];   // where the lane mouth cuts the east pavement and its kerb (stagerules: the lane's apron / dropped kerb)
 
 export function buildStage(scene, colliders, interact) {
@@ -125,8 +130,6 @@ export function buildStage(scene, colliders, interact) {
   };
   // the station's layout data (stage/station.blend -> src/stage/station.json): props in the legacy order (bench, churns, litter, luggage cluster, cart); colliders derived (the cart has none)
   const stnProps = (c) => ['bench', 'churns', 'litter', 'cluster', 'cart'].forEach((t) => ST.byType(t).forEach((it) => { buildProp(c, it); if (it._col) c.colliders.push({ ...it._col }); }));
-  // the code-owned wall frames the decals are placed on (src/stageconst.js FACES): the facades are built on the very same Frame, so a decal follows its wall
-  const fr = (id) => [FACES[id].ox, FACES[id].oz, FACES[id].nx, FACES[id].nz];
   // decals (bills, notices, signs, plates, the wall lamp): data in decals[] of the area file (stage/<area>.blend, collection 15_decals) -> the cards of one host face, on that face's Frame
   const decalsOn = (A, c, F, face) => A.decals.byHost(face).forEach((d) => {
     const p = d.p;
@@ -145,32 +148,55 @@ export function buildStage(scene, colliders, interact) {
       default: console.warn('stage: unknown decal type', d.type);
     }
   });
+  // ---- buildings (phase 4a; data: structures[] of stage/<area>.blend, collection 10_buildings -> src/stage/<area>.json) ----
+  // A chunk takes the blocks and facades of its area file. A facade is built on the Frame derived from its block (so everything on it follows the block) inside a snow-stream slot of its own:
+  // the stream after it is "legacy start + K" (src/stage/rndk.json), so editing one building never shifts the snow ridges of another building nor of anything built later.
+  const buildFacades = (c, S) => {
+    const FS = new Map();
+    slotted('stage.' + c.name, 'fac.', S.facades, (f) => {
+      const F = Frame(c, f.frame.ox, f.frame.oz, f.frame.nx, f.frame.nz), p = f.p, o = facadeOptions(f);
+      if (p.shopfronts) { const rg = D.shopRanges(shopfrontList(f)); o.skip = (fl, u) => fl === 0 && rg.some(([a, b]) => u > a && u < b); }   // the plain ground windows give way to the shop windows
+      facade(c, F, f.len, f.h, o);
+      (p.windows || []).forEach(([u, v, w, h, lit]) => windowAt(F, u, v, w, h, !!lit));
+      (p.bigDoors || []).forEach((d) => {   // a wide lit door with glazing (the station's back door)
+        doorAt(F, d.u, d.w, hex(d.hex), { lit: !!d.lit, h: d.h });
+        if (d.glass) { F.quad('glassL', d.u - d.w / 2 + 0.1, 0.3, d.w - 0.2, d.h - 0.5, 0.115); F.box('vc', d.u - 0.05, d.u + 0.05, 0.3, d.h - 0.2, 0.07, 0.1, 0x1a1410); F.box('vc', d.u - d.w / 2 + 0.1, d.u + d.w / 2 - 0.1, 0.3 + (d.h - 0.5) / 2, 0.3 + (d.h - 0.5) / 2 + 0.07, 0.07, 0.1, 0x1a1410); }
+      });
+      FS.set(f.id, F);
+    });
+    return FS;
+  };
+  // shop fronts, window dressing and drainpipes, then the decals on the walls (snow-free, so their order against the facades does not matter), then the solids of the blocks
+  const dressFacades = (c, S, FS, A) => {
+    S.facades.forEach((f) => { const F = FS.get(f.id); if (f.p.shopfronts) D.shopfronts(c, F, shopfrontList(f), shopExtra(f)); if (f.p.detail) D.facadeDetail(c, F, f.len, f.h, detailOptions(f)); });
+    S.facades.forEach((f) => decalsOn(A, c, FS.get(f.id), f.id));
+  };
+  const solids = (c, S) => S.blocks.forEach((b) => { if (b.collider) c.colliders.push({ ...b.collider }); });
+  // wall-foot drifts that the legacy code placed by literal (u along the wall, depth, height, y, offset from the wall plane): one slot per facade
+  const driftsOf = (c, S, FS) => slotted('stage.' + c.name, 'fdrift.', S.facades.filter(f => f.p.drift).map(f => ({ id: f.id.replace(/^fac\./, 'fdrift.'), f })), ({ f }) => {
+    const F = FS.get(f.id); for (const [uc, len, d, h, y, dd] of f.p.drift) { const [x, z] = F.pt(uc, dd); SN.drift(len, d, h, x, y, z, { ry: Math.atan2(F.nx, F.nz) }); }
+  });
   // tutorial-prop positions the facades must leave free are handled by layout; here are the lamps / props of each zone
   const AX = ALLEY_X;
 
   // =========================================================== station + start (north end of the road)
   {
     const c = mk('stn', (x, z) => z < -34);
-    const F = Frame(c, ...fr('face.stn'));                               // faces south, u runs east (x = -36 + u)
-    facade(c, F, 30, 11, { brick: 'brick', fh: 5.2, seed: 3, spacing: 3, skip: () => true, chimneys: 2, tone: 0.95 });
-    [13.2, 17, 20.8, 24.6, 28.2].forEach((u, i) => windowAt(F, u, 1.0, 1.3, 3.4, i % 2 === 0));
-    for (let u = 1.5; u < 29; u += 3) windowAt(F, u, 6.2, 1.0, 2.2, hash(u, 5) < 0.45);
-    // the lit back door under the glazed canopy
-    doorAt(F, 6, 1.9, 0x3a2418, { lit: true, h: 2.8 });
-    F.quad('glassL', 5.15, 0.3, 1.7, 2.3, 0.115); F.box('vc', 5.95, 6.05, 0.3, 2.6, 0.07, 0.1, 0x1a1410); F.box('vc', 5.15, 6.85, 1.45, 1.52, 0.07, 0.1, 0x1a1410);
-    [2.2, 9.8].forEach(u => { F.cyl('vc', u, 0, 3.75, 3.1, 0.07, 0.07, 0x14181a, 8); c.colliders.push({ x0: -36 + u - 0.12, x1: -36 + u + 0.12, z0: -81 + 3.1 - 0.12, z1: -81 + 3.1 + 0.12, y0: 0, y1: 4 }); });
+    const S = ST.structs.inChunk('stn'), FS = buildFacades(c, S);   // data: the station building (stage/station.blend, 10_buildings): the wall with its windows, the lit back door and the wall-foot drift
+    const F = FS.get('fac.station.1.stn');                               // the canopy hangs on the station wall (faces south, u runs east)
+    [2.2, 9.8].forEach(u => { F.cyl('vc', u, 0, 3.75, 3.1, 0.07, 0.07, 0x14181a, 8); const [qx, qz] = F.pt(u, 3.1); c.colliders.push({ x0: qx - 0.12, x1: qx + 0.12, z0: qz - 0.12, z1: qz + 0.12, y0: 0, y1: 4 }); });
     F.box('vc', 1.9, 10.1, 3.4, 3.66, 3.1, 3.2, 0x1a1e20);
     for (let u = 2.2; u <= 9.9; u += 0.8) F.box('vc', u - 0.02, u + 0.02, 3.62, 3.7, 0, 3.2, 0x16181a);
-    const gr = new THREE.PlaneGeometry(7.9, 3.3); gr.rotateX(-Math.PI / 2); gr.rotateX(0.1); gr.translate(-30, 3.72, -79.35); c.put('glassRoof', gr);
-    c.box('vc', -30.12, 2.75, -78.62, -29.88, 3.15, -78.38, 0x14110d);   // dead lantern under the canopy
-    const pg = new THREE.PlaneGeometry(6, 5); pg.rotateX(-Math.PI / 2); pg.translate(-29.5, 0.135, -78.2); c.put('add', pg);
-    decalsOn(ST, c, F, 'face.stn');   // data: the enamel station sign, the timetable board and the wall clock (decals of stage/station.blend)
+    const gr = new THREE.PlaneGeometry(7.9, 3.3); gr.rotateX(-Math.PI / 2); gr.rotateX(0.1); { const [qx, qz] = F.pt(6, 1.65); gr.translate(qx, 3.72, qz); } c.put('glassRoof', gr);
+    F.box('vc', 5.88, 6.12, 2.75, 3.15, 2.38, 2.62, 0x14110d);   // dead lantern under the canopy
+    const pg = new THREE.PlaneGeometry(6, 5); pg.rotateX(-Math.PI / 2); { const [qx, qz] = F.pt(6.5, 2.8); pg.translate(qx, 0.135, qz); } c.put('add', pg);
+    dressFacades(c, S, FS, ST);   // data: the enamel station sign, the timetable board and the wall clock (decals of stage/station.blend, hosted on the station wall)
     // platform bench, timetable board, milk churns, a wall clock
     stnProps(c);   // data: stage/station.blend -> src/stage/station.json (bench, milk churns, litter, luggage cluster, cart + the colliders derived from them); in the legacy order
-    c.solid(-36, -97, -6, -80.75);
+    solids(c, S);
     ST.ground.byType('roadStrip').forEach(g => roadStrip(c, g)); viaduct(c, -81, -57);
     ST.lamps.forEach((l) => lampAt(c, l.x, l.z, { ...(l.p || {}) }, l.id, 'station'));   // data: stn.01..03 with their `light` state
-    SN.drift(30, 0.3, 0.06, -21, 0.0, -81.02, { ry: 0 });
+    driftsOf(c, S, FS);
     done(c);
   }
 
@@ -186,18 +212,9 @@ export function buildStage(scene, colliders, interact) {
     });
     GM.byType('poolField').forEach(g => { for (let k = 0; k < g.p.n; k++) { const s = g.p.seed, r = 1.0 + 2.2 * hash(k, s), cg = new THREE.CylinderGeometry(r, r, 0.004, 14); cg.scale(1, 1, 0.5 + 0.4 * hash(k, s + 1)); cg.translate(g.x0 + (g.x1 - g.x0) * hash(k, s + 2), 0.011, g.z0 + (g.z1 - g.z0) * hash(k, s + 3)); c.put('vc', cg, 0x0e131a); } });
     GM.byType('patch').forEach(g => c.box('flags', g.x0, 0, g.z0, g.x1, g.p.h, g.z1));
-    // ring of buildings: ground-floor shop fronts with named fascias (stagedeco.shopfronts), lit windows with silhouettes, window boxes, shutters, drainpipes
-    const DOORC = [0x1a1a18, 0x2a1c14, 0x1c2a22, 0x3a1416, 0x20303a];
-    const front = (F, key, len, H, o, shops, pipes, seed, extra = {}) => {
-      const rg = D.shopRanges(shops);
-      facade(c, F, len, H, { ...o, doors: shops.map((sh, i) => [sh.u, DOORC[(i + seed) % 5], sh.lit ? 1 : 0]), skip: (f, u) => f === 0 && rg.some(([a, b]) => u > a && u < b) });
-      D.shopfronts(c, F, shops, extra);
-      D.facadeDetail(c, F, len, H, { seed, pipes, litUpper: 0.22, ...extra });
-    };
-    const shopsHex = shops => shops.map(s => ({ ...s, ...(s.awn ? { awn: s.awn.map(hex) } : {}) }));
+    // ring of buildings (data: stage/market.blend, 10_buildings): ground-floor shop fronts with named fascias (stagedeco.shopfronts), lit windows with silhouettes, window boxes, shutters, drainpipes
     // ---- layout data (stage/market.blend -> src/stage/market.json): buildings first, then props, then decor, then lamps. The phase order matters: groundBreakup/clutter read c.colliders.
-    for (const b of MK.buildings) front(Frame(c, b.ox, b.oz, b.nx, b.nz), b.id, b.len, b.h, b.style, shopsHex(b.shops), b.pipes, b.style.seed, b.extra);
-    for (const b of MK.buildings) c.colliders.push({ ...b.collider });
+    const S = MK.structs.inChunk('market'), FS = buildFacades(c, S); dressFacades(c, S, FS, MK); solids(c, S);
     MK.props.forEach((it) => { buildProp(c, it); if (it._col) c.colliders.push({ ...it._col }); });
     // festoons, string lanterns, litter, snow drifts, stall lanterns, ground breakup, clutter
     MK.strings.filter(s => s.type === 'festoon').forEach(s => { const p = { ...DEFAULTS.festoon, ...s.p }; P.festoon(c, s.a[0], s.a[2], s.b[0], s.b[2], s.a[1], p.n, p.sag); });
@@ -214,7 +231,7 @@ export function buildStage(scene, colliders, interact) {
     // lamps: two lit, one dead (lampAt pushes the collider and the light point)
     MK.lamps.forEach(l => lampAt(c, l.x, l.z, { ...(l.p || {}) }, l.id, 'market'));
     // snow lumps against the facades
-    SN.drift(36, 0.3, 0.06, -54, 0.12, -80.98, { ry: 0 }); SN.drift(28, 0.3, 0.06, -71.98, 0.12, -66, { ry: Math.PI / 2 });
+    driftsOf(c, S, FS);
     done(c);
   }
 
@@ -222,13 +239,9 @@ export function buildStage(scene, colliders, interact) {
   {
     const c = mk('alleyN', (x, z) => x < -34.5 && x > -92 && z > -76 && z < -9);
     alleyGround(c, 'alleyN');   // data: the ground plane and the central channel (stage/alley.blend, 05_ground)
-    const FW = Frame(c, -57, -30, 1, 0);  facade(c, FW, 22, 13, { brick: 'dkbrick', seed: 21, tone: 0.7, wet: true, doors: [[15, 0x2a1c14, 0]], lit: 0.16, boards: 0.5, spacing: 2.6, chimneys: 2, shops: [[15, 1.9, 10, 0, 0, false]] });
-    const FE = Frame(c, ...fr('face.alleyN.e')); facade(c, FE, 22, 12.5, { brick: 'dkbrick', seed: 22, tone: 0.75, wet: true, doors: [[5, 0x1a1a18, 0], [16, 0x2a1c14, 0]], lit: 0.18, boards: 0.4, spacing: 2.6, chimneys: 2, shops: [[16, 1.9, 7, 0, 0, false]] });
-    D.facadeDetail(c, FW, 22, 13, { seed: 21, pipes: [7.5], litUpper: 0.26 }); D.facadeDetail(c, FE, 22, 12.5, { seed: 22, pipes: [10.5], litUpper: 0.26 });
-    decalsOn(AL, c, FE, 'face.alleyN.e');   // data: the street-name plate at the alley mouth
-    c.solid(-90, -52, -57, -29); c.solid(-53, -52, -34.5, -29);
+    const S = AL.structs.inChunk('alleyN'), FS = buildFacades(c, S); dressFacades(c, S, FS, AL); solids(c, S);   // data: the two walls of the alley's north half (stage/alley.blend, 10_buildings), their shops, pipes, decals (the street-name plate) and solids
     alleyProps(c, 'alleyN');   // data: stage/alley.blend (clusters + colliders, litter, laundry, lamps)
-    SN.drift(22, 0.25, 0.05, -56.97, 0.0, -41, { ry: Math.PI / 2 }); SN.drift(22, 0.25, 0.05, -53.03, 0.0, -41, { ry: -Math.PI / 2 });
+    driftsOf(c, S, FS);
     done(c);
   }
 
@@ -236,15 +249,9 @@ export function buildStage(scene, colliders, interact) {
   {
     const c = mk('alleyS', (x, z) => (x < -36 && z > -60 && z < -3) || (x >= -36 && x < -17 && z > -28 && z < 6));
     alleyGround(c, 'alleyS');   // data: the two ground planes and the two channels
-    const FW = Frame(c, -57, -9, 1, 0);  facade(c, FW, 21, 13, { brick: 'dkbrick', seed: 23, tone: 0.7, wet: true, doors: [[6, 0x2a1c14, 0]], lit: 0.12, boards: 0.6, spacing: 2.6, chimneys: 2 });
-    const FE = Frame(c, -53, -30, -1, 0); facade(c, FE, 17, 12.5, { brick: 'dkbrick', seed: 24, tone: 0.75, wet: true, doors: [[8, 0x1a1a18, 0]], lit: 0.14, boards: 0.5, spacing: 2.6, chimneys: 1 });
-    const FB1 = Frame(c, ...fr('face.alleyS.b1')); facade(c, FB1, 18.5, 12.5, { brick: 'dkbrick', seed: 25, tone: 0.8, wet: true, doors: [[11, 0x2a1c14, 0]], lit: 0.18, boards: 0.4, spacing: 2.6 });
-    const FB2 = Frame(c, -34.5, -9, 0, -1); facade(c, FB2, 22.5, 12.5, { brick: 'dkbrick', seed: 26, tone: 0.75, wet: true, doors: [[16, 0x1a1a18, 0]], lit: 0.2, boards: 0.4, spacing: 2.6 });
-    D.facadeDetail(c, FW, 21, 13, { seed: 23, pipes: [10.5, 16.5], litUpper: 0.24 }); D.facadeDetail(c, FE, 17, 12.5, { seed: 24, pipes: [4.6], litUpper: 0.24 }); D.facadeDetail(c, FB1, 18.5, 12.5, { seed: 25, pipes: [7], litUpper: 0.24 }); D.facadeDetail(c, FB2, 22.5, 12.5, { seed: 26, pipes: [9, 20], litUpper: 0.24 });
-    decalsOn(AL, c, FB1, 'face.alleyS.b1');   // data: the one gas lamp at the bend (wallLamp: lamp 'alley.bend', its state, light point and pools)
-    c.solid(-90, -30, -57, -8.4); c.solid(-53, -30, -34.5, -13); c.solid(-57, -9.4, -34.5, -8.4);
+    const S = AL.structs.inChunk('alleyS'), FS = buildFacades(c, S); dressFacades(c, S, FS, AL); solids(c, S);   // data: the four walls on three blocks of the south half and the bend (the gas lamp at the bend is a decal of the bend wall)
     alleyProps(c, 'alleyS');   // data: stage/alley.blend
-    SN.drift(18, 0.25, 0.05, -56.97, 0.0, -20, { ry: Math.PI / 2 }); SN.drift(18, 0.25, 0.05, -53.03, 0.0, -22, { ry: -Math.PI / 2 });
+    driftsOf(c, S, FS);
     done(c);
   }
 
@@ -252,10 +259,9 @@ export function buildStage(scene, colliders, interact) {
   {
     const c = mk('road1', (x, z) => z < 12 && z > -105 && x > -66 && x < -9);
     RD.ground.byType('roadStrip', 'road1').forEach(g => roadStrip(c, g)); viaduct(c, -57, -33);
-    const FE = Frame(c, -34.5, -33, 1, 0); facade(c, FE, 19, 12, { brick: 'brick', seed: 31, tone: 0.8, doors: [[7, 0x1c2a22, 0], [14.5, 0x3a1416, 1]], lit: 0.25, boards: 0.25, chimneys: 2, spacing: 2.6, shops: [[7, 3.0, 2, 0x7a2a22, 0xc8b890], [14.5, 3.0, 11, 0x2a4a2a, 0xc8c0a0], [2.5, 2.6, 8, 0x8a6a2a, 0xd8c8a0, false]] });
-    c.solid(-53, -52, -34.5, -33);
+    const S = RD.structs.inChunk('road1'), FS = buildFacades(c, S); dressFacades(c, S, FS, RD); solids(c, S);   // data: the shops of the east block (stage/road.blend, 10_buildings)
     roadProps(c, 'road1');   // data: stage/road.blend (trough, crates + colliders, festoon, 2 lamps); the dray's z is anchor.dray
-    SN.drift(19, 0.3, 0.06, -34.45, 0.12, -42.5, { ry: Math.PI / 2 });
+    driftsOf(c, S, FS);
     dray(c);
     done(c);
   }
@@ -264,10 +270,9 @@ export function buildStage(scene, colliders, interact) {
   {
     const c = mk('road2', (x, z) => z < 40 && z > -62 && x > -62 && x < -9);
     RD.ground.byType('roadStrip', 'road2').forEach(g => roadStrip(c, g)); viaduct(c, -33, -10.3);
-    const FE = Frame(c, -34.5, -13, 1, 0); facade(c, FE, 20, 12, { brick: 'brick', seed: 32, tone: 0.85, doors: [[6.5, 0x2a1c14, 0], [13.5, 0x1a1a18, 0]], lit: 0.28, boards: 0.2, chimneys: 2, spacing: 2.6, shops: [[6.5, 3.0, 6, 0x20405a, 0xc8c0a0], [13.5, 3.0, 4, 0x4a2a3a, 0xb8a888], [19, 2.4, 3, 0x2a5a3a, 0xc8c0a0, false]] });
-    c.solid(-53, -33, -34.5, -13);
+    const S = RD.structs.inChunk('road2'), FS = buildFacades(c, S); dressFacades(c, S, FS, RD); solids(c, S);
     roadProps(c, 'road2');   // data: stage/road.blend (3 lamps, sign post, pillar box, barrel + crate cluster)
-    SN.drift(20, 0.3, 0.06, -34.45, 0.12, -23, { ry: Math.PI / 2 });
+    driftsOf(c, S, FS);
     done(c);
   }
 
@@ -276,18 +281,13 @@ export function buildStage(scene, colliders, interact) {
   {
     const c = mk('road3', (x, z) => z > -40 && x > -62 && x < -9);
     RD.ground.byType('roadStrip', 'road3').forEach(g => roadStrip(c, g)); viaduct(c, 5.7, 25);
-    // house 2: x -46.5..-34.5, z -8.5..13.5, facing the road. Door at z = 4.0 (u = 13.5 - 4.0 = 9.5)
-    const FH = Frame(c, ...fr('face.road3.h2'));
-    facade(c, FH, 22, 10.6, { brick: 'brick', seed: 41, tone: 1.0, fh: 3.4, doors: [[9.5, 0x1d2a22, 1]], doorW: 1.1, spacing: 2.8, litFn: (f, i) => (f === 1 && (i === 1 || i === 5)) || (f === 0 && i === 2), wreaths: [[9.5, 1.95]], chimneys: 3, driftY: 0.12 });
-    decalsOn(RD, c, FH, 'face.road3.h2');   // data: house 2's enamel sign and the "No. 9" plate
-    const [wx, wz] = FH.pt(9.5, 0.1); house.door = { x: wx, z: wz };
-    c.solid(-46.5, -8.5, -34.5, 13.5);
+    // house 2: x -46.5..-34.5, z -8.5..13.5, facing the road (data: stage/road.blend, 10_buildings: its door, wreath, windows and the wall-foot drift). Door at z = 4.0 (u = 13.5 - 4.0 = 9.5)
+    const S = RD.structs.inChunk('road3'), FS = buildFacades(c, S); dressFacades(c, S, FS, RD);   // house 2's enamel sign and the "No. 9" plate are decals on its wall
+    { const f = S.facades[0], [wx, wz] = FS.get(f.id).pt(f.p.doors[0][0], 0.1); house.door = { x: wx, z: wz }; }   // the interaction box follows the door
+    solids(c, S);
     // south block closing the west side, the end wall closing the road
     const ce = mk('roadEnd', (x, z) => z > -16 && x > -62 && x < -9);
-    const FSB = Frame(ce, -34.5, 25, 1, 0); facade(ce, FSB, 11.5, 11, { brick: 'brick', seed: 42, tone: 0.85, doors: [[5.5, 0x2a1c14, 0]], lit: 0.3, boards: 0.2, chimneys: 2, shops: [[5.5, 3.0, 9, 0x20405a, 0xc8c0a0]] });
-    ce.solid(-46.5, 13.5, -34.5, 26);
-    const FEND = Frame(ce, -21.3, 25, 0, -1); facade(ce, FEND, 13.2, 11, { brick: 'dkbrick', seed: 43, tone: 0.8, doors: [[6.6, 0x1a1a18, 0]], lit: 0.2, boards: 0.3 });
-    ce.solid(-35, 25, -16.8, 29); ce.solid(-21.4, 10, -16.8, 29);
+    const SE = RD.structs.inChunk('roadEnd'), FE2 = buildFacades(ce, SE); dressFacades(ce, SE, FE2, RD); solids(ce, SE);
     done(ce);
     // cab rank on the east side of the carriageway
     roadProps(c, 'road3');   // data: stage/road.blend (cab rank, post, sign post, trough, litter, 4 lamps)
@@ -295,7 +295,7 @@ export function buildStage(scene, colliders, interact) {
     c.box('vc', -23.4, 0, 14.2, -21.5, 2.6, 17.2, 0x1e3426); c.box('vc', -23.6, 2.6, 14.0, -21.3, 2.78, 17.4, 0x14181a); c.box('lampG', -23.45, 1.0, 15.0, -23.38, 1.7, 16.3, 0);
     c.solid(-23.6, 14.0, -21.3, 17.4, 2.8);
     SN.slab(1.9, 3.4, -22.45, 2.82, 15.7, { pad: true, h: 0.03 });
-    SN.drift(22, 0.3, 0.06, -34.45, 0.12, 2.5, { ry: Math.PI / 2 });
+    driftsOf(c, S, FS);
     done(c);
   }
   // house 2's front door: an interaction box (the action is filtered as a street action in main.js)

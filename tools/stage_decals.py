@@ -42,7 +42,17 @@ def add_decal(coll, it, faces):
     o.color = COLORS[it['type']]
     coll.objects.link(o)
     _setprops(o, {'type': it['type'], 'host': it['host'], **p})
+    attach(o, it['host'])
     return o
+
+
+def attach(o, host):
+    """a decal on a data facade is a child of its panel (keeps its world pose), so it follows the wall when the building moves"""
+    panel = bpy.data.objects.get(host)
+    if panel is not None and panel.get('type') == 'facade':
+        bpy.context.view_layer.update()
+        o.parent = panel
+        o.matrix_parent_inverse = panel.matrix_world.inverted()
 
 
 def add_face_refs(coll, faces):
@@ -59,9 +69,9 @@ def add_face_refs(coll, faces):
         coll.objects.link(o)
 
 
-def export_decals(area, objs, err, warn):
+def export_decals(area, objs, err, warn, extra_faces=None):
     """-> the `decals` list of the area JSON from the decal objects in `objs` (checks every rule of structrules.checkDecal in python)"""
-    faces, types, out = faces_of(area), decal_types(), []
+    faces, types, out = {**faces_of(area), **(extra_faces or {})}, decal_types(), []
     for o in sorted(objs, key=lambda o: o.name):
         t = o.get('type')
         T = types[t]

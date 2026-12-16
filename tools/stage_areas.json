@@ -3,7 +3,7 @@
     "blend": "stage/market.blend",
     "json": "src/stage/market.json",
     "kit": "chunk",
-    "version": 1,
+    "version": 3,
     "bounds": {
       "x0": -72,
       "x1": -34.5,
@@ -41,10 +41,11 @@
       "barrow",
       "npcStart",
       "npcPost",
-      "path",
-      "building"
+      "path"
     ],
-    "ground": true
+    "ground": true,
+    "structures": true,
+    "compress": true
   },
   "lane": {
     "blend": "stage/lane.blend",
@@ -138,7 +139,9 @@
       "constable"
     ],
     "decals": true,
-    "ground": true
+    "ground": true,
+    "structures": true,
+    "compress": true
   },
   "road": {
     "blend": "stage/road.blend",
@@ -163,6 +166,10 @@
       "road3": {
         "z0": -9,
         "z1": 999
+      },
+      "roadEnd": {
+        "z0": 9999,
+        "z1": 9999
       }
     },
     "required": [
@@ -181,7 +188,9 @@
       "dray"
     ],
     "decals": true,
-    "ground": true
+    "ground": true,
+    "structures": true,
+    "compress": true
   },
   "station": {
     "blend": "stage/station.blend",
@@ -210,7 +219,9 @@
       "lamp"
     ],
     "decals": true,
-    "ground": true
+    "ground": true,
+    "structures": true,
+    "compress": true
   },
   "house": {
     "blend": "stage/house.blend",

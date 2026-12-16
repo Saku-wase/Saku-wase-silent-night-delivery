@@ -1,14 +1,8 @@
 {
-"version": 1,
+"version": 3,
 "area": "market",
-"source": {"blend": "stage/market.blend", "sha256": "80c6c9d0517174fa70ea80fbdf7b915d4fe58c04f17ec60f90c3d2d3820dfbea"},
+"source": {"blend": "stage/market.blend", "sha256": "230d6c150ad825f51b0a695fc7664836d6debe518ba47aaa2e73b9b86252de75"},
 "bounds": {"x0": -72, "x1": -34.5, "z0": -81, "z1": -52},
-"buildings": [
-  {"id": "bldg.N", "x0": -90, "x1": -34.5, "z0": -97, "z1": -81, "h": 12.5, "front": "S", "u0": 18, "len": 36, "style": {"boards": 0.35, "brick": "dkbrick", "chimneys": 3, "driftY": 0, "lit": 0.22, "seed": 11, "tone": 0.9}, "shops": [{"u": 8, "side": 1, "name": 0, "awn": ["#2a5a3a", "#c8c0a0"], "lit": 1}, {"u": 16, "side": 1, "name": 2, "lit": 1}, {"u": 24, "side": 1, "name": 6, "lit": 1}, {"u": 32, "side": -1, "name": 3, "awn": ["#7a2a22", "#c8b890"]}], "pipes": [12.5, 21.5, 28.2], "extra": {}},
-  {"id": "bldg.S1", "x0": -90, "x1": -57, "z0": -52, "z1": -50, "h": 12, "front": "N", "u0": 0, "len": 15, "style": {"boards": 0.3, "brick": "dkbrick", "chimneys": 2, "lit": 0.25, "seed": 13, "tone": 0.85}, "shops": [{"u": 3, "side": 1, "name": 3, "lit": 1}, {"u": 11, "side": -1, "name": 5}], "pipes": [7.2], "extra": {"pool": 0.5, "steps": false}},
-  {"id": "bldg.S2", "x0": -53, "x1": -34.5, "z0": -52, "z1": -50, "h": 12, "front": "N", "u0": 0, "len": 18.5, "style": {"boards": 0.3, "brick": "brick", "chimneys": 2, "lit": 0.22, "seed": 14, "tone": 0.8}, "shops": [{"u": 4, "side": 1, "name": 7, "lit": 1}, {"u": 12, "side": 1, "name": 4}], "pipes": [9.2], "extra": {"pool": 0.5, "steps": false}},
-  {"id": "bldg.W", "x0": -90, "x1": -72, "z0": -81, "z1": -52, "h": 13, "front": "E", "u0": 0, "len": 29, "style": {"boards": 0.4, "brick": "dkbrick", "chimneys": 3, "lit": 0.18, "seed": 12, "tone": 0.8}, "shops": [{"u": 5, "side": 1, "name": 4, "awn": ["#4a2a3a", "#b8a888"]}, {"u": 13, "side": 1, "name": 1, "lit": 1}, {"u": 20, "side": 1, "name": 5, "awn": ["#8a6a2a", "#d8c8a0"], "lit": 1}, {"u": 26.6, "side": -1, "name": 7}], "pipes": [10.2, 17.8], "extra": {}}
-],
 "props": [
   {"id": "prop.cart.c01", "type": "cart", "x": -68, "y": 0, "z": -57, "ry": 28.6479, "p": {}, "col": [-1, 1.8, -1.2, 1.2, 1]},
   {"id": "prop.cart.c02", "type": "cart", "x": -62.5, "y": 0, "z": -61.5, "ry": 126.0507, "p": {"snowRing": true}, "col": [-1.1, 1.1, -1.1, 1.1, 1]},
@@ -76,12 +70,28 @@
   {"id": "gnd.market.trail2", "type": "trail", "a": [-70, -62], "b": [-53.5, -66.2], "p": {}},
   {"id": "gnd.market.trail3", "type": "trail", "a": [-45, -57.5], "b": [-66, -76], "p": {}}
 ],
+"structures": [
+  {"id": "bld.market.1.n", "type": "block", "x0": -90, "x1": -34.5, "z0": -97, "z1": -81, "h": 12.5, "chunk": "market", "facades": [
+    {"id": "fac.market.1.n", "face": "S", "u0": 18, "len": 36, "p": {"boards": 0.35, "brick": "dkbrick", "chimneys": 3, "detail": {"pipes": [12.5, 21.5, 28.2], "litUpper": 0.22}, "drift": [[18, 36, 0.3, 0.06, 0.12, 0.02]], "driftY": 0, "lit": 0.22, "seed": 11, "shopfronts": [{"u": 8, "side": 1, "name": 0, "awn": ["#2a5a3a", "#c8c0a0"], "lit": 1}, {"u": 16, "side": 1, "name": 2, "lit": 1}, {"u": 24, "side": 1, "name": 6, "lit": 1}, {"u": 32, "side": -1, "name": 3, "awn": ["#7a2a22", "#c8b890"]}], "skip": "shops", "tone": 0.9}}
+  ]},
+  {"id": "bld.market.2.s1", "type": "block", "x0": -90, "x1": -57, "z0": -52, "z1": -50, "h": 12, "chunk": "market", "facades": [
+    {"id": "fac.market.2.s1", "face": "N", "u0": 0, "len": 15, "p": {"boards": 0.3, "brick": "dkbrick", "chimneys": 2, "detail": {"pipes": [7.2], "litUpper": 0.22}, "lit": 0.25, "pool": 0.5, "seed": 13, "shopfronts": [{"u": 3, "side": 1, "name": 3, "lit": 1}, {"u": 11, "side": -1, "name": 5}], "skip": "shops", "steps": false, "tone": 0.85}}
+  ]},
+  {"id": "bld.market.3.s2", "type": "block", "x0": -53, "x1": -34.5, "z0": -52, "z1": -50, "h": 12, "chunk": "market", "facades": [
+    {"id": "fac.market.3.s2", "face": "N", "u0": 0, "len": 18.5, "p": {"boards": 0.3, "brick": "brick", "chimneys": 2, "detail": {"pipes": [9.2], "litUpper": 0.22}, "lit": 0.22, "pool": 0.5, "seed": 14, "shopfronts": [{"u": 4, "side": 1, "name": 7, "lit": 1}, {"u": 12, "side": 1, "name": 4}], "skip": "shops", "steps": false, "tone": 0.8}}
+  ]},
+  {"id": "bld.market.4.w", "type": "block", "x0": -90, "x1": -72, "z0": -81, "z1": -52, "h": 13, "chunk": "market", "facades": [
+    {"id": "fac.market.4.w", "face": "E", "u0": 0, "len": 29, "p": {"boards": 0.4, "brick": "dkbrick", "chimneys": 3, "detail": {"pipes": [10.2, 17.8], "litUpper": 0.22}, "drift": [[14, 28, 0.3, 0.06, 0.12, 0.02]], "lit": 0.18, "seed": 12, "shopfronts": [{"u": 5, "side": 1, "name": 4, "awn": ["#4a2a3a", "#b8a888"]}, {"u": 13, "side": 1, "name": 1, "lit": 1}, {"u": 20, "side": 1, "name": 5, "awn": ["#8a6a2a", "#d8c8a0"], "lit": 1}, {"u": 26.6, "side": -1, "name": 7}], "skip": "shops", "tone": 0.8}}
+  ]}
+],
 "tutorial": {
-  "barrow": {"id": "tut.barrow", "x": -40, "z": -72, "ry": 0, "col": [-0.75, 0.75, -0.5, 0.5, 1.2]}
+  "barrow": {"col": [-0.75, 0.75, -0.5, 0.5, 1.2], "id": "tut.barrow", "ry": 0, "x": -40, "z": -72}
 },
 "npc": {
-  "tutStart": {"x": -30, "z": -79, "yaw": 135},
-  "drunkPost": {"x": -53, "z": -65, "h": 180},
-  "drunkWander": {"pts": [[-57, -66], [-49, -66], [-49, -61], [-57, -61]], "speed": 0.9, "pause": 2.4}
+  "drunkPost": {"h": 180, "x": -53, "z": -65},
+  "tutStart": {"x": -30, "yaw": 135, "z": -79}
+},
+"paths": {
+  "drunkWander": {"pause": 2.4, "pts": [[-57, -66], [-49, -66], [-49, -61], [-57, -61]], "speed": 0.9}
 }
 }

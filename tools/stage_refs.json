@@ -9,46 +9,6 @@
    "z1": 0.6
   },
   "FACES": {
-   "face.stn": {
-    "area": "station",
-    "chunk": "stn",
-    "ox": -36,
-    "oz": -81,
-    "nx": 0,
-    "nz": 1,
-    "len": 30,
-    "h": 11
-   },
-   "face.alleyN.e": {
-    "area": "alley",
-    "chunk": "alleyN",
-    "ox": -53,
-    "oz": -52,
-    "nx": -1,
-    "nz": 0,
-    "len": 22,
-    "h": 12.5
-   },
-   "face.alleyS.b1": {
-    "area": "alley",
-    "chunk": "alleyS",
-    "ox": -53,
-    "oz": -13,
-    "nx": 0,
-    "nz": 1,
-    "len": 18.5,
-    "h": 12.5
-   },
-   "face.road3.h2": {
-    "area": "road",
-    "chunk": "road3",
-    "ox": -34.5,
-    "oz": 13.5,
-    "nx": 1,
-    "nz": 0,
-    "len": 22,
-    "h": 10.6
-   },
    "face.lane.far": {
     "area": "lane",
     "ox": -23,
@@ -102,6 +62,48 @@
   },
   "LANE_ROAD_Z": -2.3,
   "LANE_Z": -4.6,
+  "LEGACY_FACES": {
+   "face.stn": {
+    "area": "station",
+    "chunk": "stn",
+    "ox": -36,
+    "oz": -81,
+    "nx": 0,
+    "nz": 1,
+    "len": 30,
+    "h": 11
+   },
+   "face.alleyN.e": {
+    "area": "alley",
+    "chunk": "alleyN",
+    "ox": -53,
+    "oz": -52,
+    "nx": -1,
+    "nz": 0,
+    "len": 22,
+    "h": 12.5
+   },
+   "face.alleyS.b1": {
+    "area": "alley",
+    "chunk": "alleyS",
+    "ox": -53,
+    "oz": -13,
+    "nx": 0,
+    "nz": 1,
+    "len": 18.5,
+    "h": 12.5
+   },
+   "face.road3.h2": {
+    "area": "road",
+    "chunk": "road3",
+    "ox": -34.5,
+    "oz": 13.5,
+    "nx": 1,
+    "nz": 0,
+    "len": 22,
+    "h": 10.6
+   }
+  },
   "OPENING_START": {
    "x": -24.95,
    "z": -2.3,
@@ -261,26 +263,6 @@
      "x": -55,
      "z": -49.2
     }
-   },
-   "faces": {
-    "face.alleyN.e": {
-     "ox": -53,
-     "oz": -52,
-     "nx": -1,
-     "nz": 0,
-     "len": 22,
-     "h": 12.5,
-     "chunk": "alleyN"
-    },
-    "face.alleyS.b1": {
-     "ox": -53,
-     "oz": -13,
-     "nx": 0,
-     "nz": 1,
-     "len": 18.5,
-     "h": 12.5,
-     "chunk": "alleyS"
-    }
    }
   },
   "road": {
@@ -315,17 +297,6 @@
      "x": -34.4,
      "z": 4
     }
-   },
-   "faces": {
-    "face.road3.h2": {
-     "ox": -34.5,
-     "oz": 13.5,
-     "nx": 1,
-     "nz": 0,
-     "len": 22,
-     "h": 10.6,
-     "chunk": "road3"
-    }
    }
   },
   "station": {
@@ -359,17 +330,6 @@
     "ref.back_door": {
      "x": -30,
      "z": -80.95
-    }
-   },
-   "faces": {
-    "face.stn": {
-     "ox": -36,
-     "oz": -81,
-     "nx": 0,
-     "nz": 1,
-     "len": 30,
-     "h": 11,
-     "chunk": "stn"
     }
    }
   }
@@ -2602,6 +2562,162 @@
      "b_bstop"
     ]
    ]
+  }
+ },
+ "structures": {
+  "types": [
+   "block"
+  ],
+  "facadeP": {
+   "brick": "brick",
+   "seed": 1,
+   "tone": 1,
+   "fh": 3.5,
+   "spacing": 2.4,
+   "lit": 0.15,
+   "boards": 0,
+   "chimneys": 0,
+   "wet": false,
+   "doorW": 1,
+   "driftY": null,
+   "doors": null,
+   "shops": null,
+   "shopfronts": null,
+   "skip": null,
+   "litList": null,
+   "wreaths": null,
+   "windows": null,
+   "bigDoors": null,
+   "detail": null,
+   "drift": null,
+   "pool": null,
+   "steps": null
+  },
+  "ints": [
+   "seed",
+   "chimneys"
+  ],
+  "bricks": [
+   "brick",
+   "dkbrick"
+  ],
+  "signCells": 16,
+  "fasciaRows": 10,
+  "faceNormal": {
+   "S": [
+    0,
+    1
+   ],
+   "E": [
+    1,
+    0
+   ],
+   "N": [
+    0,
+    -1
+   ],
+   "W": [
+    -1,
+    0
+   ]
+  }
+ },
+ "layouts": {
+  "fac.market.1.n": {
+   "storeys": 3,
+   "windows": 36,
+   "doors": 4,
+   "sha": "30a5ceacf35353c6"
+  },
+  "fac.market.2.s1": {
+   "storeys": 3,
+   "windows": 13,
+   "doors": 2,
+   "sha": "d7aa574f6e7a579c"
+  },
+  "fac.market.3.s2": {
+   "storeys": 3,
+   "windows": 17,
+   "doors": 2,
+   "sha": "1dd8f41b2dd48a69"
+  },
+  "fac.market.4.w": {
+   "storeys": 3,
+   "windows": 25,
+   "doors": 4,
+   "sha": "61db2668511b7396"
+  },
+  "fac.alleyN.1.w": {
+   "storeys": 3,
+   "windows": 23,
+   "doors": 1,
+   "sha": "0a0fb469faac5fe5"
+  },
+  "fac.alleyN.2.e": {
+   "storeys": 3,
+   "windows": 22,
+   "doors": 2,
+   "sha": "dfab00741b9584d7"
+  },
+  "fac.alleyS.1.w": {
+   "storeys": 3,
+   "windows": 21,
+   "doors": 1,
+   "sha": "57f7283ebb17ba78"
+  },
+  "fac.alleyS.2.e": {
+   "storeys": 3,
+   "windows": 17,
+   "doors": 1,
+   "sha": "0a1a7b5603cc0430"
+  },
+  "fac.alleyS.3.b1": {
+   "storeys": 3,
+   "windows": 17,
+   "doors": 1,
+   "sha": "5a8e1969e1a69c47"
+  },
+  "fac.alleyS.4.b2": {
+   "storeys": 3,
+   "windows": 23,
+   "doors": 1,
+   "sha": "a7f8a76776203d18"
+  },
+  "fac.road1.1.e": {
+   "storeys": 3,
+   "windows": 16,
+   "doors": 2,
+   "sha": "e6e5d0657bf15449"
+  },
+  "fac.road2.1.e": {
+   "storeys": 3,
+   "windows": 19,
+   "doors": 2,
+   "sha": "bbf3a5ebf4a90d44"
+  },
+  "fac.road3.1.h2": {
+   "storeys": 3,
+   "windows": 21,
+   "doors": 1,
+   "sha": "a9d2af8324d7ad1e"
+  },
+  "fac.roadEnd.1.sb": {
+   "storeys": 3,
+   "windows": 11,
+   "doors": 1,
+   "sha": "34dc4a0a1171a861"
+  },
+  "fac.roadEnd.2.se": {
+   "storeys": 3,
+   "windows": 14,
+   "doors": 1,
+   "sha": "7895c40142085c8e"
+  },
+  "fac.station.1.stn": {
+   "storeys": 2,
+   "windows": 15,
+   "doors": 1,
+   "sha": "912aa4e83ffd15ce"
   }
  }
 }

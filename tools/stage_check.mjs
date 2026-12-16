@@ -29,10 +29,12 @@ for (const [name, cfg] of Object.entries(registry)) {
     const order = J.furniture.map(f => f.id), legacy = order.filter(i => FUR_ORDER.includes(i)); if (legacy.join() !== FUR_ORDER.filter(i => order.includes(i)).join()) err(name, 'furniture is not in the legacy build order (the writer sorts it; re-export)');
     shaCheck(name, cfg, J); summary.push(`${name}: ${J.furniture.length} furniture, ${J.hides.length} hides, ${J.lights.length} lights`); continue;
   }
-  try { if (cfg.version === 1) deriveMarket(JSON.parse(JSON.stringify(J))); else deriveArea(JSON.parse(JSON.stringify(J)), rules[name] || {}); } catch (e) { err(name, 'derive: ' + e.message); }
+  try { if (name === 'market') deriveMarket(JSON.parse(JSON.stringify(J))); else deriveArea(JSON.parse(JSON.stringify(J)), rules[name] || {}); } catch (e) { err(name, 'derive: ' + e.message); }
   const walk = (it) => { if (!(it.type in TYPES)) err(name, 'unknown type ' + it.type + ' (' + (it.id || '') + ')'); (it.parts || []).forEach(walk); };
   (J.props || []).forEach(walk);
-  const all = [...(J.buildings || []), ...(J.props || []), ...(J.lamps || []), ...(J.strings || []), ...(J.decals || []), ...(J.ground || [])].map(x => x.id);
+  const all = [...(J.structures || []).flatMap(b => [b.id, ...(b.facades || []).map(f => f.id)]).map(id => ({ id })), ...(J.props || []), ...(J.lamps || []), ...(J.strings || []), ...(J.decals || []), ...(J.ground || [])].map(x => x.id);
+  if ((J.structures || []).length && !cfg.structures) err(name, 'structures in an area that does not take them (registry structures: true)');
+  if (cfg.structures && cfg.chunks) { const st = (J.structures || []); for (const b of st) if (!(b.chunk in cfg.chunks)) err(name, `${b.id}: chunk "${b.chunk}" is not a chunk of this area`); }
   if ((J.decals || []).length && !cfg.decals) err(name, 'decals in an area that does not take them (registry decals: true)');
   if ((J.ground || []).length && !cfg.ground) err(name, 'ground items in an area that does not take them (registry ground: true)');
   for (const g of J.ground || []) { if (g.chunk && cfg.chunks && !(g.chunk in cfg.chunks)) err(name, `${g.id}: chunk "${g.chunk}" is not a chunk of this area`); if (cfg.chunks && Object.keys(cfg.chunks).length > 1 && ['roadStrip', 'groundPlane', 'channel'].includes(g.type) && !g.chunk) err(name, `${g.id}: needs a chunk (this area has several)`); }
@@ -42,10 +44,10 @@ for (const [name, cfg] of Object.entries(registry)) {
   if (new Set(all).size !== all.length) err(name, 'duplicate ids');
   // lamp look (custom property `light`): every lamp and lantern carries one of the four states
   for (const l of [...(J.lamps || []), ...(J.props || []).filter(p => p.type === 'lantern')]) { const v = l.p && l.p.light; if (!LIGHT_STATES.includes(v)) err(name, `${l.id}: light must be one of ${LIGHT_STATES.join(' / ')} (is ${JSON.stringify(v)})`); }
-  if (cfg.version === 1) {
+  if (name === 'market') {
     if (J.tutorial.barrow.id !== 'tut.barrow') err(name, 'tut.barrow missing');
     if (J.tutorial.barrel) err(name, 'tut.barrel belongs to alley.json now');
-    if (!J.npc.tutStart || !J.npc.drunkPost || !(J.npc.drunkWander && J.npc.drunkWander.pts.length >= 2)) err(name, 'npc.tut_start / npc.drunk_post / path.drunk_wander missing');
+    if (!J.npc.tutStart || !J.npc.drunkPost || !(J.paths && J.paths.drunkWander && J.paths.drunkWander.pts.length >= 2)) err(name, 'npc.tut_start / npc.drunk_post / path.drunk_wander missing');
   } else {
     const camel = k => k.replace(/_([a-z0-9])/g, (m, c) => c.toUpperCase());   // tut_spot2 -> tutSpot2 (object names are snake_case, JSON keys camelCase)
     const has = { npc: k => J.npc && J.npc[camel(k)], path: k => J.paths && J.paths[camel(k)], anchor: k => J.anchors && J.anchors[camel(k)], tut: k => J.tutorial && J.tutorial[k] };

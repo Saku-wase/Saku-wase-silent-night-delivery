@@ -1,0 +1,1012 @@
+{
+ "station": [
+  {
+   "id": "bld.station.1.stn",
+   "type": "block",
+   "x0": -36,
+   "x1": -6,
+   "z0": -97,
+   "z1": -80.75,
+   "h": 11,
+   "chunk": "stn",
+   "facades": [
+    {
+     "id": "fac.station.1.stn",
+     "face": "S",
+     "u0": 0,
+     "len": 30,
+     "off": -0.25,
+     "p": {
+      "brick": "brick",
+      "fh": 5.2,
+      "seed": 3,
+      "spacing": 3,
+      "skip": "all",
+      "chimneys": 2,
+      "tone": 0.95,
+      "windows": [
+       [
+        13.2,
+        1,
+        1.3,
+        3.4,
+        1
+       ],
+       [
+        17,
+        1,
+        1.3,
+        3.4,
+        0
+       ],
+       [
+        20.8,
+        1,
+        1.3,
+        3.4,
+        1
+       ],
+       [
+        24.6,
+        1,
+        1.3,
+        3.4,
+        0
+       ],
+       [
+        28.2,
+        1,
+        1.3,
+        3.4,
+        1
+       ],
+       [
+        1.5,
+        6.2,
+        1,
+        2.2,
+        0
+       ],
+       [
+        4.5,
+        6.2,
+        1,
+        2.2,
+        0
+       ],
+       [
+        7.5,
+        6.2,
+        1,
+        2.2,
+        1
+       ],
+       [
+        10.5,
+        6.2,
+        1,
+        2.2,
+        1
+       ],
+       [
+        13.5,
+        6.2,
+        1,
+        2.2,
+        0
+       ],
+       [
+        16.5,
+        6.2,
+        1,
+        2.2,
+        1
+       ],
+       [
+        19.5,
+        6.2,
+        1,
+        2.2,
+        0
+       ],
+       [
+        22.5,
+        6.2,
+        1,
+        2.2,
+        1
+       ],
+       [
+        25.5,
+        6.2,
+        1,
+        2.2,
+        0
+       ],
+       [
+        28.5,
+        6.2,
+        1,
+        2.2,
+        0
+       ]
+      ],
+      "bigDoors": [
+       {
+        "u": 6,
+        "w": 1.9,
+        "h": 2.8,
+        "hex": "#3a2418",
+        "lit": 1,
+        "glass": 1
+       }
+      ],
+      "drift": [
+       [
+        15,
+        30,
+        0.3,
+        0.06,
+        0,
+        -0.02
+       ]
+      ]
+     }
+    }
+   ]
+  }
+ ],
+ "market": [
+  {
+   "id": "bld.market.1.n",
+   "type": "block",
+   "x0": -90,
+   "x1": -34.5,
+   "z0": -97,
+   "z1": -81,
+   "h": 12.5,
+   "chunk": "market",
+   "facades": [
+    {
+     "id": "fac.market.1.n",
+     "face": "S",
+     "u0": 18,
+     "len": 36,
+     "p": {
+      "boards": 0.35,
+      "brick": "dkbrick",
+      "chimneys": 3,
+      "driftY": 0,
+      "lit": 0.22,
+      "seed": 11,
+      "tone": 0.9,
+      "skip": "shops",
+      "shopfronts": [
+       {
+        "u": 8,
+        "side": 1,
+        "name": 0,
+        "awn": [
+         "#2a5a3a",
+         "#c8c0a0"
+        ],
+        "lit": 1
+       },
+       {
+        "u": 16,
+        "side": 1,
+        "name": 2,
+        "lit": 1
+       },
+       {
+        "u": 24,
+        "side": 1,
+        "name": 6,
+        "lit": 1
+       },
+       {
+        "u": 32,
+        "side": -1,
+        "name": 3,
+        "awn": [
+         "#7a2a22",
+         "#c8b890"
+        ]
+       }
+      ],
+      "detail": {
+       "pipes": [
+        12.5,
+        21.5,
+        28.2
+       ],
+       "litUpper": 0.22
+      },
+      "drift": [
+       [
+        18,
+        36,
+        0.3,
+        0.06,
+        0.12,
+        0.02
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "bld.market.2.s1",
+   "type": "block",
+   "x0": -90,
+   "x1": -57,
+   "z0": -52,
+   "z1": -50,
+   "h": 12,
+   "chunk": "market",
+   "facades": [
+    {
+     "id": "fac.market.2.s1",
+     "face": "N",
+     "u0": 0,
+     "len": 15,
+     "p": {
+      "boards": 0.3,
+      "brick": "dkbrick",
+      "chimneys": 2,
+      "lit": 0.25,
+      "seed": 13,
+      "tone": 0.85,
+      "skip": "shops",
+      "shopfronts": [
+       {
+        "u": 3,
+        "side": 1,
+        "name": 3,
+        "lit": 1
+       },
+       {
+        "u": 11,
+        "side": -1,
+        "name": 5
+       }
+      ],
+      "detail": {
+       "pipes": [
+        7.2
+       ],
+       "litUpper": 0.22
+      },
+      "pool": 0.5,
+      "steps": false
+     }
+    }
+   ]
+  },
+  {
+   "id": "bld.market.3.s2",
+   "type": "block",
+   "x0": -53,
+   "x1": -34.5,
+   "z0": -52,
+   "z1": -50,
+   "h": 12,
+   "chunk": "market",
+   "facades": [
+    {
+     "id": "fac.market.3.s2",
+     "face": "N",
+     "u0": 0,
+     "len": 18.5,
+     "p": {
+      "boards": 0.3,
+      "brick": "brick",
+      "chimneys": 2,
+      "lit": 0.22,
+      "seed": 14,
+      "tone": 0.8,
+      "skip": "shops",
+      "shopfronts": [
+       {
+        "u": 4,
+        "side": 1,
+        "name": 7,
+        "lit": 1
+       },
+       {
+        "u": 12,
+        "side": 1,
+        "name": 4
+       }
+      ],
+      "detail": {
+       "pipes": [
+        9.2
+       ],
+       "litUpper": 0.22
+      },
+      "pool": 0.5,
+      "steps": false
+     }
+    }
+   ]
+  },
+  {
+   "id": "bld.market.4.w",
+   "type": "block",
+   "x0": -90,
+   "x1": -72,
+   "z0": -81,
+   "z1": -52,
+   "h": 13,
+   "chunk": "market",
+   "facades": [
+    {
+     "id": "fac.market.4.w",
+     "face": "E",
+     "u0": 0,
+     "len": 29,
+     "p": {
+      "boards": 0.4,
+      "brick": "dkbrick",
+      "chimneys": 3,
+      "lit": 0.18,
+      "seed": 12,
+      "tone": 0.8,
+      "skip": "shops",
+      "shopfronts": [
+       {
+        "u": 5,
+        "side": 1,
+        "name": 4,
+        "awn": [
+         "#4a2a3a",
+         "#b8a888"
+        ]
+       },
+       {
+        "u": 13,
+        "side": 1,
+        "name": 1,
+        "lit": 1
+       },
+       {
+        "u": 20,
+        "side": 1,
+        "name": 5,
+        "awn": [
+         "#8a6a2a",
+         "#d8c8a0"
+        ],
+        "lit": 1
+       },
+       {
+        "u": 26.6,
+        "side": -1,
+        "name": 7
+       }
+      ],
+      "detail": {
+       "pipes": [
+        10.2,
+        17.8
+       ],
+       "litUpper": 0.22
+      },
+      "drift": [
+       [
+        14,
+        28,
+        0.3,
+        0.06,
+        0.12,
+        0.02
+       ]
+      ]
+     }
+    }
+   ]
+  }
+ ],
+ "alley": [
+  {
+   "id": "bld.alleyN.1.w",
+   "type": "block",
+   "x0": -90,
+   "x1": -57,
+   "z0": -52,
+   "z1": -29,
+   "h": 13,
+   "chunk": "alleyN",
+   "facades": [
+    {
+     "id": "fac.alleyN.1.w",
+     "face": "E",
+     "u0": 1,
+     "len": 22,
+     "p": {
+      "brick": "dkbrick",
+      "wet": true,
+      "spacing": 2.6,
+      "seed": 21,
+      "tone": 0.7,
+      "doors": [
+       [
+        15,
+        "#2a1c14",
+        0
+       ]
+      ],
+      "lit": 0.16,
+      "boards": 0.5,
+      "chimneys": 2,
+      "shops": [
+       [
+        15,
+        1.9,
+        10,
+        "#000000",
+        "#000000",
+        false
+       ]
+      ],
+      "detail": {
+       "pipes": [
+        7.5
+       ],
+       "litUpper": 0.26
+      },
+      "drift": [
+       [
+        11,
+        22,
+        0.25,
+        0.05,
+        0,
+        0.03
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "bld.alleyN.2.e",
+   "type": "block",
+   "x0": -53,
+   "x1": -34.5,
+   "z0": -52,
+   "z1": -29,
+   "h": 12.5,
+   "chunk": "alleyN",
+   "facades": [
+    {
+     "id": "fac.alleyN.2.e",
+     "face": "W",
+     "u0": 0,
+     "len": 22,
+     "p": {
+      "brick": "dkbrick",
+      "wet": true,
+      "spacing": 2.6,
+      "seed": 22,
+      "tone": 0.75,
+      "doors": [
+       [
+        5,
+        "#1a1a18",
+        0
+       ],
+       [
+        16,
+        "#2a1c14",
+        0
+       ]
+      ],
+      "lit": 0.18,
+      "boards": 0.4,
+      "chimneys": 2,
+      "shops": [
+       [
+        16,
+        1.9,
+        7,
+        "#000000",
+        "#000000",
+        false
+       ]
+      ],
+      "detail": {
+       "pipes": [
+        10.5
+       ],
+       "litUpper": 0.26
+      },
+      "drift": [
+       [
+        11,
+        22,
+        0.25,
+        0.05,
+        0,
+        0.03
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "bld.alleyS.1.w",
+   "type": "block",
+   "x0": -90,
+   "x1": -57,
+   "z0": -30,
+   "z1": -8.4,
+   "h": 13,
+   "chunk": "alleyS",
+   "facades": [
+    {
+     "id": "fac.alleyS.1.w",
+     "face": "E",
+     "u0": 0.6,
+     "len": 21,
+     "p": {
+      "brick": "dkbrick",
+      "wet": true,
+      "spacing": 2.6,
+      "seed": 23,
+      "tone": 0.7,
+      "doors": [
+       [
+        6,
+        "#2a1c14",
+        0
+       ]
+      ],
+      "lit": 0.12,
+      "boards": 0.6,
+      "chimneys": 2,
+      "detail": {
+       "pipes": [
+        10.5,
+        16.5
+       ],
+       "litUpper": 0.24
+      },
+      "drift": [
+       [
+        11,
+        18,
+        0.25,
+        0.05,
+        0,
+        0.03
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "bld.alleyS.2.e",
+   "type": "block",
+   "x0": -53,
+   "x1": -34.5,
+   "z0": -30,
+   "z1": -13,
+   "h": 12.5,
+   "chunk": "alleyS",
+   "facades": [
+    {
+     "id": "fac.alleyS.2.e",
+     "face": "W",
+     "u0": 0,
+     "len": 17,
+     "p": {
+      "brick": "dkbrick",
+      "wet": true,
+      "spacing": 2.6,
+      "seed": 24,
+      "tone": 0.75,
+      "doors": [
+       [
+        8,
+        "#1a1a18",
+        0
+       ]
+      ],
+      "lit": 0.14,
+      "boards": 0.5,
+      "chimneys": 1,
+      "detail": {
+       "pipes": [
+        4.6
+       ],
+       "litUpper": 0.24
+      },
+      "drift": [
+       [
+        8,
+        18,
+        0.25,
+        0.05,
+        0,
+        0.03
+       ]
+      ]
+     }
+    },
+    {
+     "id": "fac.alleyS.3.b1",
+     "face": "S",
+     "u0": 0,
+     "len": 18.5,
+     "p": {
+      "brick": "dkbrick",
+      "wet": true,
+      "spacing": 2.6,
+      "seed": 25,
+      "tone": 0.8,
+      "doors": [
+       [
+        11,
+        "#2a1c14",
+        0
+       ]
+      ],
+      "lit": 0.18,
+      "boards": 0.4,
+      "detail": {
+       "pipes": [
+        7
+       ],
+       "litUpper": 0.24
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "bld.alleyS.3.s",
+   "type": "block",
+   "x0": -57,
+   "x1": -34.5,
+   "z0": -9.4,
+   "z1": -8.4,
+   "h": 12.5,
+   "chunk": "alleyS",
+   "facades": [
+    {
+     "id": "fac.alleyS.4.b2",
+     "face": "N",
+     "u0": 0,
+     "len": 22.5,
+     "off": -0.4,
+     "p": {
+      "brick": "dkbrick",
+      "wet": true,
+      "spacing": 2.6,
+      "seed": 26,
+      "tone": 0.75,
+      "doors": [
+       [
+        16,
+        "#1a1a18",
+        0
+       ]
+      ],
+      "lit": 0.2,
+      "boards": 0.4,
+      "detail": {
+       "pipes": [
+        9,
+        20
+       ],
+       "litUpper": 0.24
+      }
+     }
+    }
+   ]
+  }
+ ],
+ "road": [
+  {
+   "id": "bld.road1.1.e",
+   "type": "block",
+   "x0": -53,
+   "x1": -34.5,
+   "z0": -52,
+   "z1": -33,
+   "h": 12,
+   "chunk": "road1",
+   "facades": [
+    {
+     "id": "fac.road1.1.e",
+     "face": "E",
+     "u0": 0,
+     "len": 19,
+     "p": {
+      "brick": "brick",
+      "seed": 31,
+      "tone": 0.8,
+      "doors": [
+       [
+        7,
+        "#1c2a22",
+        0
+       ],
+       [
+        14.5,
+        "#3a1416",
+        1
+       ]
+      ],
+      "lit": 0.25,
+      "boards": 0.25,
+      "chimneys": 2,
+      "spacing": 2.6,
+      "shops": [
+       [
+        7,
+        3,
+        2,
+        "#7a2a22",
+        "#c8b890"
+       ],
+       [
+        14.5,
+        3,
+        11,
+        "#2a4a2a",
+        "#c8c0a0"
+       ],
+       [
+        2.5,
+        2.6,
+        8,
+        "#8a6a2a",
+        "#d8c8a0",
+        false
+       ]
+      ],
+      "drift": [
+       [
+        9.5,
+        19,
+        0.3,
+        0.06,
+        0.12,
+        0.05
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "bld.road2.1.e",
+   "type": "block",
+   "x0": -53,
+   "x1": -34.5,
+   "z0": -33,
+   "z1": -13,
+   "h": 12,
+   "chunk": "road2",
+   "facades": [
+    {
+     "id": "fac.road2.1.e",
+     "face": "E",
+     "u0": 0,
+     "len": 20,
+     "p": {
+      "brick": "brick",
+      "seed": 32,
+      "tone": 0.85,
+      "doors": [
+       [
+        6.5,
+        "#2a1c14",
+        0
+       ],
+       [
+        13.5,
+        "#1a1a18",
+        0
+       ]
+      ],
+      "lit": 0.28,
+      "boards": 0.2,
+      "chimneys": 2,
+      "spacing": 2.6,
+      "shops": [
+       [
+        6.5,
+        3,
+        6,
+        "#20405a",
+        "#c8c0a0"
+       ],
+       [
+        13.5,
+        3,
+        4,
+        "#4a2a3a",
+        "#b8a888"
+       ],
+       [
+        19,
+        2.4,
+        3,
+        "#2a5a3a",
+        "#c8c0a0",
+        false
+       ]
+      ],
+      "drift": [
+       [
+        10,
+        20,
+        0.3,
+        0.06,
+        0.12,
+        0.05
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "bld.road3.1.h2",
+   "type": "block",
+   "x0": -46.5,
+   "x1": -34.5,
+   "z0": -8.5,
+   "z1": 13.5,
+   "h": 10.6,
+   "chunk": "road3",
+   "facades": [
+    {
+     "id": "fac.road3.1.h2",
+     "face": "E",
+     "u0": 0,
+     "len": 22,
+     "p": {
+      "brick": "brick",
+      "seed": 41,
+      "tone": 1,
+      "fh": 3.4,
+      "doors": [
+       [
+        9.5,
+        "#1d2a22",
+        1
+       ]
+      ],
+      "doorW": 1.1,
+      "spacing": 2.8,
+      "litList": [
+       [
+        1,
+        1
+       ],
+       [
+        1,
+        5
+       ],
+       [
+        0,
+        2
+       ]
+      ],
+      "wreaths": [
+       [
+        9.5,
+        1.95
+       ]
+      ],
+      "chimneys": 3,
+      "driftY": 0.12,
+      "drift": [
+       [
+        11,
+        22,
+        0.3,
+        0.06,
+        0.12,
+        0.05
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "bld.roadEnd.1.sb",
+   "type": "block",
+   "x0": -46.5,
+   "x1": -34.5,
+   "z0": 13.5,
+   "z1": 26,
+   "h": 11,
+   "chunk": "roadEnd",
+   "facades": [
+    {
+     "id": "fac.roadEnd.1.sb",
+     "face": "E",
+     "u0": 1,
+     "len": 11.5,
+     "p": {
+      "brick": "brick",
+      "seed": 42,
+      "tone": 0.85,
+      "doors": [
+       [
+        5.5,
+        "#2a1c14",
+        0
+       ]
+      ],
+      "lit": 0.3,
+      "boards": 0.2,
+      "chimneys": 2,
+      "shops": [
+       [
+        5.5,
+        3,
+        9,
+        "#20405a",
+        "#c8c0a0"
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "bld.roadEnd.2.se",
+   "type": "block",
+   "x0": -35,
+   "x1": -16.8,
+   "z0": 25,
+   "z1": 29,
+   "h": 11,
+   "chunk": "roadEnd",
+   "facades": [
+    {
+     "id": "fac.roadEnd.2.se",
+     "face": "N",
+     "u0": 4.5,
+     "len": 13.2,
+     "p": {
+      "brick": "dkbrick",
+      "seed": 43,
+      "tone": 0.8,
+      "doors": [
+       [
+        6.6,
+        "#1a1a18",
+        0
+       ]
+      ],
+      "lit": 0.2,
+      "boards": 0.3
+     }
+    }
+   ]
+  },
+  {
+   "id": "bld.roadEnd.3.v",
+   "type": "block",
+   "x0": -21.4,
+   "x1": -16.8,
+   "z0": 10,
+   "z1": 29,
+   "h": 6.4,
+   "chunk": "roadEnd",
+   "facades": []
+  }
+ ]
+}

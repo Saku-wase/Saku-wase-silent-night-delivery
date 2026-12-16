@@ -17,6 +17,7 @@ from stage_proxy import proxy_mesh
 import stage_json
 import stage_decals
 import stage_ground
+import stage_struct
 
 ROOT = os.path.abspath(os.path.join(HERE, '..'))
 GUI = not bpy.app.background
@@ -63,7 +64,11 @@ def strip_preview():
         bpy.data.meshes.remove(me)
 
 
-def refresh_proxies():
+def struct_types():
+    return ('block', 'facade', 'draw')
+
+
+def refresh_proxies(name=None):
     """rebuild the proxy mesh of every prop so size params (w, s, h, r, col) show the real size"""
     for o in bpy.data.objects:
         t = o.get('type')
@@ -76,6 +81,8 @@ def refresh_proxies():
         o.data = proxy_mesh(t, p, col=col, unique=o.name if t == 'cluster' else None)
     stage_decals.refresh_decal_proxies(decal_objects())
     stage_ground.refresh_ground_proxies(ground_objects())
+    for m in stage_struct.refresh(name, REG.get(name or '', {}), None):
+        err(m)   # the walls follow their block, the elevation drawing follows the parameters (decals on a wall are its children)
 
 
 def val(o, k, default):
@@ -227,8 +234,8 @@ def export():
     for n in REQUIRED:
         if n not in names:
             err('required object missing: ' + n)
-    J = {'version': 1, 'area': 'market', 'source': {'blend': 'stage/market.blend', 'sha256': ''}, 'bounds': {'x0': -72, 'x1': -34.5, 'z0': -81, 'z1': -52},
-         'buildings': [], 'props': [], 'lamps': [], 'strings': [], 'tutorial': {}, 'npc': {}}
+    J = {'version': REG['market'].get('version', 3), 'area': 'market', 'source': {'blend': 'stage/market.blend', 'sha256': ''}, 'bounds': {'x0': -72, 'x1': -34.5, 'z0': -81, 'z1': -52},
+         'props': [], 'lamps': [], 'strings': [], 'tutorial': {}, 'npc': {}, 'paths': {}, 'anchors': {}}
     # only objects under the market collection (not 9x)
     def in_market(o):
         for c in o.users_collection:
@@ -242,14 +249,14 @@ def export():
         if t is None:
             warn('%s: no type property, ignored' % o.name)
             continue
-        if t in stage_ground.type_names():
-            continue   # ground items (05_ground) are exported below
+        if t in stage_ground.type_names() or t in struct_types():
+            continue   # ground items (05_ground) and the buildings (10_buildings) are exported below
         if t not in TYPES:
             err('%s: unknown type "%s"' % (o.name, t)); continue
         if o.parent is not None and o.parent.get('type') == 'cluster':
             continue
         if t == 'building':
-            J['buildings'].append(building_of(o))
+            err('%s: the old `building` type was replaced by `block` + `facade` (version 3); run tools/stage_struct_add.py' % o.name)
         elif t == 'lamp':
             check_keys(o, t); x, y, z, ry = pose(o)
             J['lamps'].append({'id': o.name, 'x': x, 'z': z, 'p': params_of(o, t)})
@@ -262,7 +269,7 @@ def export():
             check_keys(o, t); pts = curve_pts(o)
             if len(pts) < 2:
                 err('%s: the path needs at least 2 points' % o.name)
-            J['npc']['drunkWander'] = {'pts': [[p[0], p[2]] for p in pts], 'speed': val(o, 'speed', 0.9), 'pause': val(o, 'pause', 2.4)}
+            J['paths']['drunkWander'] = {'pts': [[p[0], p[2]] for p in pts], 'speed': val(o, 'speed', 0.9), 'pause': val(o, 'pause', 2.4)}
         elif t == 'npcStart':
             x, y, z, ry = pose(o, 'npc'); J['npc']['tutStart'] = {'x': x, 'z': z, 'yaw': ry + 180}
         elif t == 'npcPost':
@@ -282,9 +289,12 @@ def export():
     for n, key in (('tut.barrow', 'barrow'),):
         if key not in J['tutorial'] and n in names:
             err('%s has the wrong type' % n)
-    for k in ('tutStart', 'drunkPost', 'drunkWander'):
+    J['structures'] = stage_struct.export_structs('market', REG['market'], [o for o in objs if in_market(o)], err, warn)
+    for k in ('tutStart', 'drunkPost'):
         if k not in J['npc']:
-            J['npc'][k] = {'x': 0, 'z': 0, 'yaw': 0, 'h': 0, 'pts': [], 'speed': 0, 'pause': 0}
+            J['npc'][k] = {'x': 0, 'z': 0, 'yaw': 0, 'h': 0}
+    if 'drunkWander' not in J['paths']:
+        J['paths']['drunkWander'] = {'pts': [], 'speed': 0, 'pause': 0}
     lint(J)
     return J
 
@@ -313,14 +323,15 @@ def lint(J):
         xs = [it['x'] + lx * cs + lz * sn for lx in c[:2] for lz in c[2:4]]; zs = [it['z'] - lx * sn + lz * cs for lx in c[:2] for lz in c[2:4]]
         return {'x0': min(xs), 'x1': max(xs), 'z0': min(zs), 'z1': max(zs)}
     boxes = [(it['id'], box(it)) for it in J['props'] if box(it)]
-    for b in J['buildings']:
-        boxes.append((b['id'], {'x0': b['x0'], 'x1': b['x1'], 'z0': b['z0'], 'z1': b['z1']}))
+    for b in J['structures']:
+        if b.get('col') is not False:
+            boxes.append((b['id'], {'x0': b['x0'], 'x1': b['x1'], 'z0': b['z0'], 'z1': b['z1']}))
     ts = J['npc'].get('tutStart')
     if ts:
         for n, k in boxes:
             if inside(k, ts['x'], ts['z']):
                 err('npc.tut_start lies inside the collider of %s' % n)
-    dw = J['npc'].get('drunkWander', {}).get('pts', [])
+    dw = J['paths'].get('drunkWander', {}).get('pts', [])
     for i in range(len(dw)):
         a, b = dw[i], dw[(i + 1) % len(dw)]
         for n, k in boxes:
@@ -335,8 +346,8 @@ def lint(J):
             continue
         for e in (it['a'], it['b']):
             near = [abs(e[0] - p['x']) + abs(e[2] - p['z']) for p in J['props'] if p['type'] == 'post']
-            wall = [min(abs(e[0] - b[k]) for k in ('x0', 'x1')) if b['z0'] - 0.5 < e[2] < b['z1'] + 0.5 else 99 for b in J['buildings']] + \
-                   [min(abs(e[2] - b[k]) for k in ('z0', 'z1')) if b['x0'] - 0.5 < e[0] < b['x1'] + 0.5 else 99 for b in J['buildings']]
+            wall = [min(abs(e[0] - b[k]) for k in ('x0', 'x1')) if b['z0'] - 0.5 < e[2] < b['z1'] + 0.5 else 99 for b in J['structures']] + \
+                   [min(abs(e[2] - b[k]) for k in ('z0', 'z1')) if b['x0'] - 0.5 < e[0] < b['x1'] + 0.5 else 99 for b in J['structures']]
             if min(near + wall + [99]) > 0.5:
                 warn('%s: an end at (%.2f, %.2f) is more than 0.5 m from any post or wall' % (it['id'], e[0], e[2]))
 
@@ -418,8 +429,8 @@ def export_v2(name, cfg):
             warn('%s: no type property, ignored' % o.name); continue
         if o.parent is not None and o.parent.get('type') == 'cluster':
             continue   # a part of a cluster (read with its parent)
-        if t in stage_decals.type_names() or t in stage_ground.type_names():
-            continue   # decals (15_decals) and ground items (05_ground / 06_roads) are exported below
+        if t in stage_decals.type_names() or t in stage_ground.type_names() or t in struct_types():
+            continue   # decals (15_decals), ground items (05_ground / 06_roads) and buildings (10_buildings) are exported below
         if t not in allowed:
             err('%s: type "%s" is not allowed in %s (allowed: %s)' % (o.name, t, name, ', '.join(sorted(allowed)))); continue
         if t in PROPS:
@@ -482,8 +493,10 @@ def export_v2(name, cfg):
             check_keys(o, t); x, y, z, ry = pose(o, 'npc'); J['anchors']['stash'] = {'x': x, 'z': z}
         else:
             err('%s: no exporter for type %s' % (o.name, t))
+    if cfg.get('structures'):
+        J['structures'] = stage_struct.export_structs(name, cfg, [o for o in objs if not any(c.name.startswith('9') for c in o.users_collection)], err, warn)
     if cfg.get('decals'):
-        J['decals'] = stage_decals.export_decals(name, [o for o in decal_objects() if not any(c.name.startswith('9') for c in o.users_collection)], err, warn)
+        J['decals'] = stage_decals.export_decals(name, [o for o in decal_objects() if not any(c.name.startswith('9') for c in o.users_collection)], err, warn, stage_struct.face_frames(name, cfg))
     if cfg.get('ground'):
         J['ground'] = stage_ground.export_ground(name, cfg, ground_objects(), err, warn)
     for k, v in (cfg.get('minCount') or {}).items():
@@ -508,14 +521,14 @@ def run_area(name, blend, out):
     need_open(blend)
     if A["--save"] or (GUI and not A["--check"]):
         strip_preview()
-        refresh_proxies()
-        bpy.ops.wm.save_mainfile(compress=(cfg.get('kit') == 'house'))
+        refresh_proxies(name)
+        bpy.ops.wm.save_mainfile(compress=bool(cfg.get('kit') == 'house' or cfg.get('compress')))   # compressed: small, deterministic files (the elevation drawings add geometry)
     path = bpy.data.filepath if GUI else blend
     if cfg.get('kit') == 'house':
         import stage_house
         J = stage_house.export_house(name, cfg, err, warn)
     else:
-        J = export_v2(name, cfg) if cfg.get('version', 1) >= 2 else export()
+        J = export() if name == 'market' else export_v2(name, cfg)   # the market file has its own props (stalls, festoons, the drunk's path) and exports as version 3 since phase 4a
     for w in WARN:
         print('stage_export WARNING [%s]:' % name, w)
     if ERR:
@@ -526,6 +539,12 @@ def run_area(name, blend, out):
         return True
     J['source']['sha256'] = sha256(path)
     text = stage_json.dumps(J)
+    if A['--check'] and J.get('structures'):   # parity: the python layout of every facade equals the node layout of the committed data (tools/stage_refs.json layouts)
+        want = refs().get('layouts', {})
+        for fid, L in stage_struct.layouts_of(J['structures']).items():
+            if want.get(fid) != L:
+                print('stage_export ERROR [%s]: layout parity: %s python %s != node %s (tools/stage_struct.py facade_layout vs src/structrules.js facadeLayout)' % (name, fid, L, want.get(fid)))
+                return True
     if A['--check']:
         old = open(out).read() if os.path.exists(out) else ''
         if old != text:

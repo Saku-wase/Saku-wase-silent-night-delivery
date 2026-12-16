@@ -15,7 +15,7 @@ const CZ0 = -54.8, CZ1 = -54.0;
 const legacyCovers = [['k1', 'stall', -38.0, -35.6, 1.05], ['k2', 'crates', -39.6, -38.0, 1.1], ['k3', 'stall', -42.0, -39.6, 1.05], ['k4', 'cart', -43.6, -42.0, 1.2], ['k5', 'stall', -46.0, -43.6, 1.05], ['k6', 'stall', -49.4, -47.0, 1.05],
   ['k7', 'crates', -51.0, -49.4, 1.1], ['k8', 'stall', -53.4, -51.0, 1.05], ['k9', 'crates', -55.0, -53.4, 1.1], ['k10', 'stall', -57.4, -55.0, 1.05]];
 const legacyBldg = [S(-90, -97, -34.5, -81, 30), S(-90, -81, -72, -52, 30), S(-90, -52, -57, -50, 30), S(-53, -52, -34.5, -50, 30)];
-const frames = { 'bldg.N': [-72, -81, 0, 1, 36], 'bldg.W': [-72, -52, 1, 0, 29], 'bldg.S1': [-57, -52, 0, -1, 15], 'bldg.S2': [-34.5, -52, 0, -1, 18.5] };
+const frames = { 'fac.market.1.n': [-72, -81, 0, 1, 36], 'fac.market.4.w': [-72, -52, 1, 0, 29], 'fac.market.2.s1': [-57, -52, 0, -1, 15], 'fac.market.3.s2': [-34.5, -52, 0, -1, 18.5] };
 const sameBox = (a, b, m) => { for (const k of ['x0', 'x1', 'z0', 'z1', 'y1']) near(a[k], b[k], m + '.' + k); };
 const findBox = (list, b) => list.find(k => ['x0', 'x1', 'z0', 'z1', 'y1'].every(q => Math.abs(k[q] - b[q]) < T));
 
@@ -29,8 +29,8 @@ legacyCovers.forEach(([id, kind, x0, x1, h], i) => { const c = M.covers.find(v =
 ok(M.covers.length === 10, 'covers length');
 ['k1', 'k2', 'k3', 'k4', 'k5', 'k6', 'k7', 'k8', 'k9', 'k10'].forEach((id, i) => ok(M.covers[i] && M.covers[i].id === id || M.covers.some(c => c.id === id), 'cover order ' + id));
 // buildings
-legacyBldg.forEach((b, i) => sameBox(M.buildings.find(x => x.collider.x0 === b.x0 && x.collider.z0 === b.z0).collider, b, 'bldg' + i));
-for (const [id, [ox, oz, nx, nz, len]] of Object.entries(frames)) { const b = M.buildings.find(x => x.id === id); ok(b, id); near(b.ox, ox, id + '.ox'); near(b.oz, oz, id + '.oz'); near(b.nx, nx, id + '.nx'); near(b.nz, nz, id + '.nz'); near(b.len, len, id + '.len'); }
+legacyBldg.forEach((b, i) => sameBox(M.structs.blocks.find(x => x.collider.x0 === b.x0 && x.collider.z0 === b.z0).collider, b, 'bldg' + i));
+for (const [id, [ox, oz, nx, nz, len]] of Object.entries(frames)) { const b = M.structs.byId(id); ok(b, id); near(b.frame.ox, ox, id + '.ox'); near(b.frame.oz, oz, id + '.oz'); near(b.frame.nx, nx, id + '.nx'); near(b.frame.nz, nz, id + '.nz'); near(b.len, len, id + '.len'); }
 // lamps
 [[-38.2, -66.5], [-67, -75], [-52.6, -53.4], [-60, -68]].forEach(([x, z], i) => { const k = M.lampColliders[i]; sameBox(k, S(x - 0.12, z - 0.12, x + 0.12, z + 0.12, 3), 'lamp' + i); });
 ok(M.lamps.length === 4 && M.lamps[3].p.lit === false, 'lamps');
@@ -125,13 +125,13 @@ ok(M.strings.filter(s => s.type === 'festoon').length === 4 && M.strings.filter(
 // ---- decals (phase 1): the poses equal the legacy world positions of main 6ed816f, a decal follows its wall, the enums are the atlases
 {
   const { decalPose, decalPoseOn, checkDecal, faceOf, facePt } = await import('../src/structrules.js');
-  const D = (n) => deriveArea(JSON.parse(fs.readFileSync(new URL(`../src/stage/${n}.json`, import.meta.url))), {}).decals;
+  const FS = {}; const D = (n) => { const d = deriveArea(JSON.parse(fs.readFileSync(new URL(`../src/stage/${n}.json`, import.meta.url))), {}); Object.assign(FS, d.structs.faces); return d.decals; };
   const st = D('station'), al = D('alley'), rd = D('road'), ln = D('lane');
   ok(st.list.length === 3 && al.list.length === 2 && rd.list.length === 2 && ln.list.length === 37, 'decal counts 3 / 2 / 2 / 37');
   const at = (A, id) => A.list.find(d => d.id === id);
   // legacy: stage.js 132 signAt(F, 6, ...) d 0.12 on Frame(-36, -81, 0, 1): x -30, z -80.88; lamp (lx, 3.1, lz) = FB1.pt(0.5, 0.55) = (-52.5, -12.45)
   const P1 = at(st, 'dcl.station.sign').pose; near(P1.x, -30, 'sign.x'); near(P1.z, -80.88, 'sign.z'); near(P1.y, 4.2, 'sign.v');
-  const L2 = at(al, 'dcl.alley.bend'), [lx, lz] = facePt(faceOf(L2.host), L2.u, 0.55); near(lx, -52.5, 'lamp.x'); near(lz, -12.45, 'lamp.z'); near(L2.v + 0.1, 3.1, 'lamp light y');   // the light point sits 0.55 m off the wall
+  const L2 = at(al, 'dcl.alley.bend'), [lx, lz] = facePt(faceOf(L2.host, FS), L2.u, 0.55); near(lx, -52.5, 'lamp.x'); near(lz, -12.45, 'lamp.z'); near(L2.v + 0.1, 3.1, 'lamp light y');   // the light point sits 0.55 m off the wall
   const P3 = at(rd, 'dcl.road.plate9').pose; near(P3.x, -34.5 + 0.12, 'plate9.x'); near(P3.z, 13.5 - 10.7, 'plate9.z'); near(P3.ry, Math.PI / 2, 'plate9 facing');
   const P4 = at(ln, 'dcl.lane.plate28').pose; near(P4.x, 5.5, 'plate28.x'); near(P4.z, -0.345, 'plate28.z'); near(P4.y, 2.45, 'plate28.y'); near(Math.abs(P4.ry), Math.PI, 'plate28 faces -z');
   const n8 = at(ln, 'dcl.lane.n08').pose; near(n8.x, -3 * 5.5 + 2.2, 'terrace notice x'); near(n8.z, -0.426, 'terrace notice z');
@@ -140,14 +140,14 @@ ok(M.strings.filter(s => s.type === 'festoon').length === 4 && M.strings.filter(
   const first = ln.byType('billTorn')[0].pose; near(first.x, -19.9 + 0, 'tb01.x'); near(first.z, -4.575, 'tb01.z (z + 0.005)'); near(ln.byType('billTorn')[5].pose.z, -0.433, 'tb06.z (terrace, facing -z)');
   ok(ln.byType('billTorn').map(d => d.id).join() === Array.from({ length: 22 }, (_, i) => 'dcl.lane.tb' + String(i + 1).padStart(2, '0')).join(), 'torn bills stay in the legacy order (their tilt is drawn in that order)');
   // follows the wall: the same decal on a face shifted by (+3, -2) is shifted by (+3, -2); turned a quarter, it stays on the face
-  const s = at(st, 'dcl.station.sign'), f0 = faceOf(s.host), f1 = { ...f0, ox: f0.ox + 3, oz: f0.oz - 2 };
+  const s = at(st, 'dcl.station.sign'), f0 = faceOf(s.host, FS), f1 = { ...f0, ox: f0.ox + 3, oz: f0.oz - 2 };
   near(decalPoseOn(f1, s).x - decalPoseOn(f0, s).x, 3, 'follows the wall in x'); near(decalPoseOn(f1, s).z - decalPoseOn(f0, s).z, -2, 'follows the wall in z');
   const r90 = { ...f0, nx: 1, nz: 0 }; near(decalPoseOn(r90, s).x, f0.ox + 0.12, 'quarter turn: the offset runs along the new normal'); near(decalPoseOn(r90, s).z, f0.oz - 6, 'quarter turn: u runs along the new wall');
   // enums are the atlases only
-  const bad = (it, area) => { try { checkDecal(it, area); return false; } catch (e) { return true; } };
+  const bad = (it, area) => { try { checkDecal(it, area, FS); return false; } catch (e) { return true; } };
   ok(bad({ ...s, p: { ...s.p, idx: 16 } }) && !bad(s), 'sign idx 0..15 (the 16 SIGNS cells)'); ok(bad({ ...at(al, 'dcl.alley.plate'), p: { ...at(al, 'dcl.alley.plate').p, row: 10 } }), 'plate row 0..9 (the fascia atlas)');
   ok(bad({ ...at(rd, 'dcl.road.plate9'), p: { text: 'No. 11' } }), 'number plate text is an enum'); ok(bad({ ...s, host: 'face.nowhere' }), 'unknown host'); ok(bad({ ...s, type: 'graffiti' }), 'unknown type');
-  ok(bad({ ...ln.list[0], host: 'face.stn' }, 'lane') && !bad(ln.list[0], 'lane'), 'a host of another area is refused'); ok(bad({ ...at(ln, 'dcl.lane.tb01'), p: { cell: 4 } }), 'torn bill cell 0..3');
+  ok(bad({ ...ln.list[0], host: 'fac.station.1.stn' }, 'lane') && !bad(ln.list[0], 'lane'), 'a host of another area is refused'); ok(bad({ ...at(ln, 'dcl.lane.tb01'), p: { cell: 4 } }), 'torn bill cell 0..3');
 }
 // ---- ground (phase 2): the data equals the legacy literals of main 44313af (stage.js roadStrip / market ground / alley planes, exterior.js street, puddles.js, clutter.js), the derived options equal the old ones
 {

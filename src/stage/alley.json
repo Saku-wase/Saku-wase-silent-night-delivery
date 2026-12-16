@@ -1,7 +1,7 @@
 {
 "version": 3,
 "area": "alley",
-"source": {"blend": "stage/alley.blend", "sha256": "96839516a192a23c8059efae26c9575d6b054d2fd81b3e7d2973b37ef6949212"},
+"source": {"blend": "stage/alley.blend", "sha256": "f25e3cf53e06ad83328d6740d8fe129759fc7ec1c6ce3a2c749dc03c7f2e5045"},
 "bounds": {"x0": -57, "x1": -34.5, "z0": -52, "z1": -9},
 "props": [
   {"id": "prop.cluster.a01", "type": "cluster", "x": -56.45, "y": 0, "z": -47.1, "ry": 0, "chunk": "alleyN", "p": {}, "col": [-0.55, 0.55, -1.1, 1.1, 1], "parts": [{"type": "barrel", "x": -56.5, "y": 0, "z": -47.6, "ry": 0, "p": {}}, {"type": "barrel", "x": -56.4, "y": 0, "z": -46.6, "ry": 0, "p": {"hex": "#3a2c1c"}}]},
@@ -32,8 +32,8 @@
   {"id": "str.laundry.w7", "type": "laundry", "a": [-41, 5.2, -12.96], "b": [-41.2, 5.2, -9.04], "chunk": "alleyS", "p": {"seed": 7}}
 ],
 "decals": [
-  {"id": "dcl.alley.bend", "type": "wallLamp", "host": "face.alleyS.b1", "u": 0.5, "v": 3, "p": {"light": "steady"}},
-  {"id": "dcl.alley.plate", "type": "plate", "host": "face.alleyN.e", "u": 2.2, "v": 2.85, "p": {"h": 0.17, "row": 9, "w": 1.2}}
+  {"id": "dcl.alley.bend", "type": "wallLamp", "host": "fac.alleyS.3.b1", "u": 0.5, "v": 3, "p": {"light": "steady"}},
+  {"id": "dcl.alley.plate", "type": "plate", "host": "fac.alleyN.2.e", "u": 2.2, "v": 2.85, "p": {"h": 0.17, "row": 9, "w": 1.2}}
 ],
 "ground": [
   {"id": "gnd.alley.channel1", "type": "channel", "x0": -55.4, "x1": -54.6, "z0": -52, "z1": -30, "chunk": "alleyN", "p": {"h": 0.012, "hex": "#14110e"}},
@@ -42,6 +42,24 @@
   {"id": "gnd.alley.plane1", "type": "groundPlane", "x0": -57, "x1": -53, "z0": -52, "z1": -30, "chunk": "alleyN", "p": {}},
   {"id": "gnd.alley.plane2", "type": "groundPlane", "x0": -57, "x1": -53, "z0": -30, "z1": -9, "chunk": "alleyS", "p": {}},
   {"id": "gnd.alley.plane3", "type": "groundPlane", "x0": -53, "x1": -34.5, "z0": -13, "z1": -9, "chunk": "alleyS", "p": {}}
+],
+"structures": [
+  {"id": "bld.alleyN.1.w", "type": "block", "x0": -90, "x1": -57, "z0": -52, "z1": -29, "h": 13, "chunk": "alleyN", "facades": [
+    {"id": "fac.alleyN.1.w", "face": "E", "u0": 1, "len": 22, "p": {"boards": 0.5, "brick": "dkbrick", "chimneys": 2, "detail": {"pipes": [7.5], "litUpper": 0.26}, "doors": [[15, "#2a1c14", 0]], "drift": [[11, 22, 0.25, 0.05, 0, 0.03]], "lit": 0.16, "seed": 21, "shops": [[15, 1.9, 10, "#000000", "#000000", false]], "spacing": 2.6, "tone": 0.7, "wet": true}}
+  ]},
+  {"id": "bld.alleyN.2.e", "type": "block", "x0": -53, "x1": -34.5, "z0": -52, "z1": -29, "h": 12.5, "chunk": "alleyN", "facades": [
+    {"id": "fac.alleyN.2.e", "face": "W", "u0": 0, "len": 22, "p": {"boards": 0.4, "brick": "dkbrick", "chimneys": 2, "detail": {"pipes": [10.5], "litUpper": 0.26}, "doors": [[5, "#1a1a18", 0], [16, "#2a1c14", 0]], "drift": [[11, 22, 0.25, 0.05, 0, 0.03]], "lit": 0.18, "seed": 22, "shops": [[16, 1.9, 7, "#000000", "#000000", false]], "spacing": 2.6, "tone": 0.75, "wet": true}}
+  ]},
+  {"id": "bld.alleyS.1.w", "type": "block", "x0": -90, "x1": -57, "z0": -30, "z1": -8.4, "h": 13, "chunk": "alleyS", "facades": [
+    {"id": "fac.alleyS.1.w", "face": "E", "u0": 0.6, "len": 21, "p": {"boards": 0.6, "brick": "dkbrick", "chimneys": 2, "detail": {"pipes": [10.5, 16.5], "litUpper": 0.24}, "doors": [[6, "#2a1c14", 0]], "drift": [[11, 18, 0.25, 0.05, 0, 0.03]], "lit": 0.12, "seed": 23, "spacing": 2.6, "tone": 0.7, "wet": true}}
+  ]},
+  {"id": "bld.alleyS.2.e", "type": "block", "x0": -53, "x1": -34.5, "z0": -30, "z1": -13, "h": 12.5, "chunk": "alleyS", "facades": [
+    {"id": "fac.alleyS.2.e", "face": "W", "u0": 0, "len": 17, "p": {"boards": 0.5, "brick": "dkbrick", "chimneys": 1, "detail": {"pipes": [4.6], "litUpper": 0.24}, "doors": [[8, "#1a1a18", 0]], "drift": [[8, 18, 0.25, 0.05, 0, 0.03]], "lit": 0.14, "seed": 24, "spacing": 2.6, "tone": 0.75, "wet": true}},
+    {"id": "fac.alleyS.3.b1", "face": "S", "u0": 0, "len": 18.5, "p": {"boards": 0.4, "brick": "dkbrick", "detail": {"pipes": [7], "litUpper": 0.24}, "doors": [[11, "#2a1c14", 0]], "lit": 0.18, "seed": 25, "spacing": 2.6, "tone": 0.8, "wet": true}}
+  ]},
+  {"id": "bld.alleyS.3.s", "type": "block", "x0": -57, "x1": -34.5, "z0": -9.4, "z1": -8.4, "h": 12.5, "chunk": "alleyS", "facades": [
+    {"id": "fac.alleyS.4.b2", "face": "N", "u0": 0, "len": 22.5, "off": -0.4, "p": {"boards": 0.4, "brick": "dkbrick", "detail": {"pipes": [9, 20], "litUpper": 0.24}, "doors": [[16, "#1a1a18", 0]], "lit": 0.2, "seed": 26, "spacing": 2.6, "tone": 0.75, "wet": true}}
+  ]}
 ],
 "tutorial": {
   "barrel": {"h": 1.5, "id": "tut.barrel", "r": 0.52, "x": -56, "z": -30.5}

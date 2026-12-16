@@ -4,7 +4,8 @@
 //   node tools/stage_refs.mjs --check  exit 1 when a file on disk is stale
 import fs from 'node:fs';
 import * as C from '../src/stageconst.js';
-import { DECAL_TYPES, GROUND_TYPES, LIGHT_STATES } from '../src/structrules.js';
+import crypto from 'node:crypto';
+import { DECAL_TYPES, GROUND_TYPES, LIGHT_STATES, FACADE_P, FACADE_INTS, BRICKS, SIGN_CELLS, FASCIA_ROWS, FACE_NORMAL, STRUCT_TYPES, deriveStructures, facadeLayout, layoutText } from '../src/structrules.js';
 import * as HC from '../src/houseconst.js';
 import { FUR_ORDER, LEGACY_HIDES, LEGACY_LIGHTS, FIXED, OWNED, NAV_TIED, MODEL_FILES, legacyJson } from '../src/houserules.js';
 const root = new URL('..', import.meta.url).pathname;
@@ -53,6 +54,14 @@ export function buildRefs() {
   if (registry.house) out.house = { order: FUR_ORDER, hideOrder: LEGACY_HIDES.map(h => h.id), lightOrder: LEGACY_LIGHTS.map(l => l.id), fixed: FIXED, owned: OWNED, navTied: NAV_TIED, models: MODEL_FILES, legacy: legacyJson(),
     shell: { W: HC.W, HW: HC.HW, D: HC.D, FL2: HC.FL2, CEIL: HC.CEIL, HALL: HC.HALL, STAIRS: HC.STAIRS, ROOMS: HC.ROOMS, DOOR_DEFS: HC.DOOR_DEFS },
     nav: { nodes: HC.LEGACY_NAV_NODES, edges: HC.NAV_EDGES } };
+  // phase 4a: the structure schema for the Blender side (block / facade parameters, enums) and the layout digests of every facade of the committed area files (the parity test of the python elevation drawing)
+  out.structures = { types: Object.keys(STRUCT_TYPES), facadeP: FACADE_P, ints: FACADE_INTS, bricks: BRICKS, signCells: SIGN_CELLS, fasciaRows: FASCIA_ROWS, faceNormal: FACE_NORMAL };
+  out.layouts = {};
+  for (const [name, a] of Object.entries(registry)) {
+    if (a.kit === 'house' || !fs.existsSync(root + a.json)) continue;
+    const J = JSON.parse(fs.readFileSync(root + a.json, 'utf8')); if (!J.structures) continue;
+    for (const f of deriveStructures(J, name).facades) { const L = facadeLayout(f); out.layouts[f.id] = { storeys: L.storeys, windows: L.windows.length, doors: L.doors.length, sha: crypto.createHash('sha1').update(layoutText(L)).digest('hex').slice(0, 16) }; }
+  }
   // host faces of the decals (stageconst.js FACES), per area: drawn as thin wire boxes in 90_reference (ref.face.*) and the frames the exporter projects a decal onto
   for (const [id, f] of Object.entries(C.FACES)) { const a = (out.areas[f.area] ||= {}); (a.faces ||= {})[id] = { ox: f.ox, oz: f.oz, nx: f.nx, nz: f.nz, len: f.len, h: f.h, chunk: f.chunk || null }; }
   return JSON.parse(JSON.stringify(out), (k, v) => typeof v === 'number' ? r4(v) : v);
