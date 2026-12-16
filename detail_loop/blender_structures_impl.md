@@ -1,4 +1,4 @@
-# Blender structures: implementation report (phases 0 and 1)
+# Blender structures: implementation report (phases 0 to 3; phases 0 and 1 first)
 
 Implements phases 0 (tooling and baselines) and 1 (decals and signs as data) of `detail_loop/blender_structures_design.md`. Branch `claude/blender-structures`, base main 6ed816f. Phases 2 to 7 are not done.
 
@@ -92,3 +92,50 @@ Determinism: the strip kerb drifts and the market drift field draw from the snow
 - The `groundTris` estimate in `stage_budget.json` is rough (a regression guard, not a count).
 - The lint check of laneStreet x0 uses `ARCH_ZONE.x0` (not `OPENING_START.x`).
 - `stage_layout_test` is flaky on base too (a run of 5 against base's own dump failed twice on `lights equal` and one mesh pool): not caused by this phase; repeated branch runs pass in the same proportion.
+
+# Phase 3: house interiors
+
+Branch `claude/blender-structures`, base main 1eecf04 (phases 0 to 2). Phases 4 to 7 are not done.
+
+## What was built (phase 3)
+
+| Part | Where |
+|---|---|
+| New `stage/house.blend` <-> `src/stage/house.json` (version 3): `furniture[]` (52 pieces: 49 GLB instances + plantstand, landingchair, sidetable built only by code), `hides[]` (5), `lights[]` (10), `spots{stocking, treePresent}`. Array order = legacy build order (writer sorts by `refs.house.order`; new ids go last) | `tools/stage_json.py` (`canonical_house`), `tools/stage_areas.json` |
+| Pure derivation `deriveHouse` / `checkHouse` (`LEGACY_FUR`, `OWNED`, `FIXED`, `NAV_TIED`, offsets) and the shell constants + legacy nav tables | `src/houserules.js`, `src/houseconst.js`, `src/stagedata.js` (`HOUSE`) |
+| Game side: `models.js` places the GLBs from `HOUSE.place` (the PLACE table is gone); `level.js` builds everything at the LEGACY position inside ownership spans (`OWN('id')` ... `OWN()`), then moves a span by `data - legacy` on x / z (zero offset = untouched, so legacy data is exact). Hides, lights, stocking and tree-present come straight from the data; nav nodes `settee`, `p_tree`, `n_stock` follow the sofa, the tree and the stocking; `refs.sx/sz/tx/tz` follow. A NEW piece carries its own colliders in `col` | `src/level.js`, `src/models.js` |
+| Blender side: `20_furniture` (the real model as a collection instance + orange collider wire), `25_hides` (arrow + `.exit`, parented to the furniture), `30_spots`, `40_lights`, `90_reference` (nav graph, rooms), `10_shell_ground/first` (walls with openings, doors, stairs: reference only, never exported), `99_models` (excluded) | `tools/stage_house.py`, `stage_bootstrap.py`, `stage_export.py` |
+| Measured reference (sizes, snapped positions, collider groups, wall runs) and the browser GLB export | `tools/house_ref.json` (committed), `detail_loop/house_measure.cjs`, `tools/house_glb_export.js`, `stage/cache/` (gitignored local cache: `house_glb/*.glb` + `house_models.blend`), `tools/stage_models.cjs` / `.py` (`npm run stage:models`) |
+| Checks | `stage_check.mjs` (house branch), `stage_lint.mjs` (furniture vs walls and each other, nav nodes / edges blocked, hide exits, lights, spots, new-piece warnings), `stage_rules_test.mjs` house section |
+| Tests | `stage_layout_test.cjs --scene house`, `house_trace.cjs` (Emily, 90 s, 4 noises), `stage_roundtrip_house.cjs` + `tools/stage_roundtrip_house.sh` |
+
+Code-owned (not in JSON): the shell (walls, doors, stairs, rooms, windows), floors, clues, creaky boards, spawn, the dollhouse and the shelf dolls, the three fireplaces, the range, `hid.curtain`, `lit.kitchen`, ember fix-ups.
+Determinism: object creation order is unchanged, so ids, draw order and seed 339365543 are unchanged. Light order = the code role list. Translation-only editing: rotation, y, scale and deleting an owned piece are refused by the exporter and `checkHouse`.
+Blender cannot read the game's meshopt GLBs: `house_glb_export.js` re-exports uncompressed, texture-free GLBs (flat colours) per kind from the browser using the game's own `place()`; the meshes are NOT in `house.blend`: `npm run stage:models` writes them to the gitignored local cache `stage/cache/house_glb/*.glb` and bundles them into `stage/cache/house_models.blend`, which `house.blend` links (per kind a local `mdl.<kind>` collection with a placeholder wire box of the model bounds, plus the linked child `mdl.<kind>.mesh`). Without the cache the file opens with boxes only and exports identically (checked); saving without the cache keeps the link. `house.blend` is about 0.13 MB (saved compressed). The first version of phase 3 embedded the meshes (15.5 MB); that file was kept out of main's history (branch `claude/blender-house` is rebuilt from main, `claude/blender-structures` is not merged).
+
+## Verification (phase 3, branch against base 1eecf04)
+
+| Check | Result |
+|---|---|
+| `npx vite build` | 0 errors |
+| Programs | 556 in every state (normal and tutorial perf, layout runs) |
+| `op2_perf.cjs medium` / `medium tut` | opening max 429 / 390 calls, 493 541 / 473 833 tris and `int_parlour` 312 / `int_kitchen` 389 identical to base (<= 450 outside, <= 400 inside, <= 500k). Four exterior play views differ by one draw call either way (lamp flicker on the wall clock), none higher than the 450 limit |
+| `stage_layout_test --scene house --cmp` | 0 unmatched of 220 003 triangles; colliders, covers, lights, hides, refs, nav, spots, GI volume hash, Emily's head, seed equal |
+| `stage_layout_test --scene lane ... --cmp` (no merge) | all PASS (with `--allow-merge` only the street-lamp glow meshes, which flicker, differ: the known base flake) |
+| `house_trace --cmp` (Emily, 5400 frames, 3 stirs, walks to tree, landing, kitchen, nursery) | identical (max diff 0), nav graph and hides equal |
+| `stage_patrol_trace --cmp`, `stage_ground_test --cmp` | identical |
+| `drunk_test`, `tut_train_test`, `markers_test`, `op2_t7` (lane, tut) | see the handback |
+| `npm run stage:check`, `npm run stage:test` | OK |
+| House round trip (`tools/stage_roundtrip_house.sh`) | in a copy: `fur.desk` +0.3 m east and `spot.treePresent` moved: desk colliders, model, hit box and present group follow, `lit.study` (parented) follows, seed / programs unchanged; afterwards every `stage/*.blend` and `src/stage/*.json` is byte-identical |
+
+## Deviations (phase 3)
+
+- Furniture editing is translation-only (no rotation, no y, no deletion of owned pieces); fixed pieces: the three fireplaces, the range, `hid.curtain`, `lit.kitchen`.
+- Creaky boards, spawn, clues and the nav graph (except the three nodes tied to furniture) stay in code; `settee` is derived from the sofa.
+- `LEGACY_FUR`, the legacy nav tables and the shell constants live in code (`houserules.js`, `houseconst.js`) as the seed and the shell reference.
+- The display models are uncompressed and texture-free (flat colours), because Blender 4.5 has no EXT_meshopt_compression; they live in a local gitignored cache that the .blend links, not in the .blend. `src/stage/house.json` differs from the one of 3ad32c3 only in the `source.sha256` of the (new, slim) blend.
+- `stage_layout_test` ignores the exact height of 2 cm flame boxes (they bob with the wall clock) and the intensity of street lamps (flicker); the counts are still compared. `house_trace` compares hide values to 1e-9 (`hid.chest` y is 2.3499999999999996 in the old code, 2.35 in the data).
+
+## Follow-up: slim house.blend (branch `claude/blender-house`, rebuilt from main 1eecf04)
+
+`stage/house.blend` is about 0.13 MB (was 15.5 MB with the embedded furniture meshes; that file is in no commit of this branch). The display meshes come from a local gitignored cache made by `npm run stage:models` (`tools/stage_models.cjs` writes `stage/cache/house_glb/*.glb` with the game's own `place()`, `tools/stage_models.py` bundles them into `stage/cache/house_models.blend`); the .blend links them. Without the cache the file opens with wire boxes and exports the same. `stage_export.py --save` and `stage_move.py` save house.blend compressed. Re-run on the slim file: stage:check, stage:test, stage_lint OK; JSON exported with and without the cache is identical to `src/stage/house.json` of 3ad32c3 except `source.sha256` (the blend is a new file); layout lane + house `--cmp` all PASS (0 unmatched of 219 811 triangles, programs 556); Emily trace, patrol trace, ground test identical; drunk, tut_train, markers (fails 0), op2_t7 lane + tut PASS; op2_perf calls / tris equal to base (tut opening max differs by 2 triangles, the known timing flake); house round trip all PASS and byte-identical with and without the cache.

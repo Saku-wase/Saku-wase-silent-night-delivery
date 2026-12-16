@@ -695,5 +695,1913 @@
   "pulse",
   "flicker",
   "off"
- ]
+ ],
+ "house": {
+  "order": [
+   "fur.sofa",
+   "fur.armchair",
+   "fur.fireplace",
+   "fur.tree",
+   "fur.clock",
+   "fur.wardrobe",
+   "fur.bed",
+   "fur.range",
+   "fur.rockinghorse",
+   "fur.diningtable",
+   "fur.kitchentable",
+   "fur.pantry",
+   "fur.sideboard",
+   "fur.bookcases1",
+   "fur.bookcases2",
+   "fur.bookcases3",
+   "fur.desk",
+   "fur.toychest",
+   "fur.bath",
+   "fur.linen",
+   "fur.hallstand",
+   "fur.nightstand",
+   "fur.dollchair",
+   "fur.nurseryfire",
+   "fur.diningfire",
+   "fur.gasbracket1",
+   "fur.gasbracket2",
+   "fur.gasbracket3",
+   "fur.gasolier1",
+   "fur.gasolier2",
+   "fur.gasolier3",
+   "fur.gasolier4",
+   "fur.mantelclock",
+   "fur.fireirons1",
+   "fur.fireirons2",
+   "fur.fireirons3",
+   "fur.coalscuttle1",
+   "fur.coalscuttle2",
+   "fur.coalscuttle3",
+   "fur.basket",
+   "fur.frame_l1",
+   "fur.frame_l2",
+   "fur.frame_s",
+   "fur.chair1",
+   "fur.chair2",
+   "fur.chair3",
+   "fur.chair4",
+   "fur.chair5",
+   "fur.chair6",
+   "fur.plantstand",
+   "fur.landingchair",
+   "fur.sidetable"
+  ],
+  "hideOrder": [
+   "hid.curtain",
+   "hid.clock",
+   "hid.pantry",
+   "hid.wardrobe",
+   "hid.chest"
+  ],
+  "lightOrder": [
+   "lit.fire",
+   "lit.tree",
+   "lit.street",
+   "lit.hall",
+   "lit.dining",
+   "lit.kitchen",
+   "lit.study",
+   "lit.landing",
+   "lit.nursery",
+   "lit.playroom"
+  ],
+  "fixed": [
+   "fur.fireplace",
+   "fur.nurseryfire",
+   "fur.diningfire",
+   "fur.range",
+   "hid.curtain",
+   "lit.kitchen"
+  ],
+  "owned": [
+   "fur.sofa",
+   "fur.armchair",
+   "fur.tree",
+   "fur.clock",
+   "fur.wardrobe",
+   "fur.bed",
+   "fur.rockinghorse",
+   "fur.diningtable",
+   "fur.kitchentable",
+   "fur.pantry",
+   "fur.sideboard",
+   "fur.bookcases1",
+   "fur.bookcases2",
+   "fur.bookcases3",
+   "fur.desk",
+   "fur.toychest",
+   "fur.bath",
+   "fur.linen",
+   "fur.hallstand",
+   "fur.nightstand",
+   "fur.dollchair",
+   "fur.chair1",
+   "fur.chair2",
+   "fur.chair3",
+   "fur.chair4",
+   "fur.chair5",
+   "fur.chair6",
+   "fur.plantstand",
+   "fur.landingchair",
+   "fur.sidetable"
+  ],
+  "navTied": {
+   "settee": {
+    "fur": "fur.sofa"
+   },
+   "p_tree": {
+    "fur": "fur.tree"
+   },
+   "n_stock": {
+    "spot": "stocking"
+   }
+  },
+  "models": [
+   "sofa",
+   "armchair",
+   "fireplace",
+   "tree",
+   "clock",
+   "wardrobe",
+   "bed",
+   "kitchenrange",
+   "rockinghorse",
+   "diningtable",
+   "kitchentable",
+   "dresser",
+   "sideboard",
+   "bookcase",
+   "desk",
+   "toychest",
+   "bath",
+   "linen",
+   "hallstand",
+   "nightstand",
+   "dollchair",
+   "smallgrate",
+   "gasbracket",
+   "gasolier",
+   "mantelclock",
+   "fireirons",
+   "coalscuttle",
+   "basket",
+   "frame_l",
+   "frame_s",
+   "chair"
+  ],
+  "legacy": {
+   "version": 3,
+   "area": "house",
+   "source": {
+    "blend": "stage/house.blend",
+    "sha256": ""
+   },
+   "bounds": {
+    "x0": 0,
+    "x1": 11,
+    "z0": 0,
+    "z1": 11
+   },
+   "furniture": [
+    {
+     "id": "fur.sofa",
+     "kind": "sofa",
+     "model": "sofa",
+     "front": "+x",
+     "face": "-z",
+     "fit": [
+      "w",
+      1.95
+     ],
+     "x": 1.75,
+     "y": 0,
+     "z": 4.45,
+     "back": null,
+     "cast": true
+    },
+    {
+     "id": "fur.armchair",
+     "kind": "armchair",
+     "model": "armchair",
+     "front": "+z",
+     "face": "+z",
+     "fit": [
+      "h",
+      1.08
+     ],
+     "x": 1,
+     "y": 0,
+     "z": 0.72,
+     "back": null,
+     "cast": true
+    },
+    {
+     "id": "fur.fireplace",
+     "kind": "fireplace",
+     "model": "fireplace",
+     "front": "+z",
+     "face": "+x",
+     "fit": [
+      "w",
+      1.95
+     ],
+     "x": null,
+     "y": 0,
+     "z": 2.6,
+     "back": [
+      "x",
+      0.24
+     ],
+     "cast": true
+    },
+    {
+     "id": "fur.tree",
+     "kind": "tree",
+     "model": "tree",
+     "front": "+z",
+     "face": "+z",
+     "fit": [
+      "w",
+      1.4
+     ],
+     "x": 3.15,
+     "y": 0,
+     "z": 0.95,
+     "back": null,
+     "cast": true
+    },
+    {
+     "id": "fur.clock",
+     "kind": "clock",
+     "model": "clock",
+     "front": "+z",
+     "face": "-z",
+     "fit": [
+      "h",
+      2.15
+     ],
+     "x": 3.85,
+     "y": 0,
+     "z": null,
+     "back": [
+      "z",
+      10.95
+     ],
+     "cast": false
+    },
+    {
+     "id": "fur.wardrobe",
+     "kind": "wardrobe",
+     "model": "wardrobe",
+     "front": "+z",
+     "face": "-x",
+     "fit": [
+      "h",
+      2.05
+     ],
+     "x": null,
+     "y": 2.9,
+     "z": 1.4,
+     "back": [
+      "x",
+      4.18
+     ],
+     "cast": false
+    },
+    {
+     "id": "fur.bed",
+     "kind": "bed",
+     "model": "bed",
+     "front": "-z",
+     "face": "+x",
+     "fit": [
+      "d",
+      1.95
+     ],
+     "x": 3.12,
+     "y": 2.9,
+     "z": 4.78,
+     "back": null,
+     "cast": false
+    },
+    {
+     "id": "fur.range",
+     "kind": "range",
+     "model": "kitchenrange",
+     "front": "+z",
+     "face": "-z",
+     "fit": [
+      "w",
+      1.2
+     ],
+     "x": 7.9,
+     "y": 0,
+     "z": null,
+     "back": [
+      "z",
+      10.95
+     ],
+     "cast": false
+    },
+    {
+     "id": "fur.rockinghorse",
+     "kind": "rockinghorse",
+     "model": "rockinghorse",
+     "front": "+x",
+     "face": "+z",
+     "fit": [
+      "d",
+      0.95
+     ],
+     "x": 1,
+     "y": 2.9,
+     "z": 1,
+     "back": null,
+     "cast": false
+    },
+    {
+     "id": "fur.diningtable",
+     "kind": "diningtable",
+     "model": "diningtable",
+     "front": "+z",
+     "face": "+z",
+     "fit": [
+      "d",
+      2.5
+     ],
+     "x": 8.9,
+     "y": 0,
+     "z": 2.9,
+     "back": null,
+     "cast": false
+    },
+    {
+     "id": "fur.kitchentable",
+     "kind": "kitchentable",
+     "model": "kitchentable",
+     "front": "+z",
+     "face": "+z",
+     "fit": [
+      "w",
+      1.4
+     ],
+     "x": 8,
+     "y": 0,
+     "z": 8,
+     "back": null,
+     "cast": false
+    },
+    {
+     "id": "fur.pantry",
+     "kind": "pantry",
+     "model": "dresser",
+     "front": "+z",
+     "face": "+z",
+     "fit": [
+      "h",
+      2.1
+     ],
+     "x": 7.15,
+     "y": 0,
+     "z": null,
+     "back": [
+      "z",
+      5.6
+     ],
+     "cast": false
+    },
+    {
+     "id": "fur.sideboard",
+     "kind": "sideboard",
+     "model": "sideboard",
+     "front": "+z",
+     "face": "-x",
+     "fit": [
+      "w",
+      1.8
+     ],
+     "x": null,
+     "y": 0,
+     "z": 3.4,
+     "back": [
+      "x",
+      10.95
+     ],
+     "cast": false
+    },
+    {
+     "id": "fur.bookcases1",
+     "kind": "bookcases",
+     "model": "bookcase",
+     "front": "+z",
+     "face": "+x",
+     "fit": [
+      "h",
+      2.2
+     ],
+     "x": null,
+     "y": 0,
+     "z": 6.6,
+     "back": [
+      "x",
+      0
+     ],
+     "cast": false
+    },
+    {
+     "id": "fur.bookcases2",
+     "kind": "bookcases",
+     "model": "bookcase",
+     "front": "+z",
+     "face": "+x",
+     "fit": [
+      "h",
+      2.2
+     ],
+     "x": null,
+     "y": 0,
+     "z": 7.9,
+     "back": [
+      "x",
+      0
+     ],
+     "cast": false
+    },
+    {
+     "id": "fur.bookcases3",
+     "kind": "bookcases",
+     "model": "bookcase",
+     "front": "+z",
+     "face": "+x",
+     "fit": [
+      "h",
+      2.2
+     ],
+     "x": null,
+     "y": 0,
+     "z": 9.2,
+     "back": [
+      "x",
+      0
+     ],
+     "cast": false
+    },
+    {
+     "id": "fur.desk",
+     "kind": "desk",
+     "model": "desk",
+     "front": "+z",
+     "face": "+z",
+     "fit": [
+      "w",
+      1.4
+     ],
+     "x": 2.4,
+     "y": 0,
+     "z": 8.6,
+     "back": null,
+     "cast": false
+    },
+    {
+     "id": "fur.toychest",
+     "kind": "toychest",
+     "model": "toychest",
+     "front": "+z",
+     "face": "-z",
+     "fit": [
+      "w",
+      1
+     ],
+     "x": 1.4,
+     "y": 2.9,
+     "z": null,
+     "back": [
+      "z",
+      10.9
+     ],
+     "cast": false
+    },
+    {
+     "id": "fur.bath",
+     "kind": "bath",
+     "model": "bath",
+     "front": "+z",
+     "face": "+z",
+     "fit": [
+      "d",
+      1.62
+     ],
+     "x": 7.4,
+     "y": 2.9,
+     "z": 7,
+     "back": null,
+     "cast": false
+    },
+    {
+     "id": "fur.linen",
+     "kind": "linen",
+     "model": "linen",
+     "front": "+z",
+     "face": "-z",
+     "fit": [
+      "h",
+      1.9
+     ],
+     "x": 7.6,
+     "y": 2.9,
+     "z": null,
+     "back": [
+      "z",
+      10.95
+     ],
+     "cast": false
+    },
+    {
+     "id": "fur.hallstand",
+     "kind": "hallstand",
+     "model": "hallstand",
+     "front": "+z",
+     "face": "+x",
+     "fit": [
+      "h",
+      1.95
+     ],
+     "x": null,
+     "y": 0,
+     "z": 1,
+     "back": [
+      "x",
+      4.375
+     ],
+     "cast": false
+    },
+    {
+     "id": "fur.nightstand",
+     "kind": "nightstand",
+     "model": "nightstand",
+     "front": "+z",
+     "face": "-x",
+     "fit": [
+      "h",
+      0.86
+     ],
+     "x": 3.5,
+     "y": 2.9,
+     "z": 3,
+     "back": null,
+     "cast": false
+    },
+    {
+     "id": "fur.dollchair",
+     "kind": "dollchair",
+     "model": "dollchair",
+     "front": "+z",
+     "face": "-z",
+     "fit": [
+      "h",
+      1.05
+     ],
+     "x": 2.9,
+     "y": 2.9,
+     "z": 10,
+     "back": null,
+     "cast": false
+    },
+    {
+     "id": "fur.nurseryfire",
+     "kind": "nurseryfire",
+     "model": "smallgrate",
+     "front": "+z",
+     "face": "+x",
+     "fit": [
+      "w",
+      1.5
+     ],
+     "x": null,
+     "y": 2.9,
+     "z": 2.6,
+     "back": [
+      "x",
+      0.4
+     ],
+     "cast": false
+    },
+    {
+     "id": "fur.diningfire",
+     "kind": "diningfire",
+     "model": "smallgrate",
+     "front": "+z",
+     "face": "-x",
+     "fit": [
+      "w",
+      1.5
+     ],
+     "x": null,
+     "y": 0,
+     "z": 1,
+     "back": [
+      "x",
+      10.6
+     ],
+     "cast": false
+    },
+    {
+     "id": "fur.gasbracket1",
+     "kind": "gasbracket",
+     "model": "gasbracket",
+     "front": "-z",
+     "face": "-z",
+     "fit": [
+      "h",
+      0.4
+     ],
+     "x": 9.6,
+     "y": 1.6,
+     "z": null,
+     "back": [
+      "z",
+      10.95
+     ],
+     "cast": false
+    },
+    {
+     "id": "fur.gasbracket2",
+     "kind": "gasbracket",
+     "model": "gasbracket",
+     "front": "-z",
+     "face": "-z",
+     "fit": [
+      "h",
+      0.4
+     ],
+     "x": 2.1,
+     "y": 1.6,
+     "z": null,
+     "back": [
+      "z",
+      10.95
+     ],
+     "cast": false
+    },
+    {
+     "id": "fur.gasbracket3",
+     "kind": "gasbracket",
+     "model": "gasbracket",
+     "front": "-z",
+     "face": "-z",
+     "fit": [
+      "h",
+      0.4
+     ],
+     "x": 2,
+     "y": 4.5,
+     "z": null,
+     "back": [
+      "z",
+      10.95
+     ],
+     "cast": false
+    },
+    {
+     "id": "fur.gasolier1",
+     "kind": "gasolier",
+     "model": "gasolier",
+     "front": "+z",
+     "face": "+z",
+     "fit": [
+      "h",
+      0.72
+     ],
+     "x": 1.8,
+     "y": 2.01,
+     "z": 2.6,
+     "back": null,
+     "cast": false
+    },
+    {
+     "id": "fur.gasolier2",
+     "kind": "gasolier",
+     "model": "gasolier",
+     "front": "+z",
+     "face": "+z",
+     "fit": [
+      "h",
+      0.72
+     ],
+     "x": 8.9,
+     "y": 2.01,
+     "z": 2.9,
+     "back": null,
+     "cast": false
+    },
+    {
+     "id": "fur.gasolier3",
+     "kind": "gasolier",
+     "model": "gasolier",
+     "front": "+z",
+     "face": "+z",
+     "fit": [
+      "h",
+      0.72
+     ],
+     "x": 5.4,
+     "y": 2.01,
+     "z": 1.6,
+     "back": null,
+     "cast": false
+    },
+    {
+     "id": "fur.gasolier4",
+     "kind": "gasolier",
+     "model": "gasolier",
+     "front": "+z",
+     "face": "+z",
+     "fit": [
+      "h",
+      0.72
+     ],
+     "x": 5.5,
+     "y": 4.91,
+     "z": 0.8,
+     "back": null,
+     "cast": false
+    },
+    {
+     "id": "fur.mantelclock",
+     "kind": "mantelclock",
+     "model": "mantelclock",
+     "front": "+z",
+     "face": "+x",
+     "fit": [
+      "h",
+      0.3
+     ],
+     "x": 0.55,
+     "y": 1.215,
+     "z": 2.6,
+     "back": null,
+     "cast": false
+    },
+    {
+     "id": "fur.fireirons1",
+     "kind": "fireirons",
+     "model": "fireirons",
+     "front": "+z",
+     "face": "+x",
+     "fit": [
+      "h",
+      0.5
+     ],
+     "x": 0.8,
+     "y": 0,
+     "z": 1.55,
+     "back": null,
+     "cast": false
+    },
+    {
+     "id": "fur.fireirons2",
+     "kind": "fireirons",
+     "model": "fireirons",
+     "front": "+z",
+     "face": "+x",
+     "fit": [
+      "h",
+      0.5
+     ],
+     "x": 0.9,
+     "y": 2.9,
+     "z": 1.55,
+     "back": null,
+     "cast": false
+    },
+    {
+     "id": "fur.fireirons3",
+     "kind": "fireirons",
+     "model": "fireirons",
+     "front": "+z",
+     "face": "+x",
+     "fit": [
+      "h",
+      0.5
+     ],
+     "x": 10.2,
+     "y": 0,
+     "z": 1.9,
+     "back": null,
+     "cast": false
+    },
+    {
+     "id": "fur.coalscuttle1",
+     "kind": "coalscuttle",
+     "model": "coalscuttle",
+     "front": "+z",
+     "face": "+x",
+     "fit": [
+      "h",
+      0.42
+     ],
+     "x": 0.8,
+     "y": 0,
+     "z": 3.6,
+     "back": null,
+     "cast": false
+    },
+    {
+     "id": "fur.coalscuttle2",
+     "kind": "coalscuttle",
+     "model": "coalscuttle",
+     "front": "+z",
+     "face": "+x",
+     "fit": [
+      "h",
+      0.42
+     ],
+     "x": 0.9,
+     "y": 2.9,
+     "z": 3.6,
+     "back": null,
+     "cast": false
+    },
+    {
+     "id": "fur.coalscuttle3",
+     "kind": "coalscuttle",
+     "model": "coalscuttle",
+     "front": "+z",
+     "face": "+x",
+     "fit": [
+      "h",
+      0.42
+     ],
+     "x": 10.25,
+     "y": 0,
+     "z": 2.2,
+     "back": null,
+     "cast": false
+    },
+    {
+     "id": "fur.basket",
+     "kind": "basket",
+     "model": "basket",
+     "front": "+z",
+     "face": "+z",
+     "fit": [
+      "w",
+      0.5
+     ],
+     "x": 3,
+     "y": 0,
+     "z": 2.2,
+     "back": null,
+     "cast": false
+    },
+    {
+     "id": "fur.frame_l1",
+     "kind": "frame_l",
+     "model": "frame_l",
+     "front": "+z",
+     "face": "+x",
+     "fit": [
+      "h",
+      0.7
+     ],
+     "x": null,
+     "y": 1.55,
+     "z": 3.9,
+     "back": [
+      "x",
+      0.01
+     ],
+     "cast": false
+    },
+    {
+     "id": "fur.frame_l2",
+     "kind": "frame_l",
+     "model": "frame_l",
+     "front": "+z",
+     "face": "+x",
+     "fit": [
+      "h",
+      0.7
+     ],
+     "x": null,
+     "y": 1.55,
+     "z": 1.5,
+     "back": [
+      "x",
+      0.01
+     ],
+     "cast": false
+    },
+    {
+     "id": "fur.frame_s",
+     "kind": "frame_s",
+     "model": "frame_s",
+     "front": "+z",
+     "face": "-z",
+     "fit": [
+      "h",
+      0.36
+     ],
+     "x": 2.4,
+     "y": 1.6,
+     "z": null,
+     "back": [
+      "z",
+      5.14
+     ],
+     "cast": false
+    },
+    {
+     "id": "fur.chair1",
+     "kind": "chairs",
+     "model": "chair",
+     "front": "+x",
+     "face": "+x",
+     "fit": [
+      "h",
+      1.02
+     ],
+     "x": 8.08,
+     "y": 0,
+     "z": 2,
+     "back": null,
+     "cast": false
+    },
+    {
+     "id": "fur.chair2",
+     "kind": "chairs",
+     "model": "chair",
+     "front": "+x",
+     "face": "-x",
+     "fit": [
+      "h",
+      1.02
+     ],
+     "x": 9.72,
+     "y": 0,
+     "z": 2,
+     "back": null,
+     "cast": false
+    },
+    {
+     "id": "fur.chair3",
+     "kind": "chairs",
+     "model": "chair",
+     "front": "+x",
+     "face": "+x",
+     "fit": [
+      "h",
+      1.02
+     ],
+     "x": 8.08,
+     "y": 0,
+     "z": 2.9,
+     "back": null,
+     "cast": false
+    },
+    {
+     "id": "fur.chair4",
+     "kind": "chairs",
+     "model": "chair",
+     "front": "+x",
+     "face": "-x",
+     "fit": [
+      "h",
+      1.02
+     ],
+     "x": 9.72,
+     "y": 0,
+     "z": 2.9,
+     "back": null,
+     "cast": false
+    },
+    {
+     "id": "fur.chair5",
+     "kind": "chairs",
+     "model": "chair",
+     "front": "+x",
+     "face": "+x",
+     "fit": [
+      "h",
+      1.02
+     ],
+     "x": 8.08,
+     "y": 0,
+     "z": 3.8,
+     "back": null,
+     "cast": false
+    },
+    {
+     "id": "fur.chair6",
+     "kind": "chairs",
+     "model": "chair",
+     "front": "+x",
+     "face": "-x",
+     "fit": [
+      "h",
+      1.02
+     ],
+     "x": 9.72,
+     "y": 0,
+     "z": 3.8,
+     "back": null,
+     "cast": false
+    },
+    {
+     "id": "fur.plantstand",
+     "kind": "plantstand",
+     "model": null,
+     "front": null,
+     "face": null,
+     "fit": null,
+     "x": 4.45,
+     "y": 0,
+     "z": 6.5,
+     "back": null,
+     "cast": false
+    },
+    {
+     "id": "fur.landingchair",
+     "kind": "landingchair",
+     "model": null,
+     "front": null,
+     "face": null,
+     "fit": null,
+     "x": 4.6,
+     "y": 2.9,
+     "z": 10.5,
+     "back": null,
+     "cast": false
+    },
+    {
+     "id": "fur.sidetable",
+     "kind": "sidetable",
+     "model": null,
+     "front": null,
+     "face": null,
+     "fit": null,
+     "x": 1.15,
+     "y": 0,
+     "z": 3.35,
+     "back": null,
+     "cast": false
+    }
+   ],
+   "hides": [
+    {
+     "id": "hid.curtain",
+     "fur": null,
+     "x": 1.8,
+     "z": 0.32,
+     "y": 0,
+     "yaw": 0,
+     "exit": {
+      "x": 1.8,
+      "z": 1.1
+     }
+    },
+    {
+     "id": "hid.clock",
+     "fur": "fur.clock",
+     "x": 3.85,
+     "z": 10.6,
+     "y": 0,
+     "yaw": 0,
+     "exit": {
+      "x": 3.4,
+      "z": 9.7
+     }
+    },
+    {
+     "id": "hid.pantry",
+     "fur": "fur.pantry",
+     "x": 7.15,
+     "z": 5.9,
+     "y": 0,
+     "yaw": 180,
+     "exit": {
+      "x": 7.3,
+      "z": 6.8
+     }
+    },
+    {
+     "id": "hid.wardrobe",
+     "fur": "fur.wardrobe",
+     "x": 3.85,
+     "z": 1.4,
+     "y": 2.9,
+     "yaw": 90,
+     "exit": {
+      "x": 3.1,
+      "z": 1.4
+     }
+    },
+    {
+     "id": "hid.chest",
+     "fur": "fur.toychest",
+     "x": 1.4,
+     "z": 10.6,
+     "y": 2.35,
+     "yaw": 0,
+     "exit": {
+      "x": 1.4,
+      "z": 9.7
+     }
+    }
+   ],
+   "lights": [
+    {
+     "id": "lit.fire",
+     "x": 0.95,
+     "y": 0.45,
+     "z": 2.6,
+     "color": "#ff7a30",
+     "i": 6,
+     "dist": 7,
+     "shadow": true
+    },
+    {
+     "id": "lit.tree",
+     "x": 2.7,
+     "y": 1.3,
+     "z": 1.6,
+     "color": "#ffc870",
+     "i": 5,
+     "dist": 7,
+     "shadow": true
+    },
+    {
+     "id": "lit.street",
+     "x": 1.8,
+     "y": 1.7,
+     "z": 0.7,
+     "color": "#ffb060",
+     "i": 2.2,
+     "dist": 5,
+     "shadow": false
+    },
+    {
+     "id": "lit.hall",
+     "x": 5.4,
+     "y": 2.1,
+     "z": 1.6,
+     "color": "#ffa860",
+     "i": 2.6,
+     "dist": 10,
+     "shadow": false
+    },
+    {
+     "id": "lit.dining",
+     "x": 8.9,
+     "y": 1.3,
+     "z": 2.9,
+     "color": "#ffc070",
+     "i": 1.6,
+     "dist": 4,
+     "shadow": false
+    },
+    {
+     "id": "lit.kitchen",
+     "x": 7.9,
+     "y": 0.95,
+     "z": 9.9,
+     "color": "#ff8a40",
+     "i": 2.6,
+     "dist": 6.5,
+     "shadow": false
+    },
+    {
+     "id": "lit.study",
+     "x": 2.4,
+     "y": 1.15,
+     "z": 8.6,
+     "color": "#ffb060",
+     "i": 2.4,
+     "dist": 6,
+     "shadow": false
+    },
+    {
+     "id": "lit.landing",
+     "x": 5.5,
+     "y": 4.8,
+     "z": 0.8,
+     "color": "#ffa860",
+     "i": 3,
+     "dist": 10,
+     "shadow": false
+    },
+    {
+     "id": "lit.nursery",
+     "x": 3.5,
+     "y": 3.8,
+     "z": 3,
+     "color": "#ffb060",
+     "i": 2.4,
+     "dist": 5,
+     "shadow": false
+    },
+    {
+     "id": "lit.playroom",
+     "x": 1.4,
+     "y": 3.7,
+     "z": 10.3,
+     "color": "#ffa050",
+     "i": 1.6,
+     "dist": 6,
+     "shadow": false
+    }
+   ],
+   "spots": {
+    "stocking": {
+     "x": 0.58,
+     "y": 3.6,
+     "z": 2.9,
+     "scale": 1.4
+    },
+    "treePresent": {
+     "x": 2.65,
+     "z": 1.6
+    }
+   }
+  },
+  "shell": {
+   "W": 5.5,
+   "HW": 11,
+   "D": 11,
+   "FL2": 2.9,
+   "CEIL": 2.75,
+   "HALL": {
+    "x0": 4.25,
+    "x1": 6.75
+   },
+   "STAIRS": [
+    {
+     "name": "grand",
+     "x0": 5.75,
+     "x1": 6.75,
+     "z0": 4,
+     "z1": 8,
+     "steps": 13,
+     "creaky": [
+      2,
+      6
+     ]
+    },
+    {
+     "name": "back",
+     "x0": 9.85,
+     "x1": 11,
+     "z0": 6.3,
+     "z1": 10.3,
+     "steps": 13,
+     "creaky": [
+      4
+     ]
+    }
+   ],
+   "ROOMS": {
+    "parlour": {
+     "x0": 0,
+     "x1": 4.25,
+     "z0": 0,
+     "z1": 5.5,
+     "fl": 0
+    },
+    "study": {
+     "x0": 0,
+     "x1": 4.25,
+     "z0": 5.5,
+     "z1": 11,
+     "fl": 0
+    },
+    "dining": {
+     "x0": 6.75,
+     "x1": 11,
+     "z0": 0,
+     "z1": 5.5,
+     "fl": 0
+    },
+    "kitchen": {
+     "x0": 6.75,
+     "x1": 11,
+     "z0": 5.5,
+     "z1": 11,
+     "fl": 0
+    },
+    "hall": {
+     "x0": 4.25,
+     "x1": 6.75,
+     "z0": 0,
+     "z1": 11,
+     "fl": 0
+    },
+    "nursery": {
+     "x0": 0,
+     "x1": 4.25,
+     "z0": 0,
+     "z1": 5.5,
+     "fl": 1
+    },
+    "playroom": {
+     "x0": 0,
+     "x1": 4.25,
+     "z0": 5.5,
+     "z1": 11,
+     "fl": 1
+    },
+    "parents": {
+     "x0": 6.75,
+     "x1": 11,
+     "z0": 0,
+     "z1": 5.5,
+     "fl": 1
+    },
+    "bath": {
+     "x0": 6.75,
+     "x1": 11,
+     "z0": 5.5,
+     "z1": 11,
+     "fl": 1
+    },
+    "landing": {
+     "x0": 4.25,
+     "x1": 6.75,
+     "z0": 0,
+     "z1": 11,
+     "fl": 1
+    }
+   },
+   "DOOR_DEFS": [
+    {
+     "name": "d_parlour",
+     "ax": "z",
+     "pos": 4.25,
+     "a": 3.4,
+     "b": 4.3,
+     "fl": 0,
+     "hinge": "a",
+     "sw": -1,
+     "open": true
+    },
+    {
+     "name": "d_study",
+     "ax": "z",
+     "pos": 4.25,
+     "a": 7.6,
+     "b": 8.5,
+     "fl": 0,
+     "hinge": "b",
+     "sw": -1,
+     "open": false
+    },
+    {
+     "name": "d_dining",
+     "ax": "z",
+     "pos": 6.75,
+     "a": 1.4,
+     "b": 2.3,
+     "fl": 0,
+     "hinge": "a",
+     "sw": 1,
+     "open": true
+    },
+    {
+     "name": "d_kitchen",
+     "ax": "z",
+     "pos": 6.75,
+     "a": 9,
+     "b": 9.9,
+     "fl": 0,
+     "hinge": "b",
+     "sw": 1,
+     "open": false
+    },
+    {
+     "name": "d_ps",
+     "ax": "x",
+     "pos": 5.5,
+     "a": 1.5,
+     "b": 2.4,
+     "fl": 0,
+     "hinge": "a",
+     "sw": 1,
+     "open": true
+    },
+    {
+     "name": "d_dk",
+     "ax": "x",
+     "pos": 5.5,
+     "a": 7.6,
+     "b": 8.5,
+     "fl": 0,
+     "hinge": "b",
+     "sw": 1,
+     "open": true
+    },
+    {
+     "name": "d_nursery",
+     "ax": "z",
+     "pos": 4.25,
+     "a": 3.4,
+     "b": 4.3,
+     "fl": 1,
+     "hinge": "a",
+     "sw": -1,
+     "open": true
+    },
+    {
+     "name": "d_playroom",
+     "ax": "z",
+     "pos": 4.25,
+     "a": 8.6,
+     "b": 9.5,
+     "fl": 1,
+     "hinge": "b",
+     "sw": -1,
+     "open": false
+    },
+    {
+     "name": "d_bath",
+     "ax": "z",
+     "pos": 6.75,
+     "a": 9,
+     "b": 9.9,
+     "fl": 1,
+     "hinge": "b",
+     "sw": 1,
+     "open": false
+    },
+    {
+     "name": "d_np",
+     "ax": "x",
+     "pos": 5.5,
+     "a": 1.5,
+     "b": 2.4,
+     "fl": 1,
+     "hinge": "a",
+     "sw": 1,
+     "open": true
+    }
+   ]
+  },
+  "nav": {
+   "nodes": [
+    [
+     "settee",
+     2.5,
+     3.55,
+     0
+    ],
+    [
+     "p_c",
+     2,
+     2.4,
+     0
+    ],
+    [
+     "p_tree",
+     2.4,
+     1.7,
+     0
+    ],
+    [
+     "p_fire",
+     1.1,
+     2.6,
+     0
+    ],
+    [
+     "p_door",
+     3.85,
+     3.85,
+     0
+    ],
+    [
+     "p_sdoor",
+     1.95,
+     5,
+     0
+    ],
+    [
+     "h_p",
+     4.85,
+     3.85,
+     0
+    ],
+    [
+     "h_front",
+     5.2,
+     1.8,
+     0
+    ],
+    [
+     "h_d",
+     6.3,
+     1.85,
+     0
+    ],
+    [
+     "h_sbot",
+     6.25,
+     3.6,
+     0
+    ],
+    [
+     "h_mid",
+     5,
+     6,
+     0
+    ],
+    [
+     "h_s",
+     4.75,
+     8.05,
+     0
+    ],
+    [
+     "h_back",
+     5.2,
+     9.45,
+     0
+    ],
+    [
+     "h_k",
+     6.3,
+     9.45,
+     0
+    ],
+    [
+     "d_door",
+     7.2,
+     1.85,
+     0
+    ],
+    [
+     "d_c",
+     7.5,
+     3.6,
+     0
+    ],
+    [
+     "d_k",
+     8.05,
+     5,
+     0
+    ],
+    [
+     "k_d",
+     8.05,
+     6,
+     0
+    ],
+    [
+     "k_c",
+     7.4,
+     7.3,
+     0
+    ],
+    [
+     "k_h",
+     7.2,
+     9.45,
+     0
+    ],
+    [
+     "k_bs",
+     10.4,
+     5.95,
+     0
+    ],
+    [
+     "s_door",
+     3.8,
+     8.05,
+     0
+    ],
+    [
+     "s_c",
+     2,
+     7.4,
+     0
+    ],
+    [
+     "s_p",
+     1.95,
+     6,
+     0
+    ],
+    [
+     "u_stop",
+     6.25,
+     8.45,
+     1
+    ],
+    [
+     "u_back",
+     5,
+     8.6,
+     1
+    ],
+    [
+     "u_mid",
+     5,
+     6,
+     1
+    ],
+    [
+     "u_n",
+     4.85,
+     3.85,
+     1
+    ],
+    [
+     "u_front",
+     5.2,
+     1.8,
+     1
+    ],
+    [
+     "u_pl",
+     4.75,
+     9.05,
+     1
+    ],
+    [
+     "u_b",
+     6.3,
+     9.45,
+     1
+    ],
+    [
+     "n_door",
+     3.8,
+     3.85,
+     1
+    ],
+    [
+     "n_c",
+     2,
+     2.9,
+     1
+    ],
+    [
+     "n_stock",
+     1.05,
+     2.9,
+     1
+    ],
+    [
+     "n_pl",
+     1.95,
+     5,
+     1
+    ],
+    [
+     "pl_door",
+     3.8,
+     9.05,
+     1
+    ],
+    [
+     "pl_c",
+     2.1,
+     8.2,
+     1
+    ],
+    [
+     "pl_n",
+     1.95,
+     6,
+     1
+    ],
+    [
+     "b_door",
+     7.2,
+     9.45,
+     1
+    ],
+    [
+     "b_c",
+     8.4,
+     8.4,
+     1
+    ],
+    [
+     "b_corner",
+     9.4,
+     10.6,
+     1
+    ],
+    [
+     "b_bstop",
+     10.4,
+     10.65,
+     1
+    ]
+   ],
+   "edges": [
+    [
+     "settee",
+     "p_c"
+    ],
+    [
+     "settee",
+     "p_door"
+    ],
+    [
+     "p_c",
+     "p_tree"
+    ],
+    [
+     "p_c",
+     "p_fire"
+    ],
+    [
+     "p_c",
+     "p_door"
+    ],
+    [
+     "p_c",
+     "p_sdoor"
+    ],
+    [
+     "p_door",
+     "h_p"
+    ],
+    [
+     "h_p",
+     "h_front"
+    ],
+    [
+     "h_front",
+     "h_d"
+    ],
+    [
+     "h_p",
+     "h_sbot"
+    ],
+    [
+     "h_front",
+     "h_sbot"
+    ],
+    [
+     "h_p",
+     "h_mid"
+    ],
+    [
+     "h_mid",
+     "h_s"
+    ],
+    [
+     "h_s",
+     "h_back"
+    ],
+    [
+     "h_back",
+     "h_k"
+    ],
+    [
+     "h_d",
+     "d_door"
+    ],
+    [
+     "d_door",
+     "d_c"
+    ],
+    [
+     "d_c",
+     "d_k"
+    ],
+    [
+     "d_k",
+     "k_d"
+    ],
+    [
+     "k_d",
+     "k_c"
+    ],
+    [
+     "k_c",
+     "k_h"
+    ],
+    [
+     "k_h",
+     "h_k"
+    ],
+    [
+     "k_d",
+     "k_bs"
+    ],
+    [
+     "k_c",
+     "k_bs"
+    ],
+    [
+     "h_s",
+     "s_door"
+    ],
+    [
+     "s_door",
+     "s_c"
+    ],
+    [
+     "s_c",
+     "s_p"
+    ],
+    [
+     "s_p",
+     "p_sdoor"
+    ],
+    [
+     "h_sbot",
+     "u_stop"
+    ],
+    [
+     "k_bs",
+     "b_bstop"
+    ],
+    [
+     "u_stop",
+     "u_back"
+    ],
+    [
+     "u_back",
+     "u_mid"
+    ],
+    [
+     "u_mid",
+     "u_n"
+    ],
+    [
+     "u_n",
+     "u_front"
+    ],
+    [
+     "u_n",
+     "n_door"
+    ],
+    [
+     "u_back",
+     "u_pl"
+    ],
+    [
+     "u_back",
+     "u_b"
+    ],
+    [
+     "u_stop",
+     "u_b"
+    ],
+    [
+     "n_door",
+     "n_c"
+    ],
+    [
+     "n_c",
+     "n_stock"
+    ],
+    [
+     "n_c",
+     "n_pl"
+    ],
+    [
+     "n_pl",
+     "pl_n"
+    ],
+    [
+     "pl_n",
+     "pl_c"
+    ],
+    [
+     "pl_c",
+     "pl_door"
+    ],
+    [
+     "pl_door",
+     "u_pl"
+    ],
+    [
+     "u_b",
+     "b_door"
+    ],
+    [
+     "b_door",
+     "b_c"
+    ],
+    [
+     "b_c",
+     "b_corner"
+    ],
+    [
+     "b_corner",
+     "b_bstop"
+    ]
+   ]
+  }
+ }
 }

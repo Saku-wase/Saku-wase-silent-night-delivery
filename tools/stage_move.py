@@ -23,4 +23,4 @@ for m in [q for q in A['--points'].split(';') if q]:   # --points "name:index:dx
     n_, i_, dx_, dy_ = m.split(':'); pt = bpy.data.objects[n_].data.splines[0].points[int(i_)]
     pt.co.x += float(dx_); pt.co.y += float(dy_)
     print('moved point', i_, 'of', n_, 'by', dx_, dy_)
-bpy.ops.wm.save_as_mainfile(filepath=A['--out'] or A['--blend'], compress=False)
+bpy.ops.wm.save_as_mainfile(filepath=A['--out'] or A['--blend'], compress=A['--area'] == 'house')

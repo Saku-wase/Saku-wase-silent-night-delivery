@@ -185,5 +185,19 @@ ok(M.strings.filter(s => s.type === 'festoon').length === 4 && M.strings.filter(
   ok(bad({ id: 'p', type: 'puddle', x: 1, z: 1, p: { rx: -1, rz: 1, rot: 0 } }, 'lane') && bad({ id: 'r', type: 'rut', a: [1, 2], b: [3] }, 'market') && bad({ id: 's', type: 'roadStrip', z0: 5, z1: 4 }, 'road'), 'ground validation (radii, rut points, strip z)');
   ok(withExtent({ type: 'roadStrip', z0: 0, z1: 1 }).x0 === -34.5, 'a road strip takes its x from the road');
 }
+// ---- phase 3: the house (src/houserules.js)
+{
+  const { deriveHouse, checkHouse, legacyJson, OWNED, FIXED } = await import('../src/houserules.js');
+  const L = legacyJson(), H = deriveHouse(L), clone = o => JSON.parse(JSON.stringify(o));
+  ok(checkHouse(L).errs.length === 0 && Object.values(H.delta).every(d => d[0] === 0 && d[1] === 0), 'house: the legacy data checks clean and every offset is zero');
+  ok(Object.keys(H.hides).length === 5 && Object.keys(H.lights).length === 10 && H.spots.stocking.scale === 1.4, 'house: 5 hides, 10 lights, the stocking scale');
+  const mv = clone(L); mv.furniture.find(f => f.id === 'fur.desk').x += 0.3; mv.spots.treePresent.z += 0.3;
+  const M2 = deriveHouse(mv); ok(Math.abs(M2.delta['fur.desk'][0] - 0.3) < 1e-9 && M2.delta['fur.desk'][1] === 0 && Math.abs(M2.spotDelta.treePresent[1] - 0.3) < 1e-9, 'house: a moved desk / present spot gives the offsets');
+  const gone = clone(L); gone.furniture = gone.furniture.filter(f => f.id !== OWNED[0]); ok(checkHouse(gone).errs.length > 0, 'house: deleting an owned piece is an error');
+  const fx = clone(L); fx.furniture.find(f => f.id === FIXED[0]).x += 1; ok(checkHouse(fx).errs.length > 0, 'house: moving a fixed piece is an error');
+  const yy = clone(L); yy.furniture.find(f => f.id === 'fur.desk').y = 1; ok(checkHouse(yy).errs.length > 0, 'house: changing y is an error');
+  const nl = clone(L); nl.lights.pop(); ok(checkHouse(nl).errs.length > 0, 'house: fewer than 10 lights is an error');
+  const nc = clone(L); nc.furniture.push({ id: 'fur.newbox', kind: 'basket', model: 'basket', front: '+z', face: '+z', fit: ['w', 0.5], x: 1, y: 0, z: 1, back: null, cast: false, col: [[-0.2, 0.2, -0.2, 0.2, 0, 0.3, 0]] }); ok(checkHouse(nc).errs.length === 0 && deriveHouse(nc).place.length === H.place.length + 1, 'house: a new piece with col is accepted');
+}
 console.log(fails ? `stage_rules_test: ${fails} FAIL` : 'stage_rules_test: all PASS');
 process.exit(fails ? 1 : 0);

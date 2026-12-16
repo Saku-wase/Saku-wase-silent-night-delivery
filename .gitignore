@@ -13,3 +13,4 @@ scripts/.fontcache/
 *.blend1
 *.blend@
 stage/preview/
+stage/cache/

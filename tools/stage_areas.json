@@ -211,5 +211,25 @@
     ],
     "decals": true,
     "ground": true
+  },
+  "house": {
+    "blend": "stage/house.blend",
+    "json": "src/stage/house.json",
+    "kit": "house",
+    "version": 3,
+    "bounds": {
+      "x0": 0,
+      "x1": 11,
+      "z0": 0,
+      "z1": 11
+    },
+    "lights": 10,
+    "hides": [
+      "curtain",
+      "clock",
+      "pantry",
+      "wardrobe",
+      "chest"
+    ]
   }
 }

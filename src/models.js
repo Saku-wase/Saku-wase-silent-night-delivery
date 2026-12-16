@@ -4,50 +4,16 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { FL2, CEIL } from './level.js';
-const nf = FL2;
-const CY2 = FL2 + CEIL;
+import { HOUSE } from './stagedata.js';
 
 const BASE = './models/';
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
 
 // front: the direction the model's front faces in its own file (+z or +x)
 // face: the direction it should face in the house; fit: 'h' height, 'w' width (x after turning), 'd' depth
-const PLACE = {
-  sofa: { front: '+x', face: '-z', fit: ['w', 1.95], at: [1.75, 0, 4.45], cast: true },
-  armchair: { front: '+z', face: '+z', fit: ['h', 1.08], at: [1.0, 0, 0.72], cast: true },
-  fireplace: { front: '+z', face: '+x', fit: ['w', 1.95], at: [null, 0, 2.6], back: ['x', 0.24], cast: true },
-  tree: { front: '+z', face: '+z', fit: ['w', 1.4], at: [3.15, 0, 0.95], cast: true },
-  clock: { front: '+z', face: '-z', fit: ['h', 2.15], at: [3.85, 0, null], back: ['z', 10.95] },
-  wardrobe: { front: '+z', face: '-x', fit: ['h', 2.05], at: [null, FL2, 1.4], back: ['x', 4.18] },
-  bed: { front: '-z', face: '+x', fit: ['d', 1.95], at: [3.12, FL2, 4.78] },
-  range: { file: 'kitchenrange', front: '+z', face: '-z', fit: ['w', 1.2], at: [7.9, 0, null], back: ['z', 10.95] },
-  rockinghorse: { front: '+x', face: '+z', fit: ['d', 0.95], at: [1.0, FL2, 1.0] },
-  // ---- WP-D detail props (tools/blender_detail.py). file: GLB name; clones: extra [x,y,z] copies
-  diningtable: { front: '+z', face: '+z', fit: ['d', 2.5], at: [8.9, 0, 2.9] },
-  kitchentable: { front: '+z', face: '+z', fit: ['w', 1.4], at: [8.0, 0, 8.0] },
-  pantry: { file: 'dresser', front: '+z', face: '+z', fit: ['h', 2.1], at: [7.15, 0, null], back: ['z', 5.6] },
-  sideboard: { front: '+z', face: '-x', fit: ['w', 1.8], at: [null, 0, 3.4], back: ['x', 10.95] },
-  bookcases: { file: 'bookcase', front: '+z', face: '+x', fit: ['h', 2.2], at: [null, 0, 6.6], back: ['x', 0], clones: [[null, 0, 7.9], [null, 0, 9.2]] },
-  desk: { front: '+z', face: '+z', fit: ['w', 1.4], at: [2.4, 0, 8.6] },
-  toychest: { front: '+z', face: '-z', fit: ['w', 1.0], at: [1.4, nf, null], back: ['z', 10.9] },
-  bath: { front: '+z', face: '+z', fit: ['d', 1.62], at: [7.4, nf, 7.0] },
-  linen: { front: '+z', face: '-z', fit: ['h', 1.9], at: [7.6, nf, null], back: ['z', 10.95] },
-  hallstand: { front: '+z', face: '+x', fit: ['h', 1.95], at: [null, 0, 1.0], back: ['x', 4.375] },
-  nightstand: { front: '+z', face: '-x', fit: ['h', 0.86], at: [3.5, nf, 3.0] },
-  dollchair: { front: '+z', face: '-z', fit: ['h', 1.05], at: [2.9, nf, 10.0] },
-  nurseryfire: { file: 'smallgrate', front: '+z', face: '+x', fit: ['w', 1.5], at: [null, nf, 2.6], back: ['x', 0.4] },
-  diningfire: { file: 'smallgrate', front: '+z', face: '-x', fit: ['w', 1.5], at: [null, 0, 1.0], back: ['x', 10.6] },
-  // ---- R2 gas fittings, mantel dressing, story props (no placeholder to hide)
-  gasbracket: { front: '-z', face: '-z', fit: ['h', 0.4], at: [9.6, 1.6, null], back: ['z', 10.95], clones: [[2.1, 1.6, null], [2.0, nf + 1.6, null]] },
-  gasolier: { front: '+z', face: '+z', fit: ['h', 0.72], at: [1.8, CEIL - 0.74, 2.6], clones: [[8.9, CEIL - 0.74, 2.9], [5.4, CEIL - 0.74, 1.6], [5.5, CY2 - 0.74, 0.8]] },
-  mantelclock: { front: '+z', face: '+x', fit: ['h', 0.3], at: [0.55, 1.215, 2.6] },
-  fireirons: { front: '+z', face: '+x', fit: ['h', 0.5], at: [0.8, 0, 1.55], clones: [[0.9, nf, 1.55], [10.2, 0, 1.9]] },
-  coalscuttle: { front: '+z', face: '+x', fit: ['h', 0.42], at: [0.8, 0, 3.6], clones: [[0.9, nf, 3.6], [10.25, 0, 2.2]] },
-  basket: { front: '+z', face: '+z', fit: ['w', 0.5], at: [3.0, 0, 2.2] },
-  frame_l: { front: '+z', face: '+x', fit: ['h', 0.7], at: [null, 1.55, 3.9], back: ['x', 0.01], clones: [[null, 1.55, 1.5]] },
-  frame_s: { front: '+z', face: '-z', fit: ['h', 0.36], at: [2.4, 1.6, null], back: ['z', 5.14] },
-};
+// The placement table is data now (src/stage/house.json furniture[], edited in stage/house.blend; the legacy values are in houserules.js LEGACY_FUR):
+// kind = the tag level.js hides its fallback boxes by, model = the GLB file, x / y / z = the group origin (null = the axis the `back` wall snap derives), back = [axis, wall].
+const specOf = (it) => ({ front: it.front, face: it.face, fit: it.fit, at: [it.x, it.y, it.z], ...(it.back ? { back: it.back } : {}), ...(it.cast ? { cast: true } : {}) });
 const dirAngle = { '+z': 0, '+x': Math.PI / 2, '-z': Math.PI, '-x': -Math.PI / 2 };
 
 let portrait = null;
@@ -115,6 +81,9 @@ function place(root, spec) {
   g.position.set(x, ay, z);
   return g;
 }
+
+export const loadGlb = async (n) => loader.parseAsync(await fetchModel(n), BASE);
+export { place, prep };   // the Blender display of stage/house.blend is made with the game's own placement (detail_loop/house_measure.cjs)
 
 // .glb normally; some hosts only serve text, so a base64 .json copy is tried as a fallback
 async function fetchModel(n) {
@@ -208,28 +177,21 @@ function fixup(n, g, scene, level) {
 
 export async function loadProps(scene, level, onProgress) {
   portrait = level.portraitTex || null;
-  const names = Object.keys(PLACE);
+  const items = HOUSE.place;   // house.json order = the legacy build order (a kind's first instance, then its clones; the six chairs last)
+  const kinds = [...new Set(items.map(it => it.kind))];
   const results = {};
-  const files = [...new Set(names.map(n => PLACE[n].file || n))];
-  const all = files.concat(['chair', 'emily', 'santa']); let got = 0;
+  const files = [...new Set(items.map(it => it.model))];
+  const all = files.concat(files.includes('chair') ? [] : ['chair']).concat(['emily', 'santa']); let got = 0;
   await Promise.all(all.map(async n => {
     try { results[n] = await loader.parseAsync(await fetchModel(n), BASE); }
     catch (e) { console.warn('model failed', n, e); }
     onProgress && onProgress(n, ++got, all.length);
   }));
-  for (const n of names) {
-    const gltf = results[PLACE[n].file || n]; if (!gltf) continue;
-    scene.add(mergeStatic(fixup(n, place(prep(gltf.scene, PLACE[n]), PLACE[n]), scene, level)));
-    for (const c of PLACE[n].clones || []) scene.add(mergeStatic(fixup(n, place(prep(gltf.scene.clone(true), PLACE[n]), { ...PLACE[n], at: c }), scene, level)));
+  for (const n of kinds) {
+    const its = items.filter(it => it.kind === n), gltf = results[its[0].model]; if (!gltf) continue;
+    // the first instance of a kind is built from the loaded scene itself, its clones (and every chair) from copies of it
+    its.forEach((it, i) => { const spec = specOf(it), src = i === 0 && n !== 'chairs' ? gltf.scene : gltf.scene.clone(true); scene.add(mergeStatic(fixup(n, place(prep(src, n === 'chairs' ? {} : spec), spec), scene, level))); });
     (level.props[n] || []).forEach(m => { m.visible = false; });
-  }
-  // six dining chairs round the table, facing it
-  if (results.chair) {
-    for (let k = 0; k < 3; k++) for (const side of [-1, 1]) {
-      const r = prep(results.chair.scene.clone(true));
-      scene.add(mergeStatic(place(r, { front: '+x', face: side < 0 ? '+x' : '-x', fit: ['h', 1.02], at: [8.9 + side * 0.82, 0, 2.0 + k * 0.9] })));
-    }
-    (level.props.chairs || []).forEach(m => { m.visible = false; });
   }
   return results;
 }

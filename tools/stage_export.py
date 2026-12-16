@@ -509,9 +509,13 @@ def run_area(name, blend, out):
     if A["--save"] or (GUI and not A["--check"]):
         strip_preview()
         refresh_proxies()
-        bpy.ops.wm.save_mainfile(compress=False)
+        bpy.ops.wm.save_mainfile(compress=(cfg.get('kit') == 'house'))
     path = bpy.data.filepath if GUI else blend
-    J = export_v2(name, cfg) if cfg.get('version', 1) >= 2 else export()
+    if cfg.get('kit') == 'house':
+        import stage_house
+        J = stage_house.export_house(name, cfg, err, warn)
+    else:
+        J = export_v2(name, cfg) if cfg.get('version', 1) >= 2 else export()
     for w in WARN:
         print('stage_export WARNING [%s]:' % name, w)
     if ERR:
@@ -532,7 +536,7 @@ def run_area(name, blend, out):
         return False
     os.makedirs(os.path.dirname(out), exist_ok=True)
     open(out, 'w').write(text)
-    print('stage_export: wrote', out, '(%d props)' % len(J['props']))
+    print('stage_export: wrote', out, '(%d props)' % len(J.get('props', J.get('furniture', []))))
     return False
 
 

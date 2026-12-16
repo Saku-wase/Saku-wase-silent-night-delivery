@@ -5,6 +5,8 @@
 import fs from 'node:fs';
 import * as C from '../src/stageconst.js';
 import { DECAL_TYPES, GROUND_TYPES, LIGHT_STATES } from '../src/structrules.js';
+import * as HC from '../src/houseconst.js';
+import { FUR_ORDER, LEGACY_HIDES, LEGACY_LIGHTS, FIXED, OWNED, NAV_TIED, MODEL_FILES, legacyJson } from '../src/houserules.js';
 const root = new URL('..', import.meta.url).pathname;
 export const registry = JSON.parse(fs.readFileSync(root + 'tools/stage_areas.json', 'utf8'));
 const r4 = v => Math.round(v * 1e4) / 1e4;
@@ -47,6 +49,10 @@ export function buildRefs() {
       points: { 'ref.back_door': { x: -30, z: -80.95 } },
     };
   }
+  // phase 3: the house (stage/house.blend). order lists = the legacy build order of the arrays; the shell constants draw the reference collection; legacy = the seed of the first export
+  if (registry.house) out.house = { order: FUR_ORDER, hideOrder: LEGACY_HIDES.map(h => h.id), lightOrder: LEGACY_LIGHTS.map(l => l.id), fixed: FIXED, owned: OWNED, navTied: NAV_TIED, models: MODEL_FILES, legacy: legacyJson(),
+    shell: { W: HC.W, HW: HC.HW, D: HC.D, FL2: HC.FL2, CEIL: HC.CEIL, HALL: HC.HALL, STAIRS: HC.STAIRS, ROOMS: HC.ROOMS, DOOR_DEFS: HC.DOOR_DEFS },
+    nav: { nodes: HC.LEGACY_NAV_NODES, edges: HC.NAV_EDGES } };
   // host faces of the decals (stageconst.js FACES), per area: drawn as thin wire boxes in 90_reference (ref.face.*) and the frames the exporter projects a decal onto
   for (const [id, f] of Object.entries(C.FACES)) { const a = (out.areas[f.area] ||= {}); (a.faces ||= {})[id] = { ox: f.ox, oz: f.oz, nx: f.nx, nz: f.nz, len: f.len, h: f.h, chunk: f.chunk || null }; }
   return JSON.parse(JSON.stringify(out), (k, v) => typeof v === 'number' ? r4(v) : v);

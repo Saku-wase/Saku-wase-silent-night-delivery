@@ -9,14 +9,9 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { T, rugTex, brickTex, windowTex, faceTex, blobTex, parlourPaper, nurseryPaper, diningPaper, hallPaper, limewash, boardsTex, encaustic, carpetTex, ceilTex, haloTex, stainTex, stripTex, moonPoolTex, deskTex, ragTex, runnerTex, portraitTex, newsTex, cardTex, dollFacade, hallDoorTex, fanTex, scrawlTex, keepOutTex } from './textures.js';
 import { pbr, metricBox, metricUV } from './pbr.js';
 
-export const W = 5.5;            // one terrace plot (used by the street)
-export const HW = 11, D = 11, FL2 = 2.9, CEIL = 2.75;
-export const HALL = { x0: 4.25, x1: 6.75 };
-export const STAIRS = [
-  { name: 'grand', x0: 5.75, x1: 6.75, z0: 4.0, z1: 8.0, steps: 13, creaky: [2, 6] },
-  { name: 'back', x0: 9.85, x1: 11.0, z0: 6.3, z1: 10.3, steps: 13, creaky: [4] },
-];
-export const STAIR = STAIRS[0];
+import { W, HW, D, FL2, CEIL, HALL, STAIRS, STAIR, ROOMS, DOOR_DEFS, LEGACY_NAV_NODES, NAV_EDGES } from './houseconst.js';
+import { HOUSE } from './stagedata.js';   // phase 3: furniture offsets, hide spots, room lights, the stocking and tree-present spots (src/stage/house.json, edited in stage/house.blend)
+export { W, HW, D, FL2, CEIL, HALL, STAIRS, STAIR, ROOMS, DOOR_DEFS };
 export const CREAKY_BOARDS = [{ x: 1.95, z: 1.95, r: 0.38, y: 0 }, { x: 5.0, z: 6.6, r: 0.4, y: FL2 }];
 
 // y (optional): only count the stair if the feet are near its surface, so the space UNDER a staircase stays ground floor
@@ -29,29 +24,6 @@ export function floorAt(x, z, curY) {
   return curY > FL2 / 2 ? FL2 : 0;
 }
 
-// rooms (for the light and "where is she" logic)
-export const ROOMS = {
-  parlour: { x0: 0, x1: HALL.x0, z0: 0, z1: 5.5, fl: 0 }, study: { x0: 0, x1: HALL.x0, z0: 5.5, z1: D, fl: 0 },
-  dining: { x0: HALL.x1, x1: HW, z0: 0, z1: 5.5, fl: 0 }, kitchen: { x0: HALL.x1, x1: HW, z0: 5.5, z1: D, fl: 0 },
-  hall: { x0: HALL.x0, x1: HALL.x1, z0: 0, z1: D, fl: 0 },
-  nursery: { x0: 0, x1: HALL.x0, z0: 0, z1: 5.5, fl: 1 }, playroom: { x0: 0, x1: HALL.x0, z0: 5.5, z1: D, fl: 1 },
-  parents: { x0: HALL.x1, x1: HW, z0: 0, z1: 5.5, fl: 1 }, bath: { x0: HALL.x1, x1: HW, z0: 5.5, z1: D, fl: 1 },
-  landing: { x0: HALL.x0, x1: HALL.x1, z0: 0, z1: D, fl: 1 },
-};
-// Hinged room doors (every doorway in the house except the locked ones). ax 'z': wall runs along z at x=pos; ax 'x': wall runs along x at z=pos.
-// hinge: which end of the opening carries the hinge; sw: swing side (+1 / -1 along the wall normal); open: initial state
-export const DOOR_DEFS = [
-  { name: 'd_parlour', ax: 'z', pos: HALL.x0, a: 3.4, b: 4.3, fl: 0, hinge: 'a', sw: -1, open: true },
-  { name: 'd_study', ax: 'z', pos: HALL.x0, a: 7.6, b: 8.5, fl: 0, hinge: 'b', sw: -1, open: false },
-  { name: 'd_dining', ax: 'z', pos: HALL.x1, a: 1.4, b: 2.3, fl: 0, hinge: 'a', sw: 1, open: true },
-  { name: 'd_kitchen', ax: 'z', pos: HALL.x1, a: 9.0, b: 9.9, fl: 0, hinge: 'b', sw: 1, open: false },
-  { name: 'd_ps', ax: 'x', pos: 5.5, a: 1.5, b: 2.4, fl: 0, hinge: 'a', sw: 1, open: true },
-  { name: 'd_dk', ax: 'x', pos: 5.5, a: 7.6, b: 8.5, fl: 0, hinge: 'b', sw: 1, open: true },
-  { name: 'd_nursery', ax: 'z', pos: HALL.x0, a: 3.4, b: 4.3, fl: 1, hinge: 'a', sw: -1, open: true },
-  { name: 'd_playroom', ax: 'z', pos: HALL.x0, a: 8.6, b: 9.5, fl: 1, hinge: 'b', sw: -1, open: false },
-  { name: 'd_bath', ax: 'z', pos: HALL.x1, a: 9.0, b: 9.9, fl: 1, hinge: 'b', sw: 1, open: false },
-  { name: 'd_np', ax: 'x', pos: 5.5, a: 1.5, b: 2.4, fl: 1, hinge: 'a', sw: 1, open: true },
-];
 export const DOOR_OPEN = {};   // name -> openness 0..1 (read by the voice model)
 // parameter 0..1 where the segment crosses the doorway, or -1
 export function doorCross(def, x0, z0, x1, z1) {
@@ -67,32 +39,20 @@ export function roomAt(x, z, y) {
 }
 
 // Emily's walking graph: [name, x, z, floor]
-export const NAV_NODES = [
-  ['settee', 2.5, 3.55, 0], ['p_c', 2.0, 2.4, 0], ['p_tree', 2.4, 1.7, 0], ['p_fire', 1.1, 2.6, 0], ['p_door', 3.85, 3.85, 0], ['p_sdoor', 1.95, 5.0, 0],
-  ['h_p', 4.85, 3.85, 0], ['h_front', 5.2, 1.8, 0], ['h_d', 6.3, 1.85, 0], ['h_sbot', 6.25, 3.6, 0], ['h_mid', 5.0, 6.0, 0], ['h_s', 4.75, 8.05, 0], ['h_back', 5.2, 9.45, 0], ['h_k', 6.3, 9.45, 0],
-  ['d_door', 7.2, 1.85, 0], ['d_c', 7.5, 3.6, 0], ['d_k', 8.05, 5.0, 0],
-  ['k_d', 8.05, 6.0, 0], ['k_c', 7.4, 7.3, 0], ['k_h', 7.2, 9.45, 0], ['k_bs', 10.4, 5.95, 0],
-  ['s_door', 3.8, 8.05, 0], ['s_c', 2.0, 7.4, 0], ['s_p', 1.95, 6.0, 0],
-  ['u_stop', 6.25, 8.45, 1], ['u_back', 5.0, 8.6, 1], ['u_mid', 5.0, 6.0, 1], ['u_n', 4.85, 3.85, 1], ['u_front', 5.2, 1.8, 1], ['u_pl', 4.75, 9.05, 1], ['u_b', 6.3, 9.45, 1],
-  ['n_door', 3.8, 3.85, 1], ['n_c', 2.0, 2.9, 1], ['n_stock', 1.05, 2.9, 1], ['n_pl', 1.95, 5.0, 1],
-  ['pl_door', 3.8, 9.05, 1], ['pl_c', 2.1, 8.2, 1], ['pl_n', 1.95, 6.0, 1],
-  ['b_door', 7.2, 9.45, 1], ['b_c', 8.4, 8.4, 1], ['b_corner', 9.4, 10.6, 1], ['b_bstop', 10.4, 10.65, 1],
-];
-export const NAV_EDGES = [
-  ['settee', 'p_c'], ['settee', 'p_door'], ['p_c', 'p_tree'], ['p_c', 'p_fire'], ['p_c', 'p_door'], ['p_c', 'p_sdoor'], ['p_door', 'h_p'],
-  ['h_p', 'h_front'], ['h_front', 'h_d'], ['h_p', 'h_sbot'], ['h_front', 'h_sbot'], ['h_p', 'h_mid'], ['h_mid', 'h_s'], ['h_s', 'h_back'], ['h_back', 'h_k'],
-  ['h_d', 'd_door'], ['d_door', 'd_c'], ['d_c', 'd_k'], ['d_k', 'k_d'], ['k_d', 'k_c'], ['k_c', 'k_h'], ['k_h', 'h_k'], ['k_d', 'k_bs'], ['k_c', 'k_bs'],
-  ['h_s', 's_door'], ['s_door', 's_c'], ['s_c', 's_p'], ['s_p', 'p_sdoor'],
-  ['h_sbot', 'u_stop'], ['k_bs', 'b_bstop'],
-  ['u_stop', 'u_back'], ['u_back', 'u_mid'], ['u_mid', 'u_n'], ['u_n', 'u_front'], ['u_n', 'n_door'], ['u_back', 'u_pl'], ['u_back', 'u_b'], ['u_stop', 'u_b'],
-  ['n_door', 'n_c'], ['n_c', 'n_stock'], ['n_c', 'n_pl'], ['n_pl', 'pl_n'], ['pl_n', 'pl_c'], ['pl_c', 'pl_door'], ['pl_door', 'u_pl'],
-  ['u_b', 'b_door'], ['b_door', 'b_c'], ['b_c', 'b_corner'], ['b_corner', 'b_bstop'],
-];
+export const NAV_NODES = LEGACY_NAV_NODES.map(([k, x, z, f]) => HOUSE.nav[k] ? [k, x + HOUSE.nav[k][0], z + HOUSE.nav[k][1], f] : [k, x, z, f]);
+export { NAV_EDGES };
 
 export function buildLevel(scene0) {
   const root = new THREE.Group(); root.name = 'houseRoot'; scene0.add(root); const scene = root;
   const colliders = [], occluders = [], interact = [], hides = [];
   const props = {}; let TAG = null; const tagPush = (o) => { if (TAG) (props[TAG] ||= []).push(o); return o; };
+  // furniture ownership (phase 3): OWN(id) opens a span, OWN() closes it; everything built in between (meshes of the root, colliders, hit boxes) belongs to the furniture item `fur.<id>`
+  // and is moved by the item's offset from its legacy position before the static pieces are baked (applyFurniture). A span can be re-opened for the same item.
+  const spans = []; let span = null;
+  const OWN = (id) => {
+    if (span) { span.objs = root.children.slice(span.c0); span.cols = colliders.slice(span.k0); spans.push(span); span = null; }
+    if (id) span = { id: 'fur.' + id, c0: root.children.length, k0: colliders.length };
+  };
   const lCache = new Map();
   const L = (o) => { if (o.map || o.normalMap) return new THREE.MeshLambertMaterial(o); const k = JSON.stringify(o); if (!lCache.has(k)) lCache.set(k, new THREE.MeshLambertMaterial(o)); return lCache.get(k); };
   const dmesh = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.receiveShadow = true; m.userData.static = true; root.add(m); return m; };
@@ -560,7 +520,7 @@ export function buildLevel(scene0) {
   [[-0.5, 0], [-0.3, 1], [0.15, 2]].forEach(([dz, v], i) => dmesh(new THREE.BoxGeometry(0.012, 0.11, 0.08), L({ map: cardTex(v) }), 0.5, 1.275, fz + dz, 0, 0, 0).rotation.set(0, 0.2 - i * 0.2, 0.12 * (i - 1)));
   // tree
   const tx = 3.15, tz = 0.95;
-  TAG = 'tree';
+  OWN('tree'); TAG = 'tree';
   box(0.4, 0.3, 0.4, L({ color: 0x5a2a18 }), tx, 0.15, tz);
   const mTree = L({ color: 0x1e3220 }), mTreeD = L({ color: 0x16261a });
   [[0.8, 0.7, 0.55], [0.66, 0.65, 0.95], [0.52, 0.6, 1.32], [0.34, 0.55, 1.66], [0.16, 0.4, 1.95]].forEach(([r, h, y], i) => {
@@ -574,13 +534,14 @@ export function buildLevel(scene0) {
     deco(0.025, 0.07, 0.025, M.cream, x, y, z); candleFlames.push(deco(0.02, 0.035, 0.02, B({ color: 0xffd27a }), x, y + 0.055, z));
   }
   deco(0.07, 0.12, 0.02, B({ color: 0xf0d070 }), tx, 2.17, tz);
-  TAG = null;
-  hit(1.2, 0.5, 1.2, tx - 0.25, 0.25, tz + 0.55, 'tree', 'クリスマスツリー');
-  const presentTree = new THREE.Group(); scene.add(presentTree); presentTree.position.set(tx - 0.5, 0, tz + 0.65); presentTree.visible = false;
+  TAG = null; OWN();
+  const tp = HOUSE.spots.treePresent;   // the present under the tree (spot of house.json; legacy tree + (-0.5, 0.65)); the interaction box sits 0.25 / -0.1 from it
+  hit(1.2, 0.5, 1.2, tp.x + 0.25, 0.25, tp.z - 0.1, 'tree', 'クリスマスツリー');
+  const presentTree = new THREE.Group(); scene.add(presentTree); presentTree.position.set(tp.x, 0, tp.z); presentTree.visible = false;
   deco(0.3, 0.22, 0.3, L({ color: 0x1f4a2e }), 0, 0.11, 0, presentTree); deco(0.31, 0.23, 0.05, L({ color: 0xd8b060 }), 0, 0.11, 0, presentTree); deco(0.05, 0.23, 0.31, L({ color: 0xd8b060 }), 0, 0.11, 0, presentTree);
   // settee (head end towards the door)
   const sx = 1.75, sz = 4.4;
-  TAG = 'sofa';
+  OWN('sofa'); TAG = 'sofa';
   box(1.8, 0.42, 0.75, M.sett, sx, 0.31, sz); box(1.8, 0.6, 0.16, M.settD, sx, 0.7, sz + 0.32);
   box(0.18, 0.42, 0.75, M.settD, sx - 0.9, 0.62, sz); box(0.18, 0.42, 0.75, M.settD, sx + 0.9, 0.62, sz);
   TAG = null;
@@ -589,16 +550,19 @@ export function buildLevel(scene0) {
   blanket.position.set(sx - 0.15, 0.62, sz - 0.02); blanket.castShadow = true; blanket.receiveShadow = true; scene.add(blanket);
   const pillow = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.24, 6, 12), M.lace); pillow.rotation.x = Math.PI / 2; pillow.scale.set(1.3, 1, 0.6);
   pillow.position.set(sx + 0.55, 0.62, sz); scene.add(pillow);
+  OWN();
   rug(2.6, 2.0, 1.9, 0, 2.6);
-  TAG = 'armchair'; box(0.75, 0.42, 0.75, M.settD, 1.0, 0.3, 0.75); box(0.75, 0.62, 0.14, M.sett, 1.0, 0.82, 0.44);
-  box(0.14, 0.3, 0.75, M.sett, 0.67, 0.62, 0.75); box(0.14, 0.3, 0.75, M.sett, 1.33, 0.62, 0.75); TAG = null;
+  OWN('armchair'); TAG = 'armchair'; box(0.75, 0.42, 0.75, M.settD, 1.0, 0.3, 0.75); box(0.75, 0.62, 0.14, M.sett, 1.0, 0.82, 0.44);
+  box(0.14, 0.3, 0.75, M.sett, 0.67, 0.62, 0.75); box(0.14, 0.3, 0.75, M.sett, 1.33, 0.62, 0.75); TAG = null; OWN();
   const ttx = 1.15, ttz = 3.35;
+  OWN('sidetable');
   box(0.36, 0.64, 0.36, M.wood, ttx, 0.32, ttz, { occ: false });
   const top = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.04, 10), M.woodL); top.position.set(ttx, 0.66, ttz); scene.add(top);
   deco(0.26, 0.02, 0.26, M.cream, ttx, 0.69, ttz);
   const pies = []; [[-0.06, 0.03], [0.05, -0.04], [0.02, 0.07]].forEach(([dx, dz]) => pies.push(deco(0.08, 0.03, 0.08, L({ color: 0x9a6a3a }), ttx + dx, 0.715, ttz + dz)));
   const sherry = deco(0.04, 0.1, 0.04, L({ color: 0x7a2a20 }), ttx + 0.15, 0.73, ttz - 0.05);
   hit(0.34, 0.3, 0.24, ttx + 0.02, 0.75, ttz - 0.06, 'pies', 'ミンスパイ');   // kept narrow: the charity tin (clue 7) sits on the same table
+  OWN();
   // curtains you can hide behind
   { // pleated curtains, tied back, with a fringed pelmet and a lace net
     const curtM = L({ color: 0x4a1618, side: THREE.DoubleSide });
@@ -614,35 +578,35 @@ export function buildLevel(scene0) {
     const lace = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.55), L({ color: 0x8a8478, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false })); lace.position.set(1.8, 1.55, 0.05); scene.add(lace);
   }
   const curtainHide = deco(1.6, 2.2, 0.1, L({ color: 0x3e1214, transparent: true, opacity: 0.0 }), 1.8, 1.4, 0.32);
-  hides.push({ id: 'curtain', label: 'カーテンの裏', x: 1.8, z: 0.32, y: 0, yaw: 0, exit: { x: 1.8, z: 1.1 }, mesh: curtainHide });
-  blob(sx, sz, 2.4, 1.1); blob(1.0, 0.75, 1.0, 1.0); blob(ttx, ttz, 0.7, 0.7); blob(tx, tz, 1.7, 1.7);
+  hides.push({ id: 'curtain', label: 'カーテンの裏', ...HOUSE.hides.curtain, mesh: curtainHide });
+  OWN('sofa'); blob(sx, sz, 2.4, 1.1); OWN('armchair'); blob(1.0, 0.75, 1.0, 1.0); OWN('sidetable'); blob(ttx, ttz, 0.7, 0.7); OWN('tree'); blob(tx, tz, 1.7, 1.7); OWN();
 
   // ---------- hall ----------
-  TAG = 'hallstand'; box(0.35, 1.9, 0.35, M.wood, 4.55, 0.95, 1.0); deco(0.3, 0.12, 0.3, L({ color: 0x1a1410 }), 4.55, 1.75, 1.0); TAG = null;
+  OWN('hallstand'); TAG = 'hallstand'; box(0.35, 1.9, 0.35, M.wood, 4.55, 0.95, 1.0); deco(0.3, 0.12, 0.3, L({ color: 0x1a1410 }), 4.55, 1.75, 1.0); TAG = null; OWN();
   deco(1.0, 0.005, 3.6, L({ color: 0x3a1a18 }), 5.25, 0.006, 2.0);
-  TAG = 'plantstand'; box(0.3, 0.8, 0.3, M.wood, 4.45, 0.4, 6.5); deco(0.2, 0.5, 0.2, L({ color: 0x2a4a2a }), 4.45, 1.0, 6.5); TAG = null; // plant stand
+  OWN('plantstand'); TAG = 'plantstand'; box(0.3, 0.8, 0.3, M.wood, 4.45, 0.4, 6.5); deco(0.2, 0.5, 0.2, L({ color: 0x2a4a2a }), 4.45, 1.0, 6.5); TAG = null; OWN(); // plant stand
 
   // ---------- study: books, desk, grandfather clock you can hide in ----------
-  TAG = 'bookcases'; for (let i = 0; i < 3; i++) { box(0.4, 2.2, 1.2, M.wood, 0.2, 1.1, 6.6 + i * 1.3); for (let r = 0; r < 4; r++) for (let k = 0; k < 8; k++) deco(0.05, 0.3, 0.12, L({ color: [0x5a1a1a, 0x1a3a2a, 0x3a2a1a, 0x2a2a4a][(k + r) % 4] }), 0.42, 0.5 + r * 0.5, 6.1 + i * 1.3 + k * 0.14); } TAG = null;
-  TAG = 'desk'; box(1.4, 0.08, 0.8, M.woodL, 2.4, 0.76, 8.6); deco(1.2, 0.004, 0.62, L({ map: deskTex() }), 2.4, 0.802, 8.6); box(1.3, 0.7, 0.7, M.wood, 2.4, 0.36, 8.6, { crouchPass: true });
+  TAG = 'bookcases'; for (let i = 0; i < 3; i++) { OWN('bookcases' + (i + 1)); box(0.4, 2.2, 1.2, M.wood, 0.2, 1.1, 6.6 + i * 1.3); for (let r = 0; r < 4; r++) for (let k = 0; k < 8; k++) deco(0.05, 0.3, 0.12, L({ color: [0x5a1a1a, 0x1a3a2a, 0x3a2a1a, 0x2a2a4a][(k + r) % 4] }), 0.42, 0.5 + r * 0.5, 6.1 + i * 1.3 + k * 0.14); } OWN(); TAG = null;
+  OWN('desk'); TAG = 'desk'; box(1.4, 0.08, 0.8, M.woodL, 2.4, 0.76, 8.6); deco(1.2, 0.004, 0.62, L({ map: deskTex() }), 2.4, 0.802, 8.6); box(1.3, 0.7, 0.7, M.wood, 2.4, 0.36, 8.6, { crouchPass: true });
   deco(0.3, 0.03, 0.22, L({ color: 0x6a2a24 }), 2.1, 0.82, 8.7); deco(0.26, 0.012, 0.2, M.cream, 2.1, 0.84, 8.7); deco(0.04, 0.05, 0.04, B({ color: 0x0a0a0a }), 2.7, 0.83, 8.45); deco(0.01, 0.12, 0.01, M.cream, 2.74, 0.9, 8.45);
   { const lg = new THREE.LatheGeometry([[0.001, 0.0], [0.06, 0.0], [0.07, 0.02], [0.03, 0.12], [0.012, 0.16], [0.012, 0.2]].map(([r, y]) => new THREE.Vector2(r, y)), 14); const lamp = new THREE.Mesh(lg, M.brass); lamp.position.set(2.4, 0.804, 8.6); scene.add(lamp);
-    const sh = new THREE.Mesh(new THREE.LatheGeometry([[0.03, 0.17], [0.11, 0.17], [0.13, 0.24], [0.08, 0.31], [0.03, 0.31]].map(([r, y]) => new THREE.Vector2(r, y)), 14), B({ color: 0x9bd29a, side: THREE.DoubleSide })); sh.position.set(2.4, 0.804, 8.6); scene.add(sh); } TAG = null;
-  TAG = 'clock'; const clock = box(0.55, 2.1, 0.45, M.wood, 3.85, 1.05, 10.6); deco(0.36, 0.36, 0.02, M.cream, 3.85, 1.75, 10.36); deco(0.02, 0.5, 0.02, M.brass, 3.85, 1.2, 10.36); TAG = null;
-  hides.push({ id: 'clock', label: '柱時計の中', x: 3.85, z: 10.6, y: 0, yaw: 0, exit: { x: 3.4, z: 9.7 }, mesh: clock });
+    const sh = new THREE.Mesh(new THREE.LatheGeometry([[0.03, 0.17], [0.11, 0.17], [0.13, 0.24], [0.08, 0.31], [0.03, 0.31]].map(([r, y]) => new THREE.Vector2(r, y)), 14), B({ color: 0x9bd29a, side: THREE.DoubleSide })); sh.position.set(2.4, 0.804, 8.6); scene.add(sh); } TAG = null; OWN();
+  OWN('clock'); TAG = 'clock'; const clock = box(0.55, 2.1, 0.45, M.wood, 3.85, 1.05, 10.6); deco(0.36, 0.36, 0.02, M.cream, 3.85, 1.75, 10.36); deco(0.02, 0.5, 0.02, M.brass, 3.85, 1.2, 10.36); TAG = null; OWN();
+  hides.push({ id: 'clock', label: '柱時計の中', ...HOUSE.hides.clock, mesh: clock });
   rug(2.2, 1.6, 2.2, 0, 8.3);
 
   // ---------- dining room ----------
-  TAG = 'diningtable'; box(1.0, 0.06, 2.4, M.woodL, 8.9, 0.76, 2.9, { crouchPass: true });
+  OWN('diningtable'); TAG = 'diningtable'; box(1.0, 0.06, 2.4, M.woodL, 8.9, 0.76, 2.9, { crouchPass: true });
   [[-0.42, -1.1], [0.42, -1.1], [-0.42, 1.1], [0.42, 1.1]].forEach(([dx, dz]) => box(0.06, 0.73, 0.06, M.wood, 8.9 + dx, 0.36, 2.9 + dz, { occ: false }));
-  const cloth = deco(1.1, 0.45, 2.5, M.cloth, 8.9, 0.56, 2.9); occluders.push(cloth); deco(1.12, 0.07, 2.52, L({ color: 0x8a8272 }), 8.9, 0.365, 2.9); TAG = null;
-  TAG = 'chairs'; for (let k = 0; k < 3; k++) { box(0.4, 0.9, 0.4, M.wood, 8.1, 0.45, 2.0 + k * 0.9); box(0.4, 0.9, 0.4, M.wood, 9.7, 0.45, 2.0 + k * 0.9); } TAG = null;
-  deco(0.06, 0.3, 0.06, M.brass, 8.9, 0.95, 2.9); deco(0.03, 0.06, 0.03, B({ color: 0xffd27a }), 8.9, 1.12, 2.9);
-  TAG = 'sideboard'; box(0.5, 0.9, 1.8, M.wood, 10.7, 0.45, 3.4);    // sideboard
-  deco(0.3, 0.1, 0.5, L({ color: 0xb08a50 }), 10.65, 0.95, 3.0); TAG = null;   // the roast goose's leftovers
+  const cloth = deco(1.1, 0.45, 2.5, M.cloth, 8.9, 0.56, 2.9); occluders.push(cloth); deco(1.12, 0.07, 2.52, L({ color: 0x8a8272 }), 8.9, 0.365, 2.9); TAG = null; OWN();
+  TAG = 'chairs'; for (let k = 0; k < 3; k++) { OWN('chair' + (k * 2 + 1)); box(0.4, 0.9, 0.4, M.wood, 8.1, 0.45, 2.0 + k * 0.9); OWN('chair' + (k * 2 + 2)); box(0.4, 0.9, 0.4, M.wood, 9.7, 0.45, 2.0 + k * 0.9); } OWN(); TAG = null;
+  OWN('diningtable'); deco(0.06, 0.3, 0.06, M.brass, 8.9, 0.95, 2.9); deco(0.03, 0.06, 0.03, B({ color: 0xffd27a }), 8.9, 1.12, 2.9); OWN();
+  OWN('sideboard'); TAG = 'sideboard'; box(0.5, 0.9, 1.8, M.wood, 10.7, 0.45, 3.4);    // sideboard
+  deco(0.3, 0.1, 0.5, L({ color: 0xb08a50 }), 10.65, 0.95, 3.0); TAG = null; OWN();   // the roast goose's leftovers
   box(0.4, CEIL, 1.6, M.wallD, 10.8, CEIL / 2, 1.0);                  // chimney breast
   TAG = 'diningfire'; deco(0.3, 1.0, 1.4, M.marble, 10.55, 0.5, 1.0); deco(0.25, 0.6, 0.7, M.dark, 10.52, 0.3, 1.0); TAG = null;
-  blob(8.9, 2.9, 1.6, 3.0);
+  OWN('diningtable'); blob(8.9, 2.9, 1.6, 3.0); OWN();
   deco(0.34, 0.05, 1.55, M.marble, 10.45, 1.22, 1.0);                                 // mantel shelf
   { const vcx = (g, hex) => { g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv'); const c = new THREE.Color(hex), a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) { a[i] = c.r; a[i + 1] = c.g; a[i + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
     const gg = [], gb = (w, h, d, x, y, z, hex) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); gg.push(vcx(g, hex)); };
@@ -652,7 +616,7 @@ export function buildLevel(scene0) {
     const gm = new THREE.Mesh(mergeGeometries(gg, false), L({ vertexColors: true, emissive: 0x0c0c10 })); gm.receiveShadow = true; root.add(gm); }
   deco(0.03, 0.78, 0.82, L({ color: 0x0a0a0a }), 10.58, 0.39, 1.0);
   deco(1.0, 0.03, 2.4, L({ color: 0x101216 }), 10.1, 0.015, 1.0);   // slate hearth slab (neutral, keeps the floor warmth out of the grate)
-  { const tg = [], tc = (g, hex) => { g = g.toNonIndexed(); g.deleteAttribute('uv'); const c = new THREE.Color(hex), a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) { a[i] = c.r; a[i + 1] = c.g; a[i + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); tg.push(g); };
+  OWN('diningtable'); { const tg = [], tc = (g, hex) => { g = g.toNonIndexed(); g.deleteAttribute('uv'); const c = new THREE.Color(hex), a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) { a[i] = c.r; a[i + 1] = c.g; a[i + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); tg.push(g); };
     const gl = [], pr = [[0.001, 0], [0.03, 0], [0.03, 0.06], [0.04, 0.1], [0.035, 0.12]].map(([r, y]) => new THREE.Vector2(r, y));
     for (const px of [8.6, 9.2]) for (const pz of [2.1, 3.7]) {
       let g = new THREE.CylinderGeometry(0.12, 0.12, 0.004, 16); g.translate(px, 0.79, pz); tc(g, 0xf2eee4);
@@ -662,12 +626,12 @@ export function buildLevel(scene0) {
     }
     const tm = new THREE.Mesh(mergeGeometries(tg, false), L({ vertexColors: true })); tm.receiveShadow = true; root.add(tm);
     const wgm = new THREE.Mesh(mergeGeometries(gl.map(g => { g.deleteAttribute('uv'); return g; }), false), L({ color: 0xc8d4e0, transparent: true, opacity: 0.5, depthWrite: false })); root.add(wgm);
-    const dec = new THREE.LatheGeometry([[0.001, 0], [0.05, 0], [0.055, 0.04], [0.03, 0.12], [0.018, 0.2], [0.024, 0.22]].map(([r, y]) => new THREE.Vector2(r, y)), 10); dmesh(dec, L({ color: 0x2a0e10 }), 8.9, 0.79, 3.3); }
+    const dec = new THREE.LatheGeometry([[0.001, 0], [0.05, 0], [0.055, 0.04], [0.03, 0.12], [0.018, 0.2], [0.024, 0.22]].map(([r, y]) => new THREE.Vector2(r, y)), 10); dmesh(dec, L({ color: 0x2a0e10 }), 8.9, 0.79, 3.3); } OWN();
 
   // ---------- kitchen ----------
   TAG = 'range'; box(1.4, 0.9, 0.6, M.iron, 7.9, 0.45, 10.65); deco(1.2, 1.4, 0.5, M.dark, 7.9, 1.6, 10.7);
   deco(0.4, 0.2, 0.04, B({ color: 0x6a2a10 }), 7.9, 0.35, 10.33); TAG = null;
-  TAG = 'kitchentable'; box(1.4, 0.06, 0.9, L({ color: 0x9a8460 }), 8.0, 0.75, 8.0, { crouchPass: true });
+  OWN('kitchentable'); TAG = 'kitchentable'; box(1.4, 0.06, 0.9, L({ color: 0x9a8460 }), 8.0, 0.75, 8.0, { crouchPass: true });
   [[-0.6, -0.38], [0.6, -0.38], [-0.6, 0.38], [0.6, 0.38]].forEach(([dx, dz]) => box(0.06, 0.72, 0.06, M.wood, 8.0 + dx, 0.36, 8.0 + dz, { occ: false }));
   const kcloth = deco(1.46, 0.4, 0.96, L({ color: 0xc8c0b0, transparent: true, opacity: 0.85 }), 8.0, 0.6, 8.0); occluders.push(kcloth); TAG = null;
   const jugG = new THREE.LatheGeometry([[0.001, 0], [0.04, 0], [0.05, 0.03], [0.052, 0.09], [0.04, 0.15], [0.034, 0.165], [0.042, 0.175], [0.04, 0.18]].map(([r, y]) => new THREE.Vector2(r, y - 0.09)), 12);
@@ -678,10 +642,11 @@ export function buildLevel(scene0) {
   [[7.85, 8.25], [8.05, 8.3], [8.45, 7.95]].forEach(([x, z]) => dmesh(new THREE.CylinderGeometry(0.04, 0.032, 0.07, 10), L({ color: 0xd8d2c4 }), x, 0.815, z));
   dmesh(new THREE.CylinderGeometry(0.045, 0.045, 0.008, 10), L({ color: 0x7a7a78 }), 7.75, 0.784, 8.15);
   dmesh(new THREE.CylinderGeometry(0.02, 0.02, 0.07, 8), L({ color: 0xd8cfae }), 8.15, 0.815, 7.65);
+  OWN();
   // D1: candle flame + halo on the table, ember fan on the floor before the range, moon-pool under the window
-  { const fl = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), B({ color: 0xffc070 })); fl.scale.y = 1.6; fl.position.set(8.15, 0.875, 7.65); scene.add(fl);
+  OWN('kitchentable'); { const fl = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), B({ color: 0xffc070 })); fl.scale.y = 1.6; fl.position.set(8.15, 0.875, 7.65); scene.add(fl);
     const hs = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex('255,170,90', 0.4), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.35, fog: false, color: 0x8a5020 })); hs.scale.set(0.4, 0.4, 1); hs.position.set(8.15, 0.89, 7.65); scene.add(hs);
-    const ef = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.0), new THREE.MeshBasicMaterial({ color: 0x8a3a10, map: haloTex('255,255,255', 1), blending: THREE.AdditiveBlending, transparent: true, opacity: 0.5, depthWrite: false, fog: false }));
+    OWN(); const ef = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.0), new THREE.MeshBasicMaterial({ color: 0x8a3a10, map: haloTex('255,255,255', 1), blending: THREE.AdditiveBlending, transparent: true, opacity: 0.5, depthWrite: false, fog: false }));
     ef.rotation.x = -Math.PI / 2; ef.position.set(7.9, 0.012, 9.85); ef.renderOrder = 3; scene.add(ef);
     const kp = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.5), new THREE.MeshBasicMaterial({ map: moonPoolTex(), opacity: 0.3, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, fog: false }));
     kp.rotation.x = -Math.PI / 2; kp.position.set(8.5, 0.007, D - 0.9); kp.renderOrder = 3; scene.add(kp); }
@@ -689,32 +654,33 @@ export function buildLevel(scene0) {
   [[9.1, 10.7, 0.3], [9.3, 10.55, -0.4]].forEach(([x, z, r]) => { dmesh(new THREE.BoxGeometry(0.1, 0.15, 0.26), L({ color: 0x1c1410 }), x, 0.075, z, 0, r, 0); dmesh(new THREE.BoxGeometry(0.1, 0.07, 0.1), L({ color: 0x1c1410 }), x + Math.sin(r) * 0.13, 0.035, z + Math.cos(r) * 0.13, 0, r, 0); });
   const scut = (x, y, z) => { dmesh(new THREE.CylinderGeometry(0.11, 0.15, 0.3, 9), M.iron, x, y + 0.15, z); dmesh(new THREE.CylinderGeometry(0.1, 0.1, 0.04, 9), L({ color: 0x050505 }), x, y + 0.29, z); };
   scut(0.5, 0, 4.0);
-  hit(0.4, 0.4, 0.4, 7.7, 0.9, 7.9, 'milk', '牛乳');
-  TAG = 'pantry'; const pantry = box(0.65, 2.1, 0.6, M.wood, 7.15, 1.05, 5.9); TAG = null;
-  hides.push({ id: 'pantry', label: '食料棚の中', x: 7.15, z: 5.9, y: 0, yaw: Math.PI, exit: { x: 7.3, z: 6.8 }, mesh: pantry });
-  blob(8.0, 8.0, 1.7, 1.2);
+  OWN('kitchentable'); hit(0.4, 0.4, 0.4, 7.7, 0.9, 7.9, 'milk', '牛乳'); OWN();
+  OWN('pantry'); TAG = 'pantry'; const pantry = box(0.65, 2.1, 0.6, M.wood, 7.15, 1.05, 5.9); TAG = null; OWN();
+  hides.push({ id: 'pantry', label: '食料棚の中', ...HOUSE.hides.pantry, mesh: pantry });
+  OWN('kitchentable'); blob(8.0, 8.0, 1.7, 1.2); OWN();
 
   // ---------- nursery ----------
   const nf = FL2;
   box(0.4, CEIL, 0.5, M.wallN, 0.2, nf + CEIL / 2, fz - 0.75); box(0.4, CEIL, 0.5, M.wallN, 0.2, nf + CEIL / 2, fz + 0.75);
   box(0.4, CEIL - 0.95, 1.0, M.wallN, 0.2, nf + 0.95 + (CEIL - 0.95) / 2, fz);
   TAG = 'nurseryfire'; deco(0.25, 0.95, 1.4, M.marble, 0.33, nf + 0.475, fz); deco(0.22, 0.55, 0.6, M.dark, 0.38, nf + 0.28, fz); deco(0.34, 0.06, 1.6, M.woodL, 0.38, nf + 0.98, fz); TAG = null;
-  const stocking = new THREE.Group(); scene.add(stocking); stocking.position.set(0.58, nf + 0.7, fz + 0.3); stocking.scale.setScalar(1.4);
+  const stk = HOUSE.spots.stocking;   // the stocking (spot of house.json; legacy 0.58, nf + 0.7, fz + 0.3, scale 1.4)
+  const stocking = new THREE.Group(); scene.add(stocking); stocking.position.set(stk.x, stk.y, stk.z); stocking.scale.setScalar(stk.scale);
   deco(0.05, 0.34, 0.13, M.red, 0, 0, 0, stocking); deco(0.05, 0.11, 0.22, M.red, 0, -0.16, 0.06, stocking); deco(0.055, 0.08, 0.14, M.cream, 0, 0.17, 0, stocking);
   const letter = deco(0.01, 0.1, 0.08, L({ color: 0xe8dcc0 }), 0.03, 0.2, -0.02, stocking);
   const stockingPresent = new THREE.Group(); stocking.add(stockingPresent); stockingPresent.position.set(0.02, 0.24, 0.02); stockingPresent.visible = false;   // the four sack gifts are built below (after the doll face texture)
-  hit(0.8, 1.5, 1.4, 0.8, nf + 0.9, fz + 0.2, 'stocking', '靴下');
+  hit(0.8, 1.5, 1.4, stk.x + 0.22, nf + 0.9, stk.z - 0.1, 'stocking', '靴下');
   deco(0.03, 0.78, 0.82, L({ color: 0x0a0a0a }), 0.415, nf + 0.39, 2.6);
   // bed you can crawl under (crouch)
-  box(1.9, 0.06, 1.3, M.wood, 3.15, nf + 0.55, 4.78, { crouchPass: true }); TAG = 'bed';
+  OWN('bed'); box(1.9, 0.06, 1.3, M.wood, 3.15, nf + 0.55, 4.78, { crouchPass: true }); TAG = 'bed';
   deco(1.55, 0.12, 0.95, M.cream, 3.3, nf + 0.57, 4.85); deco(0.35, 0.1, 0.85, M.lace, 3.95, nf + 0.67, 4.85);
   deco(0.06, 0.9, 1.0, M.iron, 4.12, nf + 0.45, 4.85); deco(0.06, 0.6, 1.0, M.iron, 2.48, nf + 0.3, 4.85);
-  const bedskirt = deco(1.6, 0.3, 1.02, L({ color: 0x7a5a5a }), 3.3, nf + 0.3, 4.85); TAG = null; occluders.push(bedskirt); bedskirt.visible = true;
-  TAG = 'wardrobe'; const wardrobe = box(0.6, 2.1, 1.0, M.wood, 3.85, nf + 1.05, 1.4); TAG = null;
-  hides.push({ id: 'wardrobe', label: '衣装だんすの中', x: 3.85, z: 1.4, y: nf, yaw: Math.PI / 2, exit: { x: 3.1, z: 1.4 }, mesh: wardrobe });
-  TAG = 'rockinghorse'; box(0.25, 0.55, 0.8, L({ color: 0x8a6a4a }), 1.0, nf + 0.4, 1.0); TAG = null;
-  TAG = 'nightstand'; box(0.4, 0.55, 0.4, M.wood, 3.5, nf + 0.275, 3.0, { occ: false });
-  const lantern = deco(0.1, 0.16, 0.1, B({ color: 0xffc070 }), 3.5, nf + 0.64, 3.0); TAG = null;
+  const bedskirt = deco(1.6, 0.3, 1.02, L({ color: 0x7a5a5a }), 3.3, nf + 0.3, 4.85); TAG = null; occluders.push(bedskirt); bedskirt.visible = true; OWN();
+  OWN('wardrobe'); TAG = 'wardrobe'; const wardrobe = box(0.6, 2.1, 1.0, M.wood, 3.85, nf + 1.05, 1.4); TAG = null; OWN();
+  hides.push({ id: 'wardrobe', label: '衣装だんすの中', ...HOUSE.hides.wardrobe, mesh: wardrobe });
+  OWN('rockinghorse'); TAG = 'rockinghorse'; box(0.25, 0.55, 0.8, L({ color: 0x8a6a4a }), 1.0, nf + 0.4, 1.0); TAG = null; OWN();
+  OWN('nightstand'); TAG = 'nightstand'; box(0.4, 0.55, 0.4, M.wood, 3.5, nf + 0.275, 3.0, { occ: false });
+  const lantern = deco(0.1, 0.16, 0.1, B({ color: 0xffc070 }), 3.5, nf + 0.64, 3.0); TAG = null; OWN();
   rug(1.8, 1.4, 1.9, nf, 2.6);
   const ragM = L({ map: ragTex() }), runM = L({ map: runnerTex() }); runM.map.repeat.set(1, 4);
   deco(1.2, 0.01, 0.9, ragM, 1.9, nf + 0.005, 8.4);                                   // playroom rag rug
@@ -745,15 +711,15 @@ export function buildLevel(scene0) {
   dollIM.instanceColor.needsUpdate = true; dollIM.frustumCulled = false; tmpO.rotation.set(0, 0, 0);
   hit(0.5, 1.2, 2.7, 0.4, nf + 1.5, 7.6, 'dolls', '人形の棚');
   dmesh(new THREE.BoxGeometry(0.22, 0.016, 0.3), L({ color: 0x20262a }), 2.1, nf + 0.02, 8.2, 0, 0.3, 0); dmesh(new THREE.BoxGeometry(0.06, 0.012, 0.012), M.cream, 2.15, nf + 0.03, 8.25, 0, 0.9, 0);
-  TAG = 'dollchair'; box(0.6, 0.45, 0.6, M.wood, 2.9, nf + 0.22, 9.9); box(0.6, 0.6, 0.12, M.wood, 2.9, nf + 0.75, 10.15); TAG = null;
+  OWN('dollchair'); TAG = 'dollchair'; box(0.6, 0.45, 0.6, M.wood, 2.9, nf + 0.22, 9.9); box(0.6, 0.6, 0.12, M.wood, 2.9, nf + 0.75, 10.15); TAG = null;
   const bigDoll = new THREE.Group(); scene.add(bigDoll); bigDoll.position.set(2.9, nf + 0.45, 9.85);
   { const bm = new THREE.Mesh(dollBodyG, L({ color: 0xb8a890 })); bm.scale.setScalar(2.2); bm.position.y = 0.0; bigDoll.add(bm); }
   const bigHead = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), L({ map: dollFace })); bigHead.position.y = 0.55; bigHead.rotation.y = Math.PI; bigDoll.add(bigHead);
   { const bon = new THREE.Mesh(new THREE.SphereGeometry(0.145, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), L({ color: 0xd0c4aa, side: THREE.DoubleSide })); bon.position.y = 0.02; bon.rotation.x = -0.25; bigHead.add(bon);
     const brim = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.014, 5, 12, Math.PI), L({ color: 0xd0c4aa })); brim.position.set(0, 0.03, 0.05); brim.rotation.set(-0.2, Math.PI, 0); bigHead.add(brim); }
-  hit(0.7, 1.0, 0.7, 2.9, nf + 0.6, 9.85, 'bigdoll', '大きな人形');
-  TAG = 'toychest'; const chest = box(1.0, 0.6, 0.55, L({ color: 0x5a3a24 }), 1.4, nf + 0.3, 10.6); TAG = null;
-  hides.push({ id: 'chest', label: 'おもちゃ箱の中', x: 1.4, z: 10.6, y: nf - 0.55, yaw: 0, exit: { x: 1.4, z: 9.7 }, mesh: chest });
+  hit(0.7, 1.0, 0.7, 2.9, nf + 0.6, 9.85, 'bigdoll', '大きな人形'); OWN();
+  OWN('toychest'); TAG = 'toychest'; const chest = box(1.0, 0.6, 0.55, L({ color: 0x5a3a24 }), 1.4, nf + 0.3, 10.6); TAG = null; OWN();
+  hides.push({ id: 'chest', label: 'おもちゃ箱の中', ...HOUSE.hides.chest, mesh: chest });
   { const fd = new THREE.Group(); fd.position.set(1.55, nf + 0.1, 9.95); fd.rotation.set(Math.PI / 2, 0, 0.5, 'YXZ');   // D5: a doll lying face-down by the chest
     fd.add(new THREE.Mesh(dollBodyG, L({ color: 0x8a5a4a }))); const fh = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), L({ map: dollFace })); fh.position.y = 0.245; fd.add(fh); scene.add(fd); }
   TAG = 'dollhouse'; box(0.5, 0.8, 0.9, invis, 0.42, nf + 0.4, 7.5); TAG = null;        // collider only; the doll's house is built procedurally below
@@ -777,18 +743,18 @@ export function buildLevel(scene0) {
   dmesh(new THREE.CylinderGeometry(0.17, 0.13, 0.2, 10), L({ color: 0x7a5a32 }), 3.0, 0.1, 4.55); dmesh(new THREE.SphereGeometry(0.09, 8, 6), L({ color: 0x8a3a3a }), 3.0, 0.22, 4.55);
   for (const rz of [0.5, -0.4]) dmesh(new THREE.CylinderGeometry(0.004, 0.004, 0.32, 4), M.cream, 3.0, 0.32, 4.55, 0.1, 0, rz);
   const newsM = L({ map: newsTex() });
-  dmesh(new THREE.BoxGeometry(0.26, 0.004, 0.34), newsM, 4.56, 1.815, 1.0, 0, 0.3, 0); dmesh(new THREE.BoxGeometry(0.24, 0.004, 0.3), newsM, 4.56, 1.82, 1.0, 0.1, -0.2, 0);
+  OWN('hallstand'); dmesh(new THREE.BoxGeometry(0.26, 0.004, 0.34), newsM, 4.56, 1.815, 1.0, 0, 0.3, 0); dmesh(new THREE.BoxGeometry(0.24, 0.004, 0.3), newsM, 4.56, 1.82, 1.0, 0.1, -0.2, 0); OWN();
   dmesh(new THREE.CylinderGeometry(0.1, 0.08, 0.012, 12), M.cream, 9.15, 0.795, 3.7);
   dmesh(new THREE.CylinderGeometry(0.05, 0.05, 0.03, 10, 1, false, 0, Math.PI), L({ color: 0x9a6a3a }), 9.15, 0.815, 3.7, 0, 0.6, 0);
   dmesh(new THREE.BoxGeometry(0.22, 0.016, 0.3), L({ color: 0x20262a }), 3.3, nf + 0.01, 7.3, 0, 0.4, 0); dmesh(new THREE.BoxGeometry(0.24, 0.012, 0.32), M.woodL, 3.3, nf + 0.006, 7.3, 0, 0.4, 0);
   dmesh(new THREE.BoxGeometry(0.06, 0.012, 0.012), M.cream, 3.5, nf + 0.012, 7.45, 0, 0.9, 0);
-  deco(0.03, 0.38, 0.7, M.blanket, 2.43, nf + 0.4, 4.85); deco(0.14, 0.03, 0.7, M.blanket, 2.49, nf + 0.62, 4.85);
+  OWN('bed'); deco(0.03, 0.38, 0.7, M.blanket, 2.43, nf + 0.4, 4.85); deco(0.14, 0.03, 0.7, M.blanket, 2.49, nf + 0.62, 4.85); OWN();
   portrait(ptexB, 10.9, 1.75, 3.4, -Math.PI / 2, 0.5, 0.625);
   portrait(ptexC, G_.x0 - 0.1, 1.5, 5.0, -Math.PI / 2, 0.4, 0.5); portrait(ptexB, G_.x0 - 0.1, 2.0, 6.8, -Math.PI / 2, 0.4, 0.5);
-  TAG = 'landingchair'; box(0.45, 0.9, 0.45, M.wood, 4.6, nf + 0.45, 10.5); TAG = null;
+  OWN('landingchair'); TAG = 'landingchair'; box(0.45, 0.9, 0.45, M.wood, 4.6, nf + 0.45, 10.5); TAG = null; OWN();
   // bathroom: claw-foot bath, linen cupboard
-  TAG = 'bath'; box(0.75, 0.6, 1.6, M.cream, 7.4, nf + 0.3, 7.0); deco(0.6, 0.05, 1.45, L({ color: 0x3a4a5a }), 7.4, nf + 0.56, 7.0); TAG = null;
-  TAG = 'linen'; box(1.0, 1.9, 0.45, M.wood, 7.6, nf + 0.95, 10.72); TAG = null;
+  OWN('bath'); TAG = 'bath'; box(0.75, 0.6, 1.6, M.cream, 7.4, nf + 0.3, 7.0); deco(0.6, 0.05, 1.45, L({ color: 0x3a4a5a }), 7.4, nf + 0.56, 7.0); TAG = null; OWN();
+  OWN('linen'); TAG = 'linen'; box(1.0, 1.9, 0.45, M.wood, 7.6, nf + 0.95, 10.72); TAG = null; OWN();
 
 
   // ---------- clues (Good or Naughty?): props, canvas notes, hit boxes ----------
@@ -914,16 +880,8 @@ export function buildLevel(scene0) {
   const lights = {};
   const amb = new THREE.AmbientLight(0x262630, 1.25); scene0.add(amb); lights.amb = amb;
   const pl = (color, i, dist, x, y, z, shadow) => { const l = new THREE.PointLight(color, i, dist, 1.25); l.position.set(x, y, z); if (shadow) { l.castShadow = true; l.shadow.mapSize.set(256, 256); l.shadow.bias = -0.0008; l.shadow.normalBias = 0.02; l.shadow.camera.near = 0.1; l.shadow.camera.far = dist; } scene0.add(l); return l; };
-  lights.fire = pl(0xff7a30, 6, 7, 0.95, 0.45, fz, true);
-  lights.tree = pl(0xffc870, 5, 7, tx - 0.45, 1.3, tz + 0.65, true);
-  lights.street = pl(0xffb060, 2.2, 5, 1.8, 1.7, 0.7, false);
-  lights.hall = pl(0xffa860, 2.6, 10, 5.4, 2.1, 1.6, false);
-  lights.dining = pl(0xffc070, 1.6, 4, 8.9, 1.3, 2.9, false);
-  lights.kitchen = pl(0xff8a40, 2.6, 6.5, 7.9, 0.95, 9.9, false);
-  lights.study = pl(0xffb060, 2.4, 6, 2.4, 1.15, 8.6, false);
-  lights.landing = pl(0xffa860, 3.0, 10, 5.5, nf + 1.9, 0.8, false);
-  lights.nursery = pl(0xffb060, 2.4, 5, 3.5, nf + 0.9, 3.0, false);
-  lights.playroom = pl(0xffa050, 1.6, 6, 1.4, nf + 0.8, 10.3, false);
+  // the ten room lights (house.json lights[]: position, colour, intensity, distance; the two shadow lights are fixed)
+  for (const role of ['fire', 'tree', 'street', 'hall', 'dining', 'kitchen', 'study', 'landing', 'nursery', 'playroom']) { const l = HOUSE.lights[role]; lights[role] = pl(l.color, l.i, l.dist, l.x, l.y, l.z, l.shadow); }
 
   // ---------- decals (C4, C7) and gas fittings / moonlight (C8): no new lights ----------
   const decalM = (t, o = {}) => new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, color: 0xffffff, ...o });
@@ -1003,11 +961,23 @@ export function buildLevel(scene0) {
     });
   }
   candleFlames.push(keyFlame);
-  const refs = { setGift, glassMats, cellarGlow, key: keyMesh, embers, candleFlames, blanket, pillow, presentTree, stocking, letter, stockingPresent, dollHeads, bigHead, lantern, pies, sherry, milk, fz, tx, tz, sx, sz };
+  // furniture moved in stage/house.blend: its code-built boxes, colliders, hit boxes and dressing follow by the item's offset from the legacy position (zero for legacy data: nothing is touched)
+  OWN();
+  // a NEW piece of furniture (no legacy twin) brings its own collider boxes: `col` = [x0, x1, z0, z1, y0, y1, crouchPass] per box, in the frame of the item's x / z
+  for (const it of HOUSE.furniture) if (HOUSE.delta[it.id] === undefined && it.col) for (const c of it.col) colliders.push({ x0: it.x + c[0], x1: it.x + c[1], z0: it.z + c[2], z1: it.z + c[3], y0: (it.y || 0) + c[4], y1: (it.y || 0) + c[5], crouchPass: !!c[6] });
+  for (const sp of spans) {
+    const d = HOUSE.delta[sp.id]; if (!d || (d[0] === 0 && d[1] === 0)) continue;
+    for (const o of sp.objs) { o.position.x += d[0]; o.position.z += d[1]; }
+    for (const k of sp.cols) { k.x0 += d[0]; k.x1 += d[0]; k.z0 += d[1]; k.z1 += d[1]; }
+  }
+  const dSofa = HOUSE.delta['fur.sofa'], dTree = HOUSE.delta['fur.tree'];
+  const refs = { setGift, glassMats, cellarGlow, key: keyMesh, embers, candleFlames, blanket, pillow, presentTree, stocking, letter, stockingPresent, dollHeads, bigHead, lantern, pies, sherry, milk, fz, tx: tx + dTree[0], tz: tz + dTree[1], sx: sx + dSofa[0], sz: sz + dSofa[1] };
   bake();
   return {
     root, doors, portraitTex: ptexA, colliders, occluders, glass, interact, hides, lights, props, refs,
     spawn: { x: 1.0, z: fz, yaw: -1.95 },
     nav: { nodes: NAV_NODES, edges: NAV_EDGES, doors: roomDoors },
+    own: spans.map(sp => ({ id: sp.id, cols: sp.cols.map(k => [k.x0, k.x1, k.z0, k.z1, k.y0, k.y1, k.crouchPass ? 1 : 0]) })),   // the colliders per furniture item (tools/house_ref.json: the wire boxes of stage/house.blend, the lints)
+    walls: walls.map(w => ({ ax: w.ax, pos: w.pos, a: w.a, b: w.b, fl: w.fl, openings: w.openings, faces: w.faces })),   // the shell (reference only: tools/house_ref.json is checked against it)
   };
 }

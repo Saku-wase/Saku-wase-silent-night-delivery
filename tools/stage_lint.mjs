@@ -6,10 +6,13 @@ import { deriveMarket, deriveArea } from '../src/stagerules.js';
 import { registry, buildRules } from './stage_refs.mjs';
 import { DECAL_TYPES, GROUND_TYPES, faceOf } from '../src/structrules.js';
 import { areaDecalTris, areaGroundTris } from './stage_tris.mjs';
+import { deriveHouse, checkHouse, FUR_REF, LEGACY_FUR, NAV_TIED, OWNED } from '../src/houserules.js';
+import * as HC from '../src/houseconst.js';
 const root = new URL('..', import.meta.url).pathname;
 const rules = buildRules(), errs = [], warns = [];
 const A = {};
-for (const [name, cfg] of Object.entries(registry)) { const J = JSON.parse(fs.readFileSync(root + cfg.json, 'utf8')); A[name] = { cfg, J, D: cfg.version === 1 ? deriveMarket(J) : deriveArea(J, rules[name] || {}) }; }
+let HJ = null;
+for (const [name, cfg] of Object.entries(registry)) { const J = JSON.parse(fs.readFileSync(root + cfg.json, 'utf8')); if (cfg.kit === 'house') { HJ = J; continue; } A[name] = { cfg, J, D: cfg.version === 1 ? deriveMarket(J) : deriveArea(J, rules[name] || {}) }; }
 const budget = JSON.parse(fs.readFileSync(root + 'tools/stage_budget.json', 'utf8'));
 const inside = (k, x, z, pad = 0) => k.x0 - pad < x && x < k.x1 + pad && k.z0 - pad < z && z < k.z1 + pad;
 const overlap = (k, r) => k.x0 < r.x1 && k.x1 > r.x0 && k.z0 < r.z1 && k.z1 > r.z0;
@@ -102,6 +105,60 @@ for (const [name, a] of Object.entries(A)) {
   const t = areaGroundTris(a.J, name), t0 = (budget.groundTris || {})[name];
   if (t0 !== undefined) { if (t - t0 > budget.limits.areaTrisWarn) warns.push(`${name}: ground adds about ${Math.round(t - t0)} triangles over the baseline (> ${budget.limits.areaTrisWarn})`); if (budget.perf && budget.perf.tris + (t - t0) > budget.limits.trisWarn) errs.push(`${name}: projected maximum ${Math.round(budget.perf.tris + (t - t0))} triangles exceeds ${budget.limits.trisWarn} (limit ${budget.limits.tris})`); }
 }
+
+// interiors (phase 3, house.blend): furniture inside the house and clear of the shell and of each other, the nav nodes tied to a piece keep their line of sight, hide exits are free, lights inside, spots in their rooms
+if (HJ) {
+  const H = deriveHouse(HJ), REF = JSON.parse(fs.readFileSync(root + 'tools/house_ref.json', 'utf8')), chk = checkHouse(HJ);
+  chk.errs.forEach(e => errs.push('house: ' + e)); chk.warns.forEach(w => warns.push('house: ' + w));
+  const TW = 0.14, cols = {};   // furniture colliders at their data position [x0, x1, z0, z1, y0, y1, crouch]
+  for (const [id, list] of Object.entries(REF.own)) cols[id] = list.map(c => [c[0] + H.delta[id][0], c[1] + H.delta[id][0], c[2] + H.delta[id][1], c[3] + H.delta[id][1], c[4], c[5], c[6]]);
+  const legacy = {}; for (const [id, list] of Object.entries(REF.own)) legacy[id] = list;
+  // the shell: solid pieces of the wall runs (the cuts of level.js wallX / wallZ: door openings reach the floor, windows leave a sill piece)
+  const shell = [];
+  for (const w of REF.walls) {
+    const y0 = w.fl ? HC.FL2 : 0, cuts = [[w.a, w.a]].concat(w.openings.map(o => [o[0], o[1]])).concat([[w.b, w.b]]);
+    const put = (a, b, yy0, yy1) => shell.push(w.ax === 'x' ? { x0: a, x1: b, z0: w.pos - TW / 2, z1: w.pos + TW / 2, y0: yy0, y1: yy1 } : { x0: w.pos - TW / 2, x1: w.pos + TW / 2, z0: a, z1: b, y0: yy0, y1: yy1 });
+    for (let i = 0; i < cuts.length - 1; i++) { const a = cuts[i][1], b = cuts[i + 1][0]; if (b - a > 0.01) put(a, b, y0, y0 + HC.FL2); }
+    for (const [a, b, yb, yt] of w.openings) { if (yb > 0.01) put(a, b, y0, y0 + yb); if (yt < HC.FL2 - 0.01) put(a, b, y0 + yt, y0 + HC.FL2); }
+  }
+  const boxOf = c => ({ x0: c[0], x1: c[1], z0: c[2], z1: c[3], y0: c[4], y1: c[5] });
+  const hit = (k, s) => k.x0 < s.x1 - 0.02 && k.x1 > s.x0 + 0.02 && k.z0 < s.z1 - 0.02 && k.z1 > s.z0 + 0.02 && k.y0 < s.y1 && k.y1 > s.y0;
+  for (const [id, list] of Object.entries(cols)) {
+    if (!H.delta[id][0] && !H.delta[id][1]) continue;   // unmoved legacy pieces stand where they always stood
+    for (const c of list) {
+      const k = boxOf(c);
+      if (k.x0 < 0 || k.x1 > HC.HW || k.z0 < 0 || k.z1 > HC.D) errs.push(`house: ${id} is moved outside the house (${k.x0.toFixed(2)}..${k.x1.toFixed(2)}, ${k.z0.toFixed(2)}..${k.z1.toFixed(2)})`);
+      if (shell.some(s => hit(k, s))) warns.push(`house: ${id} was moved into a wall of the shell`);
+      for (const [id2, list2] of Object.entries(cols)) if (id2 !== id) for (const c2 of list2) if (hit(k, boxOf(c2)) && !list2.some((_, j) => false)) { const l1 = legacy[id].some(q => hit(boxOf(q), boxOf(legacy[id2][0]))); if (!l1 && c[6] === 0 && c2[6] === 0) warns.push(`house: ${id} overlaps ${id2} after the move`); }
+    }
+  }
+  // nav nodes tied to a piece: free of colliders, and the edges to the neighbours do not cross a new collider
+  const segHit = (ax, az, bx, bz, k) => { let t0 = 0, t1 = 1; for (const [p, d, lo, hi] of [[ax, bx - ax, k.x0, k.x1], [az, bz - az, k.z0, k.z1]]) { if (Math.abs(d) < 1e-9) { if (p < lo || p > hi) return false; } else { let u0 = (lo - p) / d, u1 = (hi - p) / d; if (u0 > u1) [u0, u1] = [u1, u0]; t0 = Math.max(t0, u0); t1 = Math.min(t1, u1); if (t0 > t1) return false; } } return true; };
+  const all = Object.values(cols).flat().filter(c => c[6] === 0 && c[5] - c[4] > 0.3), allLegacy = Object.values(legacy).flat().filter(c => c[6] === 0 && c[5] - c[4] > 0.3);
+  const nodeAt = (n, moved) => { const q = NAV_SRC.find(a => a[0] === n); const d = moved ? H.nav[n] || [0, 0] : [0, 0]; return [q[1] + d[0], q[2] + d[1], q[3]]; };
+  const NAV_SRC = HC.LEGACY_NAV_NODES, EDGES = HC.NAV_EDGES;
+  for (const n of Object.keys(NAV_TIED)) {
+    const here = nodeAt(n, true), fl = here[2], ok = (c) => (fl ? c[4] > 1 : c[4] < 1.5);
+    if (all.filter(ok).some(c => here[0] > c[0] - 0.2 && here[0] < c[1] + 0.2 && here[1] > c[2] - 0.2 && here[1] < c[3] + 0.2) && !allLegacy.filter(ok).some(c => nodeAt(n, false)[0] > c[0] - 0.2 && nodeAt(n, false)[0] < c[1] + 0.2 && nodeAt(n, false)[1] > c[2] - 0.2 && nodeAt(n, false)[1] < c[3] + 0.2)) errs.push(`house: nav node ${n} (${here[0].toFixed(2)}, ${here[1].toFixed(2)}) lies in a collider (Emily would stand inside the furniture)`);
+    for (const [a, b] of EDGES) if (a === n || b === n) { const o = nodeAt(a === n ? b : a, true), blk = (list, p, q) => list.filter(ok).some(c => segHit(p[0], p[1], q[0], q[1], boxOf(c))); if (blk(all, here, o) && !blk(allLegacy, nodeAt(n, false), nodeAt(a === n ? b : a, false))) errs.push(`house: the nav edge ${a} - ${b} now crosses a collider (Emily's walk is blocked)`); }
+  }
+  // hides: the spot near its furniture, the exit free of colliders
+  for (const h of HJ.hides) {
+    const f = h.fur && HJ.furniture.find(q => q.id === h.fur); const ref0 = LEGACY_FUR.find(q => q.id === h.fur);
+    if (f && ref0) { const r = REF.resolved[f.id] || [f.x ?? h.x, 0, f.z ?? h.z], fx = f.x ?? r[0], fz = f.z ?? r[2], dd = Math.hypot(fx - h.x, fz - h.z); if (dd > 4) warns.push(`house: ${h.id} is ${dd.toFixed(1)} m from ${h.fur}`); }
+    const fl = h.y > 1 ? 1 : 0, ok = c => (fl ? c[4] > 1 : c[4] < 1.5);
+    if (all.filter(ok).some(c => h.exit.x > c[0] && h.exit.x < c[1] && h.exit.z > c[2] && h.exit.z < c[3])) warns.push(`house: the exit of ${h.id} (${h.exit.x}, ${h.exit.z}) lies in a collider`);
+    if (h.exit.x < 0.2 || h.exit.x > HC.HW - 0.2 || h.exit.z < 0.2 || h.exit.z > HC.D - 0.2) errs.push(`house: the exit of ${h.id} is outside the house`);
+  }
+  for (const l of HJ.lights) if (l.x < 0 || l.x > HC.HW || l.z < 0 || l.z > HC.D || l.y < 0 || l.y > HC.FL2 + HC.CEIL) errs.push(`house: ${l.id} (${l.x}, ${l.y}, ${l.z}) is outside the house`);
+  const st = HJ.spots.stocking, tp = HJ.spots.treePresent;
+  if (!(st.x > 0 && st.x < HC.HALL.x0 && st.z > 0 && st.z < 5.5)) warns.push(`house: spots.stocking (${st.x}, ${st.z}) is not in the nursery`);
+  if (!(tp.x > 0 && tp.x < HC.HALL.x0 && tp.z > 0 && tp.z < 5.5)) warns.push(`house: spots.treePresent (${tp.x}, ${tp.z}) is not in the parlour`);
+  if (H.delta['fur.sofa'][0] || H.delta['fur.sofa'][1]) warns.push('house: the sofa moved: main.js keeps a literal zone "behind the settee" (x 1.0..2.6, z 3.6..4.2: noise multiplier) that does not follow');
+  const extra = HJ.furniture.filter(f => !LEGACY_FUR.some(q => q.id === f.id));
+  if (extra.length) warns.push(`house: ${extra.length} new furniture item(s) (${extra.map(f => f.id).join(', ')}): each GLB adds draw calls (its material count); measure op2_perf inside (budget 400)`);
+  for (const k of [...new Set(LEGACY_FUR.map(f => f.kind))]) { const n = HJ.furniture.filter(f => f.kind === k).length, n0 = LEGACY_FUR.filter(f => f.kind === k).length; if (n > n0) warns.push(`house: ${k} has ${n} instances, the legacy count is ${n0} (maxFurniture)`); }
+}
 warns.forEach(w => console.log('stage_lint warning:', w));
 if (errs.length) { errs.forEach(e => console.log('stage_lint FAIL:', e)); process.exit(1); }
-console.log('stage_lint OK (' + Object.keys(A).join(', ') + '; ' + warns.length + ' warnings)');
+console.log('stage_lint OK (' + Object.keys(A).concat(HJ ? ['house'] : []).join(', ') + '; ' + warns.length + ' warnings)');

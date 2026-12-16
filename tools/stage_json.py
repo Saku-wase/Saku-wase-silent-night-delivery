@@ -15,6 +15,9 @@ LAMP_KEYS = ['id', 'x', 'z', 'chunk', 'p']
 STR_KEYS = ['id', 'type', 'a', 'b', 'chunk', 'p']
 DECAL_KEYS = ['id', 'type', 'host', 'u', 'v', 'p']
 GROUND_KEYS = ['id', 'type', 'x0', 'x1', 'z0', 'z1', 'x', 'z', 'a', 'b', 'chunk', 'p']
+FUR_KEYS = ['id', 'kind', 'model', 'x', 'y', 'z', 'front', 'face', 'fit', 'back', 'cast', 'col']
+HIDE_KEYS = ['id', 'fur', 'x', 'z', 'y', 'yaw', 'exit']
+LIGHT_KEYS = ['id', 'x', 'y', 'z', 'color', 'i', 'dist', 'shadow']
 ANGLES = {'ry', 'yaw', 'h_ang'}
 
 
@@ -197,23 +200,73 @@ def canonical_v2(J):
     return out
 
 
+def canonical_house(J):
+    """stage/house.blend -> src/stage/house.json: furniture / hides / lights in the legacy build order (tools/stage_refs.json house.order lists the legacy ids; new ids follow in natural order)"""
+    from stage_common import refs
+    H = refs().get('house', {})
+
+    def order(items, legacy):
+        pos = {k: i for i, k in enumerate(legacy)}
+        return sorted(items, key=lambda it: (pos.get(it['id'], len(pos)), natkey(it['id'])))
+
+    def fur(f):
+        f = dict(f)
+        for k in ('x', 'y', 'z'):
+            f[k] = num(f[k]) if f.get(k) is not None else None
+        if f.get('fit'):
+            f['fit'] = [f['fit'][0], num(f['fit'][1])]
+        if f.get('back'):
+            f['back'] = [f['back'][0], num(f['back'][1])]
+        if f.get('col'):
+            f['col'] = [[num(v) if not isinstance(v, bool) else v for v in b] for b in f['col']]
+        else:
+            f.pop('col', None)
+        f['cast'] = bool(f.get('cast'))
+        return ordered(f, FUR_KEYS)
+
+    def hide(h):
+        h = dict(h)
+        h['x'], h['z'], h['y'] = num(h['x']), num(h['z']), num(h['y'])
+        h['yaw'] = ang(h['yaw'])
+        h['exit'] = {'x': num(h['exit']['x']), 'z': num(h['exit']['z'])}
+        return ordered(h, HIDE_KEYS)
+
+    def light(l):
+        l = dict(l)
+        for k in ('x', 'y', 'z', 'i', 'dist'):
+            l[k] = num(l[k])
+        l['shadow'] = bool(l['shadow'])
+        return ordered(l, LIGHT_KEYS)
+
+    sp = J['spots']
+    return {
+        'version': 3, 'area': 'house',
+        'source': {'blend': J['source']['blend'], 'sha256': J['source'].get('sha256', '')},
+        'bounds': ordered(clean(J['bounds']), ['x0', 'x1', 'z0', 'z1']),
+        'furniture': [fur(f) for f in order(J['furniture'], H.get('order', []))],
+        'hides': [hide(h) for h in order(J['hides'], H.get('hideOrder', []))],
+        'lights': [light(l) for l in order(J['lights'], H.get('lightOrder', []))],
+        'spots': {k: sorted_dict(sp[k]) for k in sorted(sp)},
+    }
+
+
 def _line(v):
     return json.dumps(v, separators=(', ', ': '), ensure_ascii=False)
 
 
 def dumps(J):
-    C = canonical_v2(J) if J.get('version', 1) >= 2 else canonical(J)
+    C = canonical_house(J) if J.get('area') == 'house' else canonical_v2(J) if J.get('version', 1) >= 2 else canonical(J)
     lines = ['{']
     keys = list(C)
     for i, k in enumerate(keys):
         v = C[k]
         tail = ',' if i < len(keys) - 1 else ''
-        if k in ('buildings', 'props', 'lamps', 'strings', 'decals', 'ground'):
+        if k in ('buildings', 'props', 'lamps', 'strings', 'decals', 'ground', 'furniture', 'hides', 'lights'):
             lines.append('"%s": [' % k)
             for j, e in enumerate(v):
                 lines.append('  ' + _line(e) + (',' if j < len(v) - 1 else ''))
             lines.append(']' + tail)
-        elif k in ('tutorial', 'npc', 'paths', 'anchors'):
+        elif k in ('tutorial', 'npc', 'paths', 'anchors', 'spots'):
             lines.append('"%s": {' % k)
             sub = list(v)
             for j, s in enumerate(sub):

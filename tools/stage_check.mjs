@@ -6,16 +6,29 @@ import crypto from 'node:crypto';
 import { deriveMarket, deriveArea, TYPES } from '../src/stagerules.js';
 import { buildRefs, buildRules, registry } from './stage_refs.mjs';
 import { LIGHT_STATES } from '../src/lampcode.js';
+import { checkHouse, deriveHouse, FUR_ORDER } from '../src/houserules.js';
 const root = new URL('..', import.meta.url).pathname;
 const errs = [], summary = [];
 const err = (a, m) => errs.push(`[${a}] ${m}`);
 const rules = buildRules();
+function shaCheck(name, cfg, J) {
+  const blend = root + cfg.blend;
+  if (J.source.blend !== cfg.blend) err(name, `source.blend is ${J.source.blend}`);
+  if (!fs.existsSync(blend)) err(name, 'missing ' + cfg.blend);
+  else { const h = crypto.createHash('sha256').update(fs.readFileSync(blend)).digest('hex'); if (h !== J.source.sha256) err(name, `the .blend does not match the JSON (source.sha256). Re-export: npm run stage:export (or run stage_export_run.py in Blender)`); }
+}
 for (const [name, cfg] of Object.entries(registry)) {
   const jf = root + cfg.json;
   if (!fs.existsSync(jf)) { err(name, 'missing ' + cfg.json); continue; }
   const J = JSON.parse(fs.readFileSync(jf, 'utf8'));
   if ((J.version || 1) !== cfg.version) err(name, `version ${J.version} != registry ${cfg.version}`);
   if (J.area !== name) err(name, `JSON area is "${J.area}"`);
+  if (cfg.kit === 'house') {   // phase 3: furniture / hides / lights / spots (no props, no types)
+    const { errs: e, warns: w } = checkHouse(J); e.forEach(m => err(name, m)); w.forEach(m => console.log(`stage_check warning: [${name}] ${m}`));
+    try { deriveHouse(JSON.parse(JSON.stringify(J))); } catch (x) { err(name, 'derive: ' + x.message); }
+    const order = J.furniture.map(f => f.id), legacy = order.filter(i => FUR_ORDER.includes(i)); if (legacy.join() !== FUR_ORDER.filter(i => order.includes(i)).join()) err(name, 'furniture is not in the legacy build order (the writer sorts it; re-export)');
+    shaCheck(name, cfg, J); summary.push(`${name}: ${J.furniture.length} furniture, ${J.hides.length} hides, ${J.lights.length} lights`); continue;
+  }
   try { if (cfg.version === 1) deriveMarket(JSON.parse(JSON.stringify(J))); else deriveArea(JSON.parse(JSON.stringify(J)), rules[name] || {}); } catch (e) { err(name, 'derive: ' + e.message); }
   const walk = (it) => { if (!(it.type in TYPES)) err(name, 'unknown type ' + it.type + ' (' + (it.id || '') + ')'); (it.parts || []).forEach(walk); };
   (J.props || []).forEach(walk);
@@ -41,10 +54,7 @@ for (const [name, cfg] of Object.entries(registry)) {
     if (cfg.litLanterns != null) { const lit = J.props.filter(p => p.type === 'lantern' && (!p.p || p.p.lit !== false)).length; if (lit !== cfg.litLanterns) err(name, `${lit} lit lanterns, exactly ${cfg.litLanterns} are required (PointLights are part of every program key)`); }
     const allowed = new Set(cfg.types); for (const p of J.props) if (!allowed.has(p.type)) err(name, `type ${p.type} (${p.id}) is not allowed in this area`);
   }
-  const blend = root + cfg.blend;
-  if (J.source.blend !== cfg.blend) err(name, `source.blend is ${J.source.blend}`);
-  if (!fs.existsSync(blend)) err(name, 'missing ' + cfg.blend);
-  else { const h = crypto.createHash('sha256').update(fs.readFileSync(blend)).digest('hex'); if (h !== J.source.sha256) err(name, `the .blend does not match the JSON (source.sha256). Re-export: npm run stage:export (or run stage_export_run.py in Blender)`); }
+  shaCheck(name, cfg, J);
   summary.push(`${name}: ${(J.props || []).length} props` + ((J.decals || []).length ? `, ${J.decals.length} decals` : '') + ((J.ground || []).length ? `, ${J.ground.length} ground` : ''));
 }
 // registry <-> stagedata.js
