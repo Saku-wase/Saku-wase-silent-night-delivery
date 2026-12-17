@@ -19,6 +19,9 @@ const COOLDOWN = 75;           // seconds after a pass before the next can be ar
 // when the player is under it at a running pace (RUN m/s, = SPEED.run in player.js). Lead time = distance to the arch centre / RUN; the engine starts that far back.
 const APPROACH = 18;           // m from the arch centre (main-road side) at which the tutorial train is released (the step-3 spawn is 14 m out: released at once)
 const RUN = 4.0;
+// The FIRST pass of a session (tutorial off, or after the tutorial's own train): released when the player is within FIRST_R of the arch centre and walking towards it, or at once if they
+// already stand under it (the ?noopening start is inside the arch); same lead rule as the tutorial (distance / the player's pace), so the engine is over the arch as they pass under it.
+const FIRST_R = 9;
 const LEAD_MIN = 1.5, S0_MAX = 110;   // never less than this lead (a teleport under the arch); never start further back than this (the viaduct runs on south past the fog)
 
 const _m = new THREE.Matrix4(), _e = new THREE.Euler(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _c = new THREE.Color();
@@ -85,7 +88,7 @@ function buildTrain() {
 export function createArchTrain(scene) {
   const grp = buildTrain(); scene.add(grp);
   let lamp = null, lampBase = 0;
-  const st = { passing: false, s: S0, cool: 0, armed: false, t: 0, tutDone: false, lead: 0, fired: 0, tut: false };
+  const st = { passing: false, s: S0, cool: 0, armed: false, t: 0, tutDone: false, firstDone: false, prevD: Infinity, lead: 0, fired: 0, tut: false };
   function launch(s0, peakAt) {
     st.passing = true; st.armed = false; st.s = s0; grp.visible = true; grp.position.set(ARCH_X, DECK_Y, s0); st.fired++;
     try { A.trainPass(peakAt + 7, peakAt, 0.9); } catch (e) { /* silent */ }   // the rumble peaks as the engine draws over the arch
@@ -102,12 +105,17 @@ export function createArchTrain(scene) {
         if (!st.passing && live && !st.tutDone && tutStep >= 3) {
           const d = Math.hypot(player.pos.x - ARCH_X, player.pos.z - ARCH_Z);
           if (d <= APPROACH) {
-            st.tutDone = true; st.lead = Math.max(LEAD_MIN, d / RUN);
+            st.tutDone = true; st.firstDone = true; st.lead = Math.max(LEAD_MIN, d / RUN);
             launch(Math.min(S0_MAX, ARCH_Z + SPEED * st.lead), st.lead);
           }
         }
       }
-      const p = player.pos, inZone = p.x > ZONE.x0 && p.x < ZONE.x1 && p.z > ZONE.z0 && p.z < ZONE.z1 && p.y < 2.5;
+      const p = player.pos, dA = Math.hypot(p.x - ARCH_X, p.z - ARCH_Z), closing = dA < st.prevD - 1e-3; st.prevD = dA;
+      if (tutStep === 0 && !st.passing && live && !st.firstDone && p.y < 2.5 && dA <= FIRST_R && (closing || dA < 2.5)) {
+        st.firstDone = true; st.lead = Math.max(LEAD_MIN, dA / Math.max(1.5, Math.min(RUN, player.speed || RUN)));
+        launch(Math.min(S0_MAX, ARCH_Z + SPEED * st.lead), st.lead);
+      }
+      const inZone = p.x > ZONE.x0 && p.x < ZONE.x1 && p.z > ZONE.z0 && p.z < ZONE.z1 && p.y < 2.5;
       if (!inZone) st.armed = true;   // re-arm only once the player has been outside the passage
       if (!st.passing) {
         if (tutStep === 0 && live && st.armed && inZone && st.cool <= 0) {
