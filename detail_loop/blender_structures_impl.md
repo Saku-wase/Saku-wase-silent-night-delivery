@@ -160,9 +160,26 @@ Branch `claude/blender-buildings`, base main a74cf9f (phases 0 to 3). Phase 4b (
 
 Code-owned (still): the lane faces (far side, terrace, no. 28, arch), the station canopy and its roof, the chimney snow caps' shapes, roads and kerbs; every parameter that is not in `FACADE_P`. A building cannot be added, deleted or rotated off the quarter turns by the game's rules: the exporter refuses (`stage_export.py`), `stage_check` checks.
 
-## Verification (phase 4a, branch against base a74cf9f)
+## Verification (phase 4a, branch against base ee16fcb)
 
-Filled in at the end of the work; see the handback.
+Branch = 306f2a1 + merges of origin/main up to ee16fcb (clean, no conflicts). Base built in a temporary worktree of ee16fcb (c59ca02 and 7c9da25 for the earlier runs); dev servers run one at a time.
+
+| Check | Result |
+|---|---|
+| `npx vite build` | 0 errors |
+| `npm run stage:check` (check, lint, export --check of 6 areas), `stage:test`, `stage_lint` | all OK (lint: the one known warning dcl.lane.tb09 / tb06, also on base) |
+| `stage_layout_test.cjs` chunks market, stn, alleyN, alleyS, road1-3, roadEnd, `--allow-merge`, vs base | all PASS, programs 556/556 (first run of the c59ca02 comparison had 1 FAIL, the known flake; rerun all PASS; rerun again on ee16fcb all PASS) |
+| layout `--scene lane` vs base c59ca02 | all PASS |
+| `stage_roundtrip_struct.sh` scen 1 and 2 | all PASS, byte-identical afterwards (the pending fix in `stage_roundtrip_struct.cjs` is kept: it counts vertices in a band at the old / new wall plane instead of the nearest vertex, which the decals and neighbouring walls disturbed) |
+| `stage_patrol_trace.cjs` --cmp (2455 frames) | max diff 0 |
+| `house_trace.cjs` --cmp (5400 frames), on c59ca02 and again on ee16fcb | max diff 0 |
+| drunk_test | 0 FAIL |
+| tut_train_test | 0 FAIL |
+| markers_test | fails 0 |
+| op2_t7 lane / tut | skip == natural end, 0 mismatches |
+| Perf `op2_perf.cjs medium` / `tut` | programs 556 everywhere; opening max 429 calls / 493 541 tris (tut 390 / 474 791); kitchen 389 / 390, parlour 312 / 313, roof 194 / 195 calls, tris equal to base (c59ca02 kitchen 455 232, parlour 396 550). Limits 450 / 400 / 500k kept; base opening max measured earlier at 441 / 493 543 (tut 400 / 473 829) |
+
+Not run: `door_sight_test.cjs` (main's own test, needs its own setup).
 
 ## Deviations (phase 4a)
 
