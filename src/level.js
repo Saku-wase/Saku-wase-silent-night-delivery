@@ -402,13 +402,12 @@ export function buildLevel(scene0) {
     for (const [g, m] of [[pg, L({ color: 0x3a2514 })], [bg, M.brass]]) { const mm = new THREE.Mesh(mergeGeometries(g, false), m); mm.receiveShadow = true; swing.add(mm); }
     const d = { name, pivot, leaf, t: 0, open: false, col, keep: col ? { y0: col.y0, y1: col.y1 } : null, moving: false, def, open0, hx, hz, ux, uz, nx, nz, w, blockCheck: null };
     leaf.userData = { action, label, door: d }; interact.push(leaf);
-    let inOcc = false;
+    occluders.push(leaf);   // the leaf always hides Emily's view, at whatever angle it stands: closed, swinging or open against the wall
     const sync = () => {
       DOOR_OPEN[name] = d.t;
       if (col) { const solid = !d.open && d.t === 0; col.y0 = solid ? d.keep.y0 : -9; col.y1 = solid ? d.keep.y1 : -9; }   // the closed leaf blocks; an open one never does
-      const want = !d.open && d.t < 0.05; if (want !== inOcc) { inOcc = want; if (want) occluders.push(leaf); else occluders.splice(occluders.indexOf(leaf), 1); }   // a closed leaf hides Emily's view
     };
-    const apply = () => { const e = d.t * d.t * (3 - 2 * d.t); swing.rotation.y = sgn * openAng * e; sync(); };
+    const apply = () => { const e = d.t * d.t * (3 - 2 * d.t); swing.rotation.y = sgn * openAng * e; pivot.updateMatrixWorld(true); sync(); };   // the sight rays test the leaf where it stands this frame
     d.set = (v, instant = false) => { d.open = v; if (instant) { d.t = v ? 1 : 0; apply(); } else sync(); };
     d.reset = () => d.set(open0, true);
     d.update = (dt) => {
