@@ -561,7 +561,7 @@ export function buildLevel(scene0) {
   deco(0.26, 0.02, 0.26, M.cream, ttx, 0.69, ttz);
   const pies = []; [[-0.06, 0.03], [0.05, -0.04], [0.02, 0.07]].forEach(([dx, dz]) => pies.push(deco(0.08, 0.03, 0.08, L({ color: 0x9a6a3a }), ttx + dx, 0.715, ttz + dz)));
   const sherry = deco(0.04, 0.1, 0.04, L({ color: 0x7a2a20 }), ttx + 0.15, 0.73, ttz - 0.05);
-  hit(0.34, 0.3, 0.24, ttx + 0.02, 0.75, ttz - 0.06, 'pies', 'ミンスパイ');   // kept narrow: the charity tin (clue 7) sits on the same table
+  hit(0.34, 0.3, 0.24, ttx + 0.02, 0.75, ttz - 0.06, 'pies', 'ミンスパイ');   // the charity tin (clue 7) now stands on the parlour mantelpiece, well away from the pies
   OWN();
   // curtains you can hide behind
   { // pleated curtains, tied back, with a fringed pelmet and a lace net
@@ -822,14 +822,15 @@ export function buildLevel(scene0) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.2), noteMat(t)); m.rotation.set(-Math.PI / 2, 0, 0.35); m.position.set(2.27, 0.527, 4.1); scene.add(m);
     chit(0.4, 0.3, 0.4, 2.3, 0.62, 4.22, 6, '枕の下の紙きれ'); }
 
-  // C7 -- charity tin on the side table by the tree
-  { const parts = [];
-    bxp(parts, 0.12, 0.07, 0.09, 1.08, 0.725, 3.52, 0xa8321e); bxp(parts, 0.125, 0.012, 0.095, 1.08, 0.766, 3.52, 0xc8a050);
-    for (let i = 0; i < 3; i++) { const g = new THREE.CylinderGeometry(0.012, 0.012, 0.003, 8); g.translate(0.98 + i * 0.045, 0.693, 3.62 - (i % 2) * 0.05); parts.push(vcg(g, 0xa8603a)); }
+  // C7 -- charity tin on the parlour mantelpiece (south end, clear of the cards/clock and of the fireplace hitbox, which tops out at y 1.2; this chit starts at 1.22). Drawn 1.7x so it reads from across the room
+  { const parts = [], cx = 0.47, cz = 3.12, my = 1.2155, S = 1.7;
+    bxp(parts, 0.12, 0.07, 0.09, 0, 0.035, 0, 0xa8321e); bxp(parts, 0.125, 0.012, 0.095, 0, 0.076, 0, 0xc8a050);
+    for (let i = 0; i < 3; i++) { const g = new THREE.CylinderGeometry(0.012, 0.012, 0.003, 8); g.translate(-0.1 + i * 0.045, 0.003, -0.07 + (i % 2) * 0.05); parts.push(vcg(g, 0xa8603a)); }
+    for (const g of parts) { g.scale(S, S, S); g.translate(cx, my, cz); }
     vcMesh(parts);
     const t = paperTex(256, 128, (g, w, h) => { ink(g, ['まずしい人へ', 'エミリーより'], w / 2, 40, 48, 36); }, '#e8d8a8');
-    const lab = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.05), noteMat(t)); lab.rotation.x = -Math.PI / 2; lab.position.set(1.08, 0.7735, 3.52); scene.add(lab);
-    chit(0.22, 0.2, 0.22, 1.05, 0.78, 3.55, 7, '慈善の缶'); }
+    const lab = new THREE.Mesh(new THREE.PlaneGeometry(0.1 * S, 0.05 * S), noteMat(t)); lab.rotation.x = -Math.PI / 2; lab.position.set(cx, my + 0.0835 * S, cz); scene.add(lab);
+    chit(0.3, 0.2, 0.3, cx, 1.32, cz, 7, '慈善の缶'); }
 
   // C8 -- Emily's small apron on a hook, sugar-mouse wrappers in the pocket, the cook's note
   { const parts = [];
