@@ -135,11 +135,32 @@ input[type=range]:focus-visible{outline:1px solid var(--gold);outline-offset:8px
 .paper ol{list-style:none;margin:0;padding:0;background:repeating-linear-gradient(transparent 0 33px,rgba(90,60,30,.28) 33px 34px)}
 .paper li{display:flex;align-items:center;gap:14px;min-height:34px;line-height:34px;font:400 clamp(16px,1.7vw,19px) var(--f-hand)}
 .paper li.blank{color:rgba(90,60,30,.35)}
-.paper .mk{flex:none;min-width:3.6em;text-align:center;font:700 14px var(--f-jfest);letter-spacing:.1em;border:1.5px solid currentColor;border-radius:3px;padding:0 6px;line-height:22px;transform:rotate(-3deg);opacity:.92}
+.paper .mk{position:static;width:auto;height:auto;margin:0;filter:none;will-change:auto;flex:none;min-width:3.6em;text-align:center;font:700 14px var(--f-jfest);letter-spacing:.1em;border:1.5px solid currentColor;border-radius:3px;padding:0 6px;line-height:22px;transform:rotate(-3deg);opacity:.92}
 .paper li.blank .mk{border-style:dashed;visibility:hidden}
 .paper .good .mk{color:#3d6a3a}.paper .bad .mk{color:#9e2b25}.paper .q .mk{color:#6a5a38}.paper .wish .mk{color:#2c4a7a}
 .paper .pf{margin-top:12px;font:italic 400 14.5px var(--f-roman);color:#7a6040;text-align:right}
 .paper .pf kbd{color:#3a2a1a;border-color:rgba(90,60,30,.5);background:rgba(255,255,255,.25)}
+.paper li .tx{display:flex;flex-direction:column;justify-content:center;min-width:0;line-height:1.1}
+.paper li .tx small{font:400 12.5px/15px var(--f-jbody);color:#7a6040;letter-spacing:.04em}
+.paper li .tx .rd{line-height:19px}
+.paper li.open .mk{border-style:dashed;color:rgba(90,60,30,.5)}.paper li.open .tx .rd{color:rgba(90,60,30,.55);font-style:italic}
+.paper li.edit{cursor:pointer}.paper li.edit:hover{background:rgba(255,255,255,.32)}
+.paper li.edit::after{content:"✎";margin-left:auto;color:rgba(90,60,30,.4);font-size:14px}
+.notepaper{width:min(520px,92vw)}
+.notepaper .fact{font:500 clamp(17px,1.9vw,21px)/1.6 var(--f-hand);color:#2a1a0e;margin:6px 0 10px;border-bottom:1px solid rgba(90,60,30,.3);padding-bottom:6px}
+.notepaper .ask{font:italic 400 13px var(--f-roman);color:#7a6040;margin-bottom:8px;letter-spacing:.06em}
+.notepaper .reads{display:flex;flex-direction:column;gap:8px}
+.paper button.rd2{display:flex;flex-direction:row;align-items:center;gap:12px;justify-content:flex-start;text-align:left;min-width:0;width:100%;padding:8px 12px;background:rgba(255,255,255,.2);border:2px solid rgba(90,60,30,.4);border-radius:4px;color:#3a2a1a;font:500 clamp(16px,1.8vw,19px) var(--f-hand);letter-spacing:.04em}
+.paper button.rd2::before,.paper button.rd2::after{display:none}
+.paper button.rd2 kbd{color:#3a2a1a;border-color:rgba(90,60,30,.5);background:rgba(255,255,255,.25);height:20px;min-width:20px;font-size:11px;flex:none}
+.paper button.rd2 .mk{opacity:1}
+.paper button.rd2:hover,.paper button.rd2:focus-visible{background:rgba(255,255,255,.45);border-color:#3a2a1a}
+.paper button.rd2.cur{border-color:#3a2a1a;background:rgba(255,255,255,.4)}
+.paper button.later{display:block;margin:10px 0 0 auto;background:none;border:none;color:#7a6040;font:italic 500 14px var(--f-jbody);letter-spacing:.1em;text-decoration:underline;min-width:0;padding:4px 8px}
+.paper button.later::before,.paper button.later::after{display:none}
+.paper button.later:hover{color:#3a2a1a}
+.paper button.later kbd{color:#3a2a1a;border-color:rgba(90,60,30,.5);background:rgba(255,255,255,.25);height:18px;min-width:18px;font-size:10px;margin-right:6px}
+.scorepaper .mentor{margin:8px 0 0;font:italic 500 clamp(15px,1.7vw,18px)/1.7 var(--f-hand);color:#7a2a20;text-align:center}
 .ledger{width:min(520px,92vw)}
 .verdict{margin-top:12px;border-top:2px double rgba(90,60,30,.55);padding-top:8px;display:grid;grid-template-columns:auto 1fr;gap:6px 16px;align-items:center}
 .verdict .vt{font:700 18px var(--f-jfest);letter-spacing:.3em;color:#2a1a0e}.verdict .vt small{display:block;font:italic 400 13px var(--f-roman);letter-spacing:.1em;color:#7a6040}
@@ -241,6 +262,13 @@ export function createHUD() {
       <div class="verdict"><div class="vt">判定<small>Verdict</small></div><div class="stamps" id="stamps"><button type="button" class="stamp good" data-v="good" aria-pressed="false"><kbd>1</kbd><span>いい子</span></button><button type="button" class="stamp bad" data-v="bad" aria-pressed="false"><kbd>2</kbd><span>悪い子</span></button></div><div class="vn" id="vNote"></div></div>
       <div class="pf"><kbd>Tab</kbd> とじる</div></div>
     ${btn('閉じる', 'Close', '', 'btnLedger')}
+  </div></div></div>
+  <div class="layer click" id="note" hidden><div class="card"><div class="inner">
+    <div class="paper notepaper"><div class="ph"><span class="pt">帳簿に書き込む</span><span class="pc" id="noteNo"></span></div>
+      <div class="pe">Santa's Ledger &nbsp;·&nbsp; Reading the clue</div>
+      <div class="fact" id="noteFact"></div><div class="ask">これを、どう読む？</div>
+      <div class="reads" id="noteReads"></div>
+      <button type="button" class="later" id="btnNoteLater"><kbd>3</kbd>あとで</button></div>
   </div></div></div>
   <div class="layer click" id="sack" hidden><div class="card"><div class="inner sackin">
     <div class="eyebrow">The Sack</div><div class="big">靴下に、何を入れる？</div>${orn.divider}

@@ -54,7 +54,7 @@ mk=await p.evaluate(()=>__snd.mk.debug());const n1=mk.find(m=>m.label==='母の�
 await face(9.7,1.3,0,10.45,1.42,1.3);
 mk=await p.evaluate(()=>__snd.mk.debug());const n2=mk.find(m=>m.label==='母の書き置き');ok(n2&&n2.want,'clue marker wanted from same side');
 await p.screenshot({path:`${shots}/mk_clue.png`});
-await p.evaluate(()=>{__snd.readClue(1);});await p.waitForTimeout(100);await p.evaluate(()=>{__snd.G.state==='letter'&&document.getElementById('btnLetter').click();});await p.waitForTimeout(800);
+await p.evaluate(()=>{__snd.readClue(1);});await p.waitForTimeout(100);await p.evaluate(()=>{__snd.G.state==='letter'&&document.getElementById('btnLetter').click();});await p.waitForTimeout(300);await p.evaluate(()=>{__snd.G.state==='note'&&document.getElementById('btnNoteLater').click();});await p.waitForTimeout(500);   // the reading picker opens after the letter; 'later' returns to play
 await face(7.9,1.3,0,10.45,1.42,1.3);
 mk=await p.evaluate(()=>__snd.mk.debug());const n3=mk.find(m=>m.label==='母の書き置き');
 const op=await p.evaluate(()=>parseFloat(document.querySelector('#markers .mk.done')?.style.opacity||'0'));console.log(await p.evaluate(()=>JSON.stringify([__snd.G.state,__snd.mk.on,__snd.mk.focus,__snd.mk.debug()])));console.log([...await p.evaluate(()=>[...document.querySelectorAll('#markers .mk')].map(e=>e.className+'|'+e.getAttribute('style')))].join('\n'));
