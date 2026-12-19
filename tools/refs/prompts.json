@@ -1,0 +1,57 @@
+{
+  "style": "Reference sheet for a 3D modeller. Setting: Whitechapel, London, Christmas Eve 1888, a Victorian first-person stealth horror-comedy. Look: stylized-realistic, hand-crafted, slightly uncanny, muted period palette (soot black, oxblood red, aged brass, ivory porcelain, worn wool). Clean readable silhouettes and simple large shapes that can be built procedurally from boxes, cylinders and lathed profiles. Plain flat light-grey background, even soft studio lighting, no cast shadows, no scenery, no text, no labels, no watermark, no frame.",
+  "views": {
+    "prop": "Show the object three times on one sheet, orthographic, no perspective: front view, side view, top view, same scale, evenly spaced, centred.",
+    "character": "Character turnaround on one sheet, orthographic, no perspective: full body front view, side view and back view, same scale, standing in a relaxed A-pose with arms slightly away from the body, neutral expression, feet visible.",
+    "creature": "Creature reference on one sheet, orthographic, no perspective: front view, side view, and a three-quarter view, same scale, full body visible."
+  },
+  "items": [
+    { "id": "chimney_tag", "stage": "A", "ja": "煙突の札", "view": "prop", "aspect": "16:9",
+      "prompt": "A small Victorian shop delivery tag tied to a soot-blackened brick chimney pot with coarse twine: a thin rectangular wooden board about 12 cm by 6 cm with two holes and a rounded corner, weathered, a blank cream paper label pasted on it (leave the label blank). Show the tag alone, not the chimney." },
+    { "id": "toy_camera", "stage": "A", "ja": "おもちゃのカメラ", "view": "prop", "aspect": "16:9",
+      "prompt": "A cheap handmade toy box camera sold by a Victorian toymaker in 1888: a small varnished wooden box about 12 cm wide, a short brass lens tube on the front, a leather carrying strap, a small brass shutter lever on the side, and a small round brass flash reflector on top. Toy-like proportions, slightly crude joinery, child sized." },
+    { "id": "santa_doll", "stage": "A", "ja": "小さなサンタ人形（撮られたあと棚に増える）", "view": "character", "aspect": "16:9",
+      "prompt": "A small glazed porcelain doll, about 25 cm tall, of a young Santa Claus apprentice in a long hooded red wool robe with white fur trim, black boots and green knitted gloves. Glossy white porcelain hands and face with visible hairline cracks and painted features in the style of a Victorian bisque doll: rosy painted cheeks, painted round eyes, a small painted smile. Stiff jointed doll pose. Unsettling but not gory." },
+
+    { "id": "music_box", "stage": "C", "ja": "オルゴール（ふだんの姿）", "view": "prop", "aspect": "16:9",
+      "prompt": "An ornate Victorian cylinder music box made by a toymaker, about 30 cm wide: a dark walnut box with brass corner fittings, a hinged lid with a small glass window, a brass winding key on the side, and a tiny porcelain ballerina on a brass spindle standing on the lid. Show it closed in the front and side views, and in the top view with the lid open revealing the brass pinned cylinder and the steel comb of tuned teeth." },
+    { "id": "music_box_monster", "stage": "C", "ja": "オルゴールの怪物（両方を合わせた姿）", "view": "creature", "aspect": "16:9",
+      "prompt": "The same walnut-and-brass Victorian music box transformed into a monster about 1.6 m tall: the lid has become a gaping upper jaw, the steel comb of tuned teeth forms rows of long needle-like fangs, the brass pinned cylinder turns inside like a ribbed throat, and six to eight thin jointed brass legs like clock-work spider legs carry the box low to the floor. On top, the little porcelain ballerina has been stretched into a tall, thin, impossibly elongated dancer with a cracked porcelain face, still on her brass spindle, arms raised. Horror, but readable and not gory." },
+    { "id": "tom", "stage": "C", "ja": "トム（10歳）", "view": "character", "aspect": "16:9",
+      "prompt": "Tom, a 10-year-old working-class boy in Whitechapel, 1888: thin, untidy short brown hair, freckles, determined expression. Wearing a too-big patched flannel nightshirt over long wool stockings, a knitted scarf, and a toy box camera on a leather strap around his neck. Realistic child proportions." },
+    { "id": "lucy", "stage": "C", "ja": "ルーシー（5歳）", "view": "character", "aspect": "16:9",
+      "prompt": "Lucy, a 5-year-old working-class girl in Whitechapel, 1888: small, round face, long light-brown hair in a loose plait, sleepy eyes. Wearing a plain white cotton nightgown with a darned hem and a worn knitted shawl, holding a small rag doll. Realistic small-child proportions." },
+    { "id": "trap_bells", "stage": "C", "ja": "罠の鈴と糸、皿と鈴", "view": "prop", "aspect": "16:9",
+      "prompt": "Two children's Santa traps on one sheet: (1) a length of thin white string with three small brass jingle bells tied along it, stretched between two tacks as if across a doorway; (2) a chipped blue-and-white china plate with two mince pies on it and a small brass bell hidden underneath, its string poking out." },
+    { "id": "flour_sack", "stage": "C", "ja": "小麦粉の袋", "view": "prop", "aspect": "16:9",
+      "prompt": "A small half-empty Victorian cloth flour sack, coarse cotton with a faded printed mill stamp (no readable text), the top folded over, a little spilled flour around its base." },
+    { "id": "scissors", "stage": "C", "ja": "はさみ", "view": "prop", "aspect": "16:9",
+      "prompt": "A pair of Victorian household scissors, black iron with slightly rusty blades and oval finger loops, about 15 cm long." },
+    { "id": "photo_album", "stage": "C", "ja": "アルバムと写真", "view": "prop", "aspect": "16:9",
+      "prompt": "A small Victorian family photo album with a worn brown leather cover and a brass clasp, shown closed and open; the open spread has corner-mounted sepia photographs, one of them a blurry photograph of a dark room in which a vague red figure is half visible." },
+    { "id": "child_bed", "stage": "C", "ja": "子ども用のベッド", "view": "prop", "aspect": "16:9",
+      "prompt": "A narrow working-class child's bed from 1880s London: a simple painted iron bedstead with round finials and slightly chipped dark green paint, a thin lumpy mattress, a patched quilt and one flat pillow." },
+
+    { "id": "toymaker", "stage": "D", "ja": "おもちゃ屋", "view": "character", "aspect": "16:9",
+      "prompt": "The toymaker of Whitechapel, 1888: a tall, thin man around 60, neat grey side-whiskers, round wire spectacles, a gentle grandfatherly smile that does not reach his eyes. Wearing a long brown leather work apron over a waistcoat and rolled shirt sleeves, cuff protectors, and a jeweller's loupe on a ribbon. Holding an oil lantern in one hand." },
+    { "id": "clara", "stage": "D", "ja": "クララ（11歳）", "view": "character", "aspect": "16:9",
+      "prompt": "Clara, an 11-year-old girl, the toymaker's granddaughter, 1888: dark hair in two neat plaits, serious brave face, ink stain on one finger. Wearing a dark blue wool dress with a white pinafore, black stockings and buttoned boots, a large iron key on a ribbon around her neck." },
+    { "id": "plate_camera", "stage": "D", "ja": "大きな写真機と三脚と閃光", "view": "prop", "aspect": "16:9",
+      "prompt": "A professional Victorian studio plate camera of 1888 on a tall wooden tripod: mahogany body, red leather bellows, a big brass lens, a black focusing cloth, and a separate handheld magnesium flash lamp: a T-shaped brass trough on a wooden handle." },
+    { "id": "parent_music_box", "stage": "D", "ja": "親のオルゴール", "view": "prop", "aspect": "16:9",
+      "prompt": "The master music box in the toymaker's workshop: a large ornate cabinet-sized cylinder music box about 1.2 m wide on carved legs, dark walnut with heavy brass fittings, a huge brass pinned cylinder and steel comb visible through a glass panel, a big brass lid with a keyhole, and dozens of thin brass wires running out of its back like nerves." },
+    { "id": "shop_props", "stage": "D", "ja": "店の棚とカウンター、作業台", "view": "prop", "aspect": "16:9",
+      "prompt": "Victorian toy shop furniture set on one sheet: a tall glass-fronted display shelf of dark wood, a long wooden shop counter with a brass till, and a toymaker's workbench cluttered with porcelain doll heads, paint pots, brushes and small tools." },
+    { "id": "doll_wip", "stage": "D", "ja": "塗りかけの人形", "view": "prop", "aspect": "16:9",
+      "prompt": "A half-finished porcelain doll on a workbench stand: unpainted white bisque head with blank eyes on one side and freshly painted child-like features on the other, a body wrapped in a red Santa robe, paint brushes beside it." },
+    { "id": "darkroom", "stage": "D", "ja": "暗室の乾板棚と赤いランプ", "view": "prop", "aspect": "16:9",
+      "prompt": "Victorian photographic darkroom props on one sheet: a wooden rack holding many glass dry plates in slots, a ruby-red safelight oil lamp, and three shallow developing trays." },
+    { "id": "jack", "stage": "D", "ja": "ジャック（元に戻ったサンタ）", "view": "character", "aspect": "16:9",
+      "prompt": "Jack, a young Santa Claus apprentice in his early twenties, 1888: lanky, tousled ginger hair, short beard stubble, tired but cheeky grin. Wearing a long hooded red wool robe with white fur trim, a wide black belt, black boots and green knitted gloves, with faint porcelain-white patches fading from his cheeks." },
+
+    { "id": "emily", "stage": "opt", "ja": "エミリー（作り直す場合）", "view": "character", "aspect": "16:9",
+      "prompt": "Emily, a 7-year-old girl from a modest London terrace house, 1888: wavy chestnut hair to the shoulders, big worried eyes. Wearing a white cotton nightgown with a lace collar and a knitted cardigan, barefoot. Realistic child proportions." },
+    { "id": "santa", "stage": "opt", "ja": "主人公の新人サンタ（作り直す場合）", "view": "character", "aspect": "16:9",
+      "prompt": "The player character, a rookie Santa Claus apprentice in his twenties, 1888: average build, clean-shaven, nervous. Wearing a long hooded red wool robe with white fur trim, a wide black belt, black boots, green knitted gloves, and a large brown sack over one shoulder." }
+  ]
+}
