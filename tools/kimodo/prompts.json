@@ -1,0 +1,18 @@
+{
+  "_note": "Kimodo (nvidia/Kimodo HF Space, SOMA body, 30 fps). frames = length at 30 fps. Run: python tools/kimodo/batch.py",
+  "items": [
+    {"id": "emily_sleep_idle",    "frames": 240, "prompt": "A person lies on their back in bed, breathing slowly while asleep."},
+    {"id": "emily_wake_sit",      "frames": 90,  "prompt": "A person lying on their back sits up slowly and rubs their eyes."},
+    {"id": "emily_walk_sleepy",   "frames": 120, "prompt": "A sleepy child walks slowly forward, slightly hunched, dragging their feet."},
+    {"id": "emily_look_around",   "frames": 120, "prompt": "A child stands still and turns their head and upper body to look around nervously."},
+    {"id": "emily_tiptoe_camera", "frames": 120, "prompt": "A child tiptoes forward carefully, holding a small camera with both hands."},
+    {"id": "emily_camera_shoot",  "frames": 90,  "prompt": "A child quickly raises a small box camera to their face with both hands and takes a photo, then lowers it."},
+    {"id": "fp_place",            "frames": 72,  "prompt": "A person crouches slightly, reaches forward with both hands and carefully places a box on the floor, then pulls the hands back."},
+    {"id": "fp_stock",            "frames": 60,  "prompt": "A person reaches up with the right hand and slips a small object into a stocking hanging on a wall."},
+    {"id": "fp_climb",            "frames": 60,  "prompt": "A person grabs a ladder rung above with both hands and pulls themselves up."},
+    {"id": "fp_hide",             "frames": 45,  "prompt": "A person pushes a curtain aside with one hand and steps sideways behind it."},
+    {"id": "fp_sneak",            "frames": 60,  "prompt": "A person sneaks forward on tiptoe, crouched, arms slightly forward."},
+    {"id": "fp_crouch_walk",      "frames": 60,  "prompt": "A person walks forward while crouching low."},
+    {"id": "fp_run",              "frames": 40,  "prompt": "A person runs forward."}
+  ]
+}
