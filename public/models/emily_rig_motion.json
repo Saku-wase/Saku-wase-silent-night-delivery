@@ -40,9 +40,9 @@
   "emily_tiptoe_camera": {
    "frames": 120,
    "seconds": 3.97,
-   "net_m": 2.55,
-   "path_m": 2.61,
-   "speed_mps": 0.64,
+   "net_m": 3.14,
+   "path_m": 3.17,
+   "speed_mps": 0.79,
    "in_place": true
   },
   "emily_camera_shoot": {
@@ -52,6 +52,71 @@
    "path_m": 0.16,
    "speed_mps": 0.01,
    "in_place": false
+  }
+ },
+ "heading_correction_deg": {
+  "emily_sleep_idle": 0.2,
+  "emily_wake_sit": 2.4,
+  "emily_walk_sleepy": -1.2,
+  "emily_look_around": -1.0,
+  "emily_tiptoe_camera": 7.8,
+  "emily_camera_shoot": 2.8
+ },
+ "camera_sockets": {
+  "emily_camera_shoot": "socket_camera",
+  "emily_tiptoe_camera": "socket_camera_chest"
+ },
+ "camera_hold_fit": {
+  "shoot_peak_frame": 54,
+  "shoot": {
+   "err_mean_cm": 0.0,
+   "err_max_cm": 0.0,
+   "to_left_hand_mean_cm": 9.1,
+   "to_left_hand_max_cm": 9.1,
+   "to_eyes_mean_cm": 18.3,
+   "hand_sep_min_cm": 18.1,
+   "hand_sep_max_cm": 18.1
+  },
+  "shoot_clip": {
+   "err_mean_cm": 8.0,
+   "err_max_cm": 23.3,
+   "to_left_hand_mean_cm": 18.8,
+   "to_left_hand_max_cm": 44.7,
+   "to_eyes_mean_cm": 27.0,
+   "hand_sep_min_cm": 12.3,
+   "hand_sep_max_cm": 48.3
+  },
+  "tiptoe_with_shoot_socket": {
+   "err_mean_cm": 8.3,
+   "err_max_cm": 9.0,
+   "to_left_hand_mean_cm": 9.9,
+   "to_left_hand_max_cm": 11.9,
+   "to_eyes_mean_cm": 18.2,
+   "hand_sep_min_cm": 8.3,
+   "hand_sep_max_cm": 11.1
+  },
+  "socket_local_cm": [
+   -2.3,
+   2.0,
+   -8.5
+  ],
+  "tiptoe_with_chest_socket": {
+   "err_mean_cm": 0.5,
+   "err_max_cm": 1.1,
+   "to_left_hand_mean_cm": 4.7,
+   "to_left_hand_max_cm": 6.5,
+   "to_eyes_mean_cm": 10.7,
+   "hand_sep_min_cm": 8.3,
+   "hand_sep_max_cm": 11.1
+  },
+  "socket_chest_local_cm": [
+   -4.3,
+   1.8,
+   -0.5
+  ],
+  "sockets": {
+   "emily_camera_shoot": "socket_camera",
+   "emily_tiptoe_camera": "socket_camera_chest"
   }
  }
 }

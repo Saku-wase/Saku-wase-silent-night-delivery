@@ -21,7 +21,7 @@ ARGV = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 def arg(name, default=None):
     return ARGV[ARGV.index(name) + 1] if name in ARGV else default
 OUT = arg('--out', os.path.join(ROOT, 'public', 'models', 'emily_rig.glb'))
-SHOTS = arg('--shots', os.path.join(ROOT, 'detail_loop', 'shots', 'props_a'))
+SHOTS = arg('--shots', os.path.join(ROOT, 'detail_loop', 'shots', 'props_a2'))
 RENDER = '--no-render' not in ARGV and bpy.app.background   # renders only headless (GUI keeps the user's scene)
 DEF_ONLY = '--all-bones' not in ARGV
 STEP = int(arg('--step', 1))                       # default bake step (1 = every frame)
@@ -73,7 +73,7 @@ def build_rig():
     # facing: lateral axis (left minus right, hips and shoulders), forward = left x up; Hips over x=y=0
     lat = (bones['LeftLeg'].head_local - bones['RightLeg'].head_local) + (bones['LeftArm'].head_local - bones['RightArm'].head_local)
     lat.z = 0; fwd = lat.cross(Vector((0, 0, 1))); fwd.normalize()
-    ang = math.atan2(-1, 0) - math.atan2(fwd.y, fwd.x)
+    ang = math.atan2(-1, 0) - math.atan2(fwd.y, fwd.x); REF['ang'] = math.atan2(fwd.y, fwd.x)
     h = bones['Hips'].head_local
     M = Matrix.Rotation(ang, 4, 'Z') @ Matrix.Translation((-h.x, -h.y, 0))
     bpy.ops.object.mode_set(mode='EDIT')
@@ -463,8 +463,10 @@ def make_mesh_object(A, rig):
     return ob
 
 # ------------------------------------------------------------------ 3. retarget
+REF = {}                       # heading of the reference pose in BVH import space
 INPLACE = {'emily_walk_sleepy', 'emily_tiptoe_camera'}     # horizontal Hips travel removed (vertical bob kept)
 TRAVEL = {}
+HEADING = {}
 
 def source_travel(src, a0, a1):
     sc = bpy.context.scene; pts = []
@@ -489,8 +491,12 @@ def retarget(rig, M):
     sc = bpy.context.scene; actions = []
     for name in ACTIONS:
         src = import_bvh(name)
-        src.matrix_world = M
         a0, a1 = src.animation_data.action.frame_range; a0, a1 = int(a0), int(a1)
+        sc.frame_set(a0); bpy.context.view_layer.update(); pbs = src.pose.bones     # heading of this clip at its first frame
+        lat = (pbs['LeftLeg'].head - pbs['RightLeg'].head) + (pbs['LeftArm'].head - pbs['RightArm'].head); lat.z = 0
+        cf = lat.cross(Vector((0, 0, 1))); delta = REF['ang'] - math.atan2(cf.y, cf.x)
+        delta = math.atan2(math.sin(delta), math.cos(delta)); print('heading correction', name, round(math.degrees(delta), 1), 'deg')
+        src.matrix_world = M @ Matrix.Rotation(delta, 4, 'Z'); HEADING[name] = round(math.degrees(delta), 1)
         TRAVEL[name] = source_travel(src, a0, a1); TRAVEL[name]['in_place'] = name in INPLACE; sc.frame_set(a0)
         bpy.context.view_layer.update()
         for pb in rig.pose.bones:
@@ -525,8 +531,9 @@ def retarget(rig, M):
 def export(rig, ob):
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     activate(rig); ob.select_set(True)
-    so = bpy.data.objects.get('socket_camera')
-    if so: so.select_set(True)
+    for nm in set(SOCKETS.values()):
+        so = bpy.data.objects.get(nm)
+        if so: so.select_set(True)
     kw = dict(filepath=OUT, export_format='GLB', use_selection=True, export_yup=True, export_apply=False, export_skins=True, export_def_bones=DEF_ONLY,
               export_animations=True, export_animation_mode='NLA_TRACKS', export_optimize_animation_size=True,
               export_cameras=False, export_lights=False, export_morph=False)
@@ -617,67 +624,88 @@ def feet_end_check(rig, A, info, act):
     r = (round(worst * 100, 1), round(100.0 * out / max(tot, 1), 1)); print('FEET-END (slipper past hem: max cm, % verts outside)', r); return r
 
 PEAK = {}
+SOCKETS = {'emily_camera_shoot': 'socket_camera', 'emily_tiptoe_camera': 'socket_camera'}   # which socket each clip uses (written to the motion json)
+
 def socket_check(rig):
-    """The exported GLB must hold node socket_camera as a child of RightHand at the rest position/orientation we set in Blender."""
+    """Each socket must be a child of RightHand in the GLB, at the rest pose we set in Blender."""
     import json, struct
+    from mathutils import Quaternion
     d = open(OUT, 'rb').read(); n, = struct.unpack('<I', d[12:16]); j = json.loads(d[20:20 + n]); nodes = j['nodes']
     parent = {c: i for i, nd in enumerate(nodes) for c in nd.get('children', [])}
     def local(nd):
-        if 'matrix' in nd: m = Matrix([nd['matrix'][r::4] for r in range(4)])
-        else:
-            t = nd.get('translation', [0, 0, 0]); q = nd.get('rotation', [0, 0, 0, 1]); sc_ = nd.get('scale', [1, 1, 1])
-            from mathutils import Quaternion
-            m = Matrix.Translation(t) @ Quaternion((q[3], q[0], q[1], q[2])).to_matrix().to_4x4() @ Matrix.Diagonal((*sc_, 1))
-        return m
+        if 'matrix' in nd: return Matrix([nd['matrix'][r::4] for r in range(4)])
+        t = nd.get('translation', [0, 0, 0]); q = nd.get('rotation', [0, 0, 0, 1]); sc_ = nd.get('scale', [1, 1, 1])
+        return Matrix.Translation(t) @ Quaternion((q[3], q[0], q[1], q[2])).to_matrix().to_4x4() @ Matrix.Diagonal((*sc_, 1))
     def world(i):
         m = local(nodes[i])
         while i in parent: i = parent[i]; m = local(nodes[i]) @ m
         return m
-    si = next((i for i, nd in enumerate(nodes) if nd.get('name') == 'socket_camera'), None)
-    if si is None: print('SOCKET CHECK FAIL: no node'); return False
-    par = nodes[parent[si]].get('name') if si in parent else None
-    so = bpy.data.objects['socket_camera']; b = rig.data.bones['RightHand']; w = so.matrix_basis   # rest world (Z up)
-    conv = Matrix(((1, 0, 0, 0), (0, 0, 1, 0), (0, -1, 0, 0), (0, 0, 0, 1)))
-    exp = conv @ w @ conv.inverted()   # node frames are swizzled too (basis change), so a mesh parented to the node lands correctly
-    got = world(si); err = (exp.translation - got.translation).length
-    ang = math.degrees(exp.to_quaternion().rotation_difference(got.to_quaternion()).angle)
-    ok = par == 'RightHand' and err < 0.002 and ang < 1.0
-    print('SOCKET CHECK', 'PASS' if ok else 'FAIL', 'parent', par, 'pos err cm', round(err * 100, 3), 'rot err deg', round(ang, 2)); return ok
+    conv = Matrix(((1, 0, 0, 0), (0, 0, 1, 0), (0, -1, 0, 0), (0, 0, 0, 1))); allok = True
+    for nm in sorted(set(SOCKETS.values())):
+        si = next((i for i, nd in enumerate(nodes) if nd.get('name') == nm), None)
+        if si is None: print('SOCKET CHECK FAIL: no node', nm); allok = False; continue
+        par = nodes[parent[si]].get('name') if si in parent else None
+        exp = conv @ bpy.data.objects[nm].matrix_basis @ conv.inverted()   # node frames are swizzled too, so a mesh parented to the node lands correctly
+        got = world(si); err = (exp.translation - got.translation).length
+        ang = math.degrees(exp.to_quaternion().rotation_difference(got.to_quaternion()).angle)
+        ok = par == 'RightHand' and err < 0.002 and ang < 1.0; allok &= ok
+        print('SOCKET CHECK', nm, 'PASS' if ok else 'FAIL', 'parent', par, 'pos err cm', round(err * 100, 3), 'rot err deg', round(ang, 2))
+    return allok
 
-def hold_peak(rig, act):
-    """Frame where both hands are nearest the spot just in front of the face (where the camera is raised)."""
-    sc = bpy.context.scene; pbs = rig.pose.bones
+def hand_track(rig, act):
+    """Per-frame hand/eye data of a clip (via the NLA, one track unmuted)."""
+    sc = bpy.context.scene; pbs = rig.pose.bones; out = []
     for t in rig.animation_data.nla_tracks: t.mute = (t.name != act.name)
-    f0, f1 = int(act.frame_range[0]), int(act.frame_range[1]); sc.frame_set(f0 + 1); sc.frame_set(f0); best = None
+    f0, f1 = int(act.frame_range[0]), int(act.frame_range[1]); sc.frame_set(f0 + 1); sc.frame_set(f0)
     for f in range(f0, f1 + 1):
         sc.frame_set(f); bpy.context.view_layer.update()
         RH, LH = pbs['RightHand'].head.copy(), pbs['LeftHand'].head.copy(); eyes = (pbs['LeftEye'].head + pbs['RightEye'].head) / 2
-        fw = eyes - pbs['Head'].head; fw.z = 0; fw.normalize(); mid = (RH + LH) / 2
-        score = (mid - (eyes + fw * 0.17 + Vector((0, 0, -0.03)))).length
-        if best is None or score < best[0]: best = (score, f, RH, LH, mid, fw, eyes, pbs['RightHand'].matrix.copy())
+        fw = eyes - pbs['Head'].head; fw.z = 0; fw.normalize()
+        out.append(dict(frame=f, RH=RH, LH=LH, mid=(RH + LH) / 2, fwd=fw, eyes=eyes, mat=pbs['RightHand'].matrix.copy()))
     for t in rig.animation_data.nla_tracks: t.mute = False
-    return dict(score=best[0], frame=best[1], RH=best[2], LH=best[3], mid=best[4], fwd=best[5], eyes=best[6], mat=best[7])
+    return out
 
-def make_socket(rig, actions):
-    """Empty 'socket_camera' child of RightHand; offset chosen so a camera (lens -Y) sits at the midpoint between the hands at the shoot peak."""
-    byname = {a.name: a for a in actions}; sh = hold_peak(rig, byname['emily_camera_shoot'])
-    y = -sh['fwd']; z = Vector((0, 0, 1)); x = y.cross(z).normalized(); z = x.cross(y)
-    world = Matrix(((x.x, y.x, z.x, sh['mid'].x), (x.y, y.y, z.y, sh['mid'].y), (x.z, y.z, z.z, sh['mid'].z), (0, 0, 0, 1)))
-    local = sh['mat'].inverted() @ world
+def cam_world(d):
+    y = -d['fwd']; z = Vector((0, 0, 1)); x = y.cross(z).normalized(); z = x.cross(y)
+    return Matrix(((x.x, y.x, z.x, d['mid'].x), (x.y, y.y, z.y, d['mid'].y), (x.z, y.z, z.z, d['mid'].z), (0, 0, 0, 1)))
+
+def fit(local, track):
+    """Camera (RightHand-relative `local`) vs the hands over a clip: cm. err = camera centre to hand midpoint, lh = to the left hand."""
+    errs = []; lh = []; eyes = []; sep = []
+    for d in track:
+        c = (d['mat'] @ local).translation; errs.append((c - d['mid']).length); lh.append((c - d['LH']).length); eyes.append((c - d['eyes']).length); sep.append((d['RH'] - d['LH']).length)
+    r = lambda v: round(v * 100, 1)
+    return dict(err_mean_cm=r(sum(errs) / len(errs)), err_max_cm=r(max(errs)), to_left_hand_mean_cm=r(sum(lh) / len(lh)), to_left_hand_max_cm=r(max(lh)),
+                to_eyes_mean_cm=r(sum(eyes) / len(eyes)), hand_sep_min_cm=r(min(sep)), hand_sep_max_cm=r(max(sep)))
+
+def add_socket(rig, name, local):
     b = rig.data.bones['RightHand']
-    so = bpy.data.objects.new('socket_camera', None); so.empty_display_type = 'ARROWS'; so.empty_display_size = 0.03
+    so = bpy.data.objects.new(name, None); so.empty_display_type = 'ARROWS'; so.empty_display_size = 0.03
     bpy.context.scene.collection.objects.link(so)
     so.parent = rig; so.parent_type = 'BONE'; so.parent_bone = 'RightHand'
     so.matrix_parent_inverse = (rig.matrix_world @ b.matrix_local @ Matrix.Translation((0, b.length, 0))).inverted()
     so.matrix_basis = b.matrix_local @ local
-    rep = dict(shoot_peak_frame=sh['frame'], shoot_hand_separation_cm=round((sh['RH'] - sh['LH']).length * 100, 1), shoot_mid_to_eyes_cm=round((sh['mid'] - sh['eyes']).length * 100, 1),
-               socket_offset_from_palm_cm=round(local.translation.length * 100, 1), socket_local=[round(c, 4) for c in local.translation])
-    th = hold_peak(rig, byname['emily_tiptoe_camera']); cam_t = th['mat'] @ local
-    rep.update(tiptoe_peak_frame=th['frame'], tiptoe_hand_separation_cm=round((th['RH'] - th['LH']).length * 100, 1),
-               tiptoe_camera_to_left_hand_cm=round((cam_t.translation - th['LH']).length * 100, 1), tiptoe_camera_to_eyes_cm=round((cam_t.translation - th['eyes']).length * 100, 1),
-               shoot_camera_to_left_hand_cm=round((sh['mid'] - sh['LH']).length * 100, 1))
-    print('SOCKET', rep); PEAK.update(shoot=sh, tiptoe=th, local=local, report=rep)
-    return so, rep
+    return so
+
+def make_socket(rig, actions):
+    """socket_camera: camera at the midpoint between the hands at the shoot peak. If it does not also fit the tiptoe clip
+    (hands at the chest all through), socket_camera_chest is fitted to the tiptoe hand track."""
+    byname = {a.name: a for a in actions}
+    sh_t = hand_track(rig, byname['emily_camera_shoot']); ti_t = hand_track(rig, byname['emily_tiptoe_camera'])
+    pk = min(sh_t, key=lambda d: (d['mid'] - (d['eyes'] + d['fwd'] * 0.17 + Vector((0, 0, -0.03)))).length)
+    local = pk['mat'].inverted() @ cam_world(pk); add_socket(rig, 'socket_camera', local)
+    f1 = fit(local, ti_t); rep = dict(shoot_peak_frame=pk['frame'], shoot=fit(local, [pk]), shoot_clip=fit(local, sh_t), tiptoe_with_shoot_socket=f1, socket_local_cm=[round(c * 100, 1) for c in local.translation])
+    sockets = {'socket_camera': local}
+    if f1['err_max_cm'] > 3.0 or f1['to_left_hand_max_cm'] > 11.0:
+        ts = [d['mat'].inverted() @ cam_world(d) for d in ti_t]
+        tr = sum((m.translation for m in ts), Vector()) / len(ts)
+        lc = Matrix.Translation(tr) @ ts[len(ts) // 2].to_3x3().to_4x4()      # mean position, orientation of the middle frame
+        add_socket(rig, 'socket_camera_chest', lc); sockets['socket_camera_chest'] = lc; SOCKETS['emily_tiptoe_camera'] = 'socket_camera_chest'
+        rep['tiptoe_with_chest_socket'] = fit(lc, ti_t); rep['socket_chest_local_cm'] = [round(c * 100, 1) for c in lc.translation]
+    rep['sockets'] = dict(SOCKETS)
+    # frames for the hold renders: shoot peak, tiptoe at 25 % and 75 %
+    PEAK.update(report=rep, shoot=[pk], tiptoe=[ti_t[len(ti_t) // 4], ti_t[3 * len(ti_t) // 4]])
+    print('SOCKET', rep); return rep
 
 def rest_pose(rig):
     for pb in rig.pose.bones:
@@ -717,15 +745,16 @@ def render_shots(rig, ob, actions):
         for i, f in enumerate(fr):
             sc.frame_set(int(f0 + (f1 - f0) * f)); bpy.context.view_layer.update()
             for v in views: shoot('%s_%d' % (name[6:], i), v)
-    if PEAK and bpy.data.objects.get('socket_camera'):   # toy camera on the socket, at the shoot / tiptoe peaks
+    if PEAK and bpy.data.objects.get('socket_camera'):   # toy camera on its socket at the shoot peak and two tiptoe frames
         try:
             import blender_props_a as PR
-            cobs, _ = PR.toy_camera(); cobs[0].parent = bpy.data.objects['socket_camera']
+            cobs, _ = PR.toy_camera(); cam_ob = cobs[0]; PR.preview_colors(cam_ob); sc.render.resolution_x = 400; sc.render.resolution_y = 400
             for name, key in (('emily_camera_shoot', 'shoot'), ('emily_tiptoe_camera', 'tiptoe')):
+                cam_ob.parent = bpy.data.objects[SOCKETS[name]]
                 for t in rig.animation_data.nla_tracks: t.mute = (t.name != name)
-                pk = PEAK[key]; sc.frame_set(pk['frame'] - 1); sc.frame_set(pk['frame']); bpy.context.view_layer.update()
-                sc.render.resolution_x = 400; sc.render.resolution_y = 400
-                for v in ('front', 'side'): shoot('cam_hold_' + key, v, zoom=0.75, centre=(pk['mid'].x, pk['mid'].y, pk['mid'].z - 0.05))
+                for i, pk in enumerate(PEAK[key]):
+                    sc.frame_set(pk['frame'] - 1); sc.frame_set(pk['frame']); bpy.context.view_layer.update()
+                    for v in ('front', 'side'): shoot('cam_hold_%s_%d' % (key, i), v, zoom=0.75, centre=(pk['mid'].x, pk['mid'].y, pk['mid'].z - 0.05))
         except Exception:
             import traceback; traceback.print_exc()
     for t in rig.animation_data.nla_tracks: t.mute = False
@@ -739,7 +768,7 @@ def main():
     ob = make_mesh_object(A, rig)
     print('mesh: verts', len(A.V), 'tris', A.tris(), 'parts', A.tags)
     actions = retarget(rig, M)
-    socket, srep = make_socket(rig, actions)
+    srep = make_socket(rig, actions)
     clr = clearance(rig, A, actions)
     fe = feet_end_check(rig, A, info, next(a for a in actions if a.name == 'emily_sleep_idle'))
     ob.hide_set(False)
@@ -747,7 +776,7 @@ def main():
     verify(A, ob)
     socket_check(rig)
     import json
-    with open(os.path.splitext(OUT)[0] + '_motion.json', 'w') as fh: json.dump(dict(fps=30, in_place=sorted(INPLACE), source_root_travel=TRAVEL), fh, indent=1)
+    with open(os.path.splitext(OUT)[0] + '_motion.json', 'w') as fh: json.dump(dict(fps=30, in_place=sorted(INPLACE), source_root_travel=TRAVEL, heading_correction_deg=HEADING, camera_sockets=SOCKETS, camera_hold_fit=PEAK['report']), fh, indent=1)
     print('TRAVEL', TRAVEL)
     if RENDER:
         try: render_shots(rig, ob, actions)

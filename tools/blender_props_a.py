@@ -10,7 +10,7 @@ ROOT = os.path.dirname(HERE)
 ARGV = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 def arg(n, d=None): return ARGV[ARGV.index(n) + 1] if n in ARGV else d
 OUT = arg('--out', os.path.join(ROOT, 'public', 'models'))
-SHOTS = arg('--shots', os.path.join(ROOT, 'detail_loop', 'shots', 'props_a'))
+SHOTS = arg('--shots', os.path.join(ROOT, 'detail_loop', 'shots', 'props_a2'))
 RENDER = '--no-render' not in ARGV and bpy.app.background
 ASSETS = os.path.join(HERE, 'props_assets')
 
@@ -43,6 +43,14 @@ class PM:
         for poly in me.polygons:
             for li in poly.loop_indices: uv.data[li].uv = s.UV[me.loops[li].vertex_index]
         ob = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(ob); return ob
+
+def preview_colors(ob):
+    """Vertex colours = material colours, so Workbench's VERTEX mode shows them. Added AFTER export only (COLOR_0 would double-multiply in three.js)."""
+    me = ob.data
+    if 'Col' in me.color_attributes: return
+    ca = me.color_attributes.new('Col', 'FLOAT_COLOR', 'CORNER'); cols = []
+    for poly in me.polygons: cols += list(me.materials[poly.material_index].diffuse_color) * poly.loop_total
+    ca.data.foreach_set('color', cols)
 
 def box(c, size, bevel=0.0):
     bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1.0)
@@ -89,7 +97,11 @@ def toy_camera():
     P.add(tube([(W / 2 + 0.003, 0.002, 0.012), (W / 2 + 0.009, -0.006, 0.018)], [0.0025, 0.0022], 6), 1)
     P.add(sphere((W / 2 + 0.0095, -0.0065, 0.0185), (0.0055, 0.0055, 0.0055), None, 8, 5), 1)
     P.add(sphere((W / 2 + 0.0005, 0.016, -0.02), (0.003, 0.008, 0.008), None, 10, 6), 1)                            # round button
-    P.add(tube([(-W / 2 - 0.0005, 0.022, 0.032), (-W / 2 - 0.012, 0.03, 0.0), (-W / 2 - 0.01, 0.034, -0.05)], [0.0035] * 3, 4, aspect=(1, 2.2)), 2)   # strap tail
+    sx = -W / 2
+    strap = [(sx - 0.001, 0.03, 0.034), (sx - 0.004, 0.028, 0.012), (sx - 0.006, 0.018, -0.022), (sx - 0.0065, 0.0, -0.034), (sx - 0.006, -0.018, -0.022), (sx - 0.004, -0.028, 0.012), (sx - 0.001, -0.03, 0.034)]
+    P.add(tube(strap, [0.0028] * 7, 4, aspect=(0.45, 1.9)), 2)                                                    # leather strap hanging as a loop along the side
+    for z_ in (0.034,): 
+        for y_ in (0.03, -0.03): P.add(sphere((sx - 0.001, y_, z_), (0.0035, 0.0035, 0.0035), None, 6, 4), 1)         # brass lugs
     ob = P.build('toy_camera', [wood, brass, leather]); return [ob], P
 
 # ------------------------------------------------------------------ chimney tag (12 x 6 cm board, 2 holes, label, twine)
@@ -126,11 +138,11 @@ def chimney_tag(png, name):
 
 # ------------------------------------------------------------------ porcelain Santa doll (25 cm, static)
 def santa_doll():
-    por = material('doll_porcelain', '#f1ece4', 0.12); face = material('doll_face', '#f1ece4', 0.1, image=os.path.join(ASSETS, 'doll_face.png'))
+    por = material('doll_porcelain', '#f1ece4', 0.12); face = material('doll_face', '#f1ece4', 0.1, image=os.path.join(ASSETS, 'doll_face.png')); hair = material('doll_hair', '#3a2416', 0.5)
     red = material('doll_wool', '#8e1c22', 0.92); fur = material('doll_fur', '#ece6da', 1.0); black = material('doll_boot', '#161212', 0.3); green = material('doll_glove', '#3f5f34', 0.95)
     P = PM(); R = 0.033; hz = 0.21
     # head: Emily's face shape (same sculpt), planar-projected painted face
-    hv, hf, _ = sculpt_head(R, dict(w=0.9, jaw=0.16, nose=0.11, socket=0.02, cheek=0.1), seg=24, rings=16)
+    hv, hf, _ = sculpt_head(R, dict(w=0.9, jaw=0.16, nose=0.12, socket=0.04, cheek=0.1), seg=24, rings=16)   # Emily's head parameters
     V = [Vector((v.x, v.y, v.z + hz)) for v in hv]; uv = []
     for v in hv:
         u = 0.5 + v.x / (1.9 * R); vv = 0.5 + (v.z - 0.02 * R) / (2.3 * R)
@@ -138,9 +150,16 @@ def santa_doll():
         uv.append((max(0.0, min(1.0, u)), max(0.0, min(1.0, vv))))
     P.add((V, hf), 1, True, uv=uv)
     P.add(tube([(0, 0, hz - 0.025), (0, 0, hz - 0.045)], [0.011, 0.011], 8), 0)
+    # Emily's brown hair: cap with her hairline, so a fringe peeks out under the hood
+    def hairline(x, y):
+        fr = max(0.0, min(1.0, -(y - 0.05) / 0.95)); return -0.30 + 0.95 * fr ** 1.5 - 0.1 * abs(x) * fr
+    cv, cf = sphere((0, R * 0.06, hz + R * 0.12), (R * 0.95, R * 1.06, R * 1.14), None, 20, 12)
+    cf = [f for f in cf if (lambda c: c.z - hz > (hairline(c.x / R, c.y / R) - 0.25) * R)(sum((cv[i] for i in f), Vector()) / len(f))]
+    cv = [Vector((v.x, v.y, max(v.z, hz + hairline(v.x / R, v.y / R) * R))) if v.z - hz < hairline(v.x / R, v.y / R) * R else v for v in cv]
+    P.add((cv, cf), 6)
     # robe: ellipse sections, open hem and neck
     secs = [(0.028, 0.056, 0.046), (0.07, 0.047, 0.039), (0.11, 0.039, 0.032), (0.15, 0.037, 0.03), (0.175, 0.036, 0.027), (0.188, 0.024, 0.02), (0.194, 0.016, 0.015)]
-    ringsr = [[Vector((rx * math.cos(2 * math.pi * k / 20), ry * math.sin(2 * math.pi * k / 20), z)) for k in range(20)] for z, rx, ry in secs]
+    ringsr = [[Vector((rx * math.cos(2 * math.pi * k / 16), ry * math.sin(2 * math.pi * k / 16), z)) for k in range(16)] for z, rx, ry in secs]
     P.add(loft(ringsr), 2)
     def rp(z, dx=0.0, off=0.0):
         for a, b in zip(secs, secs[1:]):
@@ -151,7 +170,7 @@ def santa_doll():
     P.add(tube([Vector((0.0355 * math.cos(2 * math.pi * i / 20), 0.0315 * math.sin(2 * math.pi * i / 20) * 0.85, 0.12)) for i in range(20)], 0.0028, 5, closed=True, up=Vector((0, 0, 1))), 4)   # belt
     P.add(tube([Vector((0.02 * math.cos(2 * math.pi * i / 14), 0.019 * math.sin(2 * math.pi * i / 14), 0.19)) for i in range(14)], 0.006, 5, closed=True, up=Vector((0, 0, 1))), 3)   # collar fur
     # hood: back half shell, fur rim, drooping tip
-    hs = sphere((0, 0.006, hz + 0.004), (R * 1.28, R * 1.32, R * 1.34), None, 18, 12); hc = hs[0]
+    hs = sphere((0, 0.006, hz + 0.004), (R * 1.28, R * 1.32, R * 1.34), None, 14, 10); hc = hs[0]
     keep = [f for f in hs[1] if sum((hc[i] for i in f), Vector()).y / len(f) > -0.003 and sum((hc[i] for i in f), Vector()).z / len(f) > hz - 0.026]
     P.add((hc, keep), 2)
     P.add(tube([Vector((0.0345 * math.cos(math.radians(a)), -0.0035, hz + 0.004 + 0.036 * math.sin(math.radians(a)))) for a in range(-25, 206, 20)], 0.0046, 6), 3)
@@ -170,17 +189,17 @@ def santa_doll():
     for s in (-1, 1):   # boots
         P.add(tube([(s * 0.017, 0.004, 0.046), (s * 0.017, 0.004, 0.02), (s * 0.017, -0.004, 0.011), (s * 0.017, -0.022, 0.0085)], [0.0125, 0.0135, 0.0125, 0.011], 8, aspect=(1, 1)), 4)
         P.add(box((s * 0.017, -0.006, 0.003), (0.027, 0.056, 0.006), 0.002), 4, False)
-    ob = P.build('santa_doll', [por, face, red, fur, black, green]); return [ob], P
+    ob = P.build('santa_doll', [por, face, red, fur, black, green, hair]); return [ob], P
 
 # ------------------------------------------------------------------ check renders
-def shoot_props(ob, name, size, centre, shots=SHOTS):
-    sc = bpy.context.scene; os.makedirs(shots, exist_ok=True)
+def shoot_props(ob, name, size, centre, shots=SHOTS, views=None):
+    preview_colors(ob); sc = bpy.context.scene; os.makedirs(shots, exist_ok=True)
     sc.render.engine = 'BLENDER_WORKBENCH'; sc.render.resolution_x = 400; sc.render.resolution_y = 400
     sh = sc.display.shading; sh.light = 'STUDIO'; sh.color_type = 'TEXTURE'; sh.show_cavity = False
     w = sc.world or bpy.data.worlds.new('w'); sc.world = w; w.color = (0.55, 0.57, 0.6)
     cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); sc.collection.objects.link(cam); cam.data.type = 'ORTHO'; cam.data.ortho_scale = size * 1.25; sc.camera = cam
     c = Vector(centre)
-    for tag, loc in (('front', Vector((0, -3, 0))), ('q', Vector((1.6, -2.2, 1.3)))):
+    for tag, loc in (views or (('front', Vector((0, -3, 0))), ('q', Vector((1.6, -2.2, 1.3))))):
         cam.location = c + loc; cam.rotation_euler = (c - cam.location).to_track_quat('-Z', 'Y').to_euler()
         sc.render.filepath = os.path.join(shots, '%s_%s.png' % (name, tag)); bpy.ops.render.render(write_still=True)
     bpy.data.objects.remove(cam, do_unlink=True)
@@ -194,7 +213,10 @@ def main():
         clean(); objs, P = fn(); path = export(objs, fname); st = glb_stats(path)
         zs = [v.z for v in P.V]; ys = [v.y for v in P.V]; xs = [v.x for v in P.V]
         print('PROP', name, st, 'bbox cm', round((max(xs) - min(xs)) * 100, 1), round((max(ys) - min(ys)) * 100, 1), round((max(zs) - min(zs)) * 100, 1), 'OK' if st['tris'] <= budget else 'OVER BUDGET %d' % budget)
-        if RENDER: shoot_props(objs[0], name, size, centre)
+        if RENDER:
+            shoot_props(objs[0], name, size, centre)
+            if name == 'toy_camera': shoot_props(objs[0], name + '_left', size, centre, views=(('q', Vector((-1.6, -2.2, 1.3))),))
+            if name == 'santa_doll': shoot_props(objs[0], name + '_face', 0.085, (0, 0, 0.21), views=(('front', Vector((0, -3, 0))),))
 
 if __name__ == '__main__':
     main()
