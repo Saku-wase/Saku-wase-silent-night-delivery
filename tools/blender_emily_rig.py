@@ -21,7 +21,7 @@ ARGV = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 def arg(name, default=None):
     return ARGV[ARGV.index(name) + 1] if name in ARGV else default
 OUT = arg('--out', os.path.join(ROOT, 'public', 'models', 'emily_rig.glb'))
-SHOTS = arg('--shots', os.path.join(ROOT, 'detail_loop', 'shots', 'emily_rig_v2'))
+SHOTS = arg('--shots', os.path.join(ROOT, 'detail_loop', 'shots', 'props_a'))
 RENDER = '--no-render' not in ARGV and bpy.app.background   # renders only headless (GUI keeps the user's scene)
 DEF_ONLY = '--all-bones' not in ARGV
 STEP = int(arg('--step', 1))                       # default bake step (1 = every frame)
@@ -336,7 +336,7 @@ def build_mesh(rig):
     A.add(tube([H('Neck1') - Vector((0, 0, 0.06)), H('Neck1'), H('Neck2'), H('Head') + (centre - H('Head')) * 0.35], [0.034, 0.03, 0.029, 0.029], 10), SKIN, c_skin, nk, 'body')
     # torso under the gown (keeps the sleeves/gown from showing empty space when they deform)
     sp = [H('Hips') - Vector((0, 0, 0.03)), H('Spine1'), H('Spine2'), H('Chest'), H('Neck1') - Vector((0, 0, 0.03))]
-    A.add(tube(sp, [0.075, 0.07, 0.07, 0.08, 0.05], 10, aspect=(1.0, 0.8)), SKIN, c_skin, {'bones': spine, 'p': 3, 's': 0.02}, 'body')
+    A.add(tube(sp, [0.06, 0.058, 0.058, 0.064, 0.04], 10, aspect=(1.0, 0.8)), SKIN, c_skin, {'bones': spine, 'p': 3, 's': 0.02}, 'body')
 
     # ---- gown: lofted from the spine line down to the hem
     spts = [H('Hips'), H('Spine1'), H('Spine2'), H('Chest'), H('Neck1')]
@@ -347,7 +347,7 @@ def build_mesh(rig):
                 t = (z - a.z) / (b.z - a.z); return a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t
         return spts[-1].x, spts[-1].y
     secs = [(0.99, 0.050, 0.046), (0.982, 0.078, 0.056), (0.972, 0.106, 0.064), (0.93, 0.101, 0.068), (0.88, 0.093, 0.068), (0.80, 0.088, 0.064), (0.72, 0.092, 0.068),
-            (0.65, 0.125, 0.090), (0.55, 0.158, 0.114), (0.40, 0.185, 0.138), (0.25, 0.205, 0.152), (0.09, 0.215, 0.16)]
+            (0.65, 0.125, 0.090), (0.55, 0.158, 0.114), (0.40, 0.185, 0.138), (0.25, 0.205, 0.152), (0.09, 0.265, 0.2)]
     def radii_at(z):
         for a, b in zip(secs, secs[1:]):
             if z >= b[0]:
@@ -356,9 +356,10 @@ def build_mesh(rig):
     def gown_pt(z, ang, off=0.0):
         rx, ry = radii_at(z); cx, cy = centre_xy(z)
         return Vector((cx + (rx + off) * math.cos(ang), cy + (ry + off) * math.sin(ang), z))
-    gw = {'bones': spine + ['LeftShoulder', 'RightShoulder'] + legs, 'p': 2.2, 's': 0.035, 'bias': {'Hips': 0.55, 'Spine1': 0.7}, 'ramp': (['Hips', 'Spine1'], 0.3, 0.62, 6.0)}
+    gw = {'bones': spine + ['LeftShoulder', 'RightShoulder'] + legs + ['LeftFoot', 'RightFoot'], 'p': 2.2, 's': 0.035, 'bias': {'Hips': 0.55, 'Spine1': 0.7, 'LeftFoot': 0.35, 'RightFoot': 0.35}, 'ramp': (['Hips', 'Spine1'], 0.3, 0.62, 6.0)}
     NR = 30
     rings = [[gown_pt(z, 2 * math.pi * k / NR) for k in range(NR)] for z, _, _ in secs]
+    hem_start = len(A.V) + (len(secs) - 1) * NR
     A.add(loft(rings), CLOTH, c_gown, gw, 'gown')
     # yoke: lace stripes and border, centre placket seam, 6 buttons
     fa = -math.pi / 2
@@ -377,9 +378,9 @@ def build_mesh(rig):
         A.add(sphere(front_pt(z, 0, 0.0), (0.0075, 0.005, 0.0075), None, 8, 5), CLOTH, c_btn, seam, 'button')
     # hem lace (frilled ring) and a pin-tuck line above it
     hz = secs[-1][0]; hring = [gown_pt(hz + 0.004 + 0.007 * math.cos(8 * a), a, 0.004 + 0.008 * math.sin(8 * a)) for a in [2 * math.pi * i / 56 for i in range(56)]]
-    A.add(tube(hring, 0.01, 4, closed=True, up=Vector((0, 0, 1))), CLOTH, c_lace, {'bones': legs, 'p': 2.5, 's': 0.03, 'bias': {'Hips': 1.4}}, 'lace')
+    A.add(tube(hring, 0.01, 4, closed=True, up=Vector((0, 0, 1))), CLOTH, c_lace, {'bones': legs + ['LeftFoot', 'RightFoot'], 'p': 2.5, 's': 0.03, 'bias': {'Hips': 1.4, 'LeftFoot': 0.35, 'RightFoot': 0.35}}, 'lace')
     hd_ = rings[-1]; cen = sum(hd_, Vector()) / len(hd_); cen.z += 0.012
-    A.add(([Vector(v) for v in hd_] + [cen], [(k, (k + 1) % NR, NR) for k in range(NR)]), CLOTH, c_gown, {'bones': legs, 'p': 2.0, 's': 0.04, 'bias': {'Hips': 1.5}}, 'hemcap')
+    A.add(([Vector(v) for v in hd_] + [cen], [(k, (k + 1) % NR, NR) for k in range(NR)]), CLOTH, c_gown, {'bones': legs + ['LeftFoot', 'RightFoot'], 'p': 2.0, 's': 0.04, 'bias': {'Hips': 1.5, 'LeftFoot': 0.35, 'RightFoot': 0.35}}, 'hemcap')
     hring2 = [gown_pt(hz + 0.085, a, 0.0) for a in [2 * math.pi * i / 36 for i in range(36)]]
     A.add(tube(hring2, 0.0028, 4, closed=True, up=Vector((0, 0, 1))), CLOTH, c_lace, {'bones': legs, 'p': 2.5, 's': 0.03, 'bias': {'Hips': 0.8}}, 'lace')
     # standing collar with a frill
@@ -398,7 +399,7 @@ def build_mesh(rig):
         aw = {'bones': arm_b, 'p': 2.2, 's': 0.025, 'bias': {'Chest': 1.6}}
         pts = [sh - ad * 0.02 - Vector((0, 0, 0.012)), sh + ad * 0.03, (sh + el) / 2, el, (el + end) / 2, end]
         A.add(tube(pts, [0.036, 0.04, 0.039, 0.036, 0.034, 0.031], 10), CLOTH, c_gown, aw, 'sleeve')
-        A.add(tube([sh, el, wr + fd * 0.02], [0.026, 0.021, 0.017], 8), SKIN, c_skin, {'bones': arm_b[:4], 'p': 2.2, 's': 0.025}, 'body')
+        A.add(tube([sh, el, wr + fd * 0.02], [0.02, 0.017, 0.014], 8), SKIN, c_skin, {'bones': arm_b[:4], 'p': 2.2, 's': 0.025}, 'body')
         cw = {'bones': [sd + 'ForeArm', sd + 'Hand'], 'p': 2, 's': 0.02}
         A.add(band(end - fd * 0.006, fd, 0.033, 0.041, 0.03, n=20, wave=0.0035, waves=10), CLOTH, c_lace, cw, 'cuff')
         # fingers + palm
@@ -425,8 +426,8 @@ def build_mesh(rig):
         tb, te = H(sd + 'ToeBase'), H(sd + 'ToeEnd'); fwd = Vector((te.x - an.x, te.y - an.y, 0)).normalized()
         sp_ = [an - fwd * 0.034 + Vector((0, 0, -0.012)), an + Vector((0, 0, -0.008)), (an + tb) / 2 + Vector((0, 0, 0.0)), tb + Vector((0, 0, 0.006)), te + fwd * 0.014 + Vector((0, 0, 0.008))]
         sw = {'bones': [sd + 'Foot', sd + 'ToeBase', sd + 'Shin'], 'p': 3, 's': 0.015}
-        A.add(tube(sp_, [0.027, 0.034, 0.036, 0.03, 0.016], 10, aspect=(0.62, 1.0)), CLOTH, c_slip, sw, 'slipper')
-    return A, dict(R=R, centre=centre, used=used)
+        A.add(tube(sp_, [0.026, 0.031, 0.032, 0.027, 0.014], 10, aspect=(0.62, 1.0)), CLOTH, c_slip, sw, 'slipper')
+    return A, dict(R=R, centre=centre, used=used, hem=(hem_start, NR))
 
 # ------------------------------------------------------------------ materials + mesh object
 def make_materials():
@@ -524,6 +525,8 @@ def retarget(rig, M):
 def export(rig, ob):
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     activate(rig); ob.select_set(True)
+    so = bpy.data.objects.get('socket_camera')
+    if so: so.select_set(True)
     kw = dict(filepath=OUT, export_format='GLB', use_selection=True, export_yup=True, export_apply=False, export_skins=True, export_def_bones=DEF_ONLY,
               export_animations=True, export_animation_mode='NLA_TRACKS', export_optimize_animation_size=True,
               export_cameras=False, export_lights=False, export_morph=False)
@@ -581,6 +584,101 @@ def clearance(rig, A, actions):
     print('RINGLET CLEARANCE (back, side) (m, <0 = inside capsule)', worst)
     return worst
 
+def feet_end_check(rig, A, info, act):
+    """Seen along the leg axis (feet end): how far do slipper vertices stick out past the hem outline? Returns (max cm, % of verts outside)."""
+    sc = bpy.context.scene; bones = rig.data.bones
+    sl = [i for a, b in A.ranges['slipper'] for i in range(a, b)]; h0, NR = info['hem']; hem = list(range(h0, h0 + NR))
+    for t in rig.animation_data.nla_tracks: t.mute = (t.name != act.name)
+    f0, f1 = int(act.frame_range[0]), int(act.frame_range[1]); sc.frame_set(f0 + 1); sc.frame_set(f0)
+    worst = 0.0; out = 0; tot = 0
+    for f in range(f0, f1 + 1, 12):
+        sc.frame_set(f); bpy.context.view_layer.update()
+        skin = {n: rig.pose.bones[n].matrix @ bones[n].matrix_local.inverted() for n in bones.keys()}
+        pos = lambda i: sum((w * (skin[n] @ A.V[i]) for n, w in A.W[i].items()), Vector())
+        hp = {n: rig.pose.bones[n].head for n in ('Hips', 'LeftFoot', 'RightFoot')}
+        d = ((hp['LeftFoot'] + hp['RightFoot']) / 2 - hp['Hips']).normalized()
+        u = d.cross(Vector((0, 0, 1)) if abs(d.z) < 0.9 else Vector((1, 0, 0))).normalized(); v = d.cross(u)
+        poly = [(pos(i).dot(u), pos(i).dot(v)) for i in hem]
+        def inside(q):
+            c = False
+            for (x1, y1), (x2, y2) in zip(poly, poly[1:] + poly[:1]):
+                if (y1 > q[1]) != (y2 > q[1]) and q[0] < (x2 - x1) * (q[1] - y1) / (y2 - y1) + x1: c = not c
+            return c
+        def edge(q):
+            m = 9.0
+            for (x1, y1), (x2, y2) in zip(poly, poly[1:] + poly[:1]):
+                ex, ey = x2 - x1, y2 - y1; t = max(0, min(1, ((q[0] - x1) * ex + (q[1] - y1) * ey) / max(ex * ex + ey * ey, 1e-9)))
+                m = min(m, math.hypot(q[0] - x1 - ex * t, q[1] - y1 - ey * t))
+            return m
+        for i in sl:
+            p = pos(i); q = (p.dot(u), p.dot(v)); tot += 1
+            if not inside(q): out += 1; worst = max(worst, edge(q))
+    for t in rig.animation_data.nla_tracks: t.mute = False
+    r = (round(worst * 100, 1), round(100.0 * out / max(tot, 1), 1)); print('FEET-END (slipper past hem: max cm, % verts outside)', r); return r
+
+PEAK = {}
+def socket_check(rig):
+    """The exported GLB must hold node socket_camera as a child of RightHand at the rest position/orientation we set in Blender."""
+    import json, struct
+    d = open(OUT, 'rb').read(); n, = struct.unpack('<I', d[12:16]); j = json.loads(d[20:20 + n]); nodes = j['nodes']
+    parent = {c: i for i, nd in enumerate(nodes) for c in nd.get('children', [])}
+    def local(nd):
+        if 'matrix' in nd: m = Matrix([nd['matrix'][r::4] for r in range(4)])
+        else:
+            t = nd.get('translation', [0, 0, 0]); q = nd.get('rotation', [0, 0, 0, 1]); sc_ = nd.get('scale', [1, 1, 1])
+            from mathutils import Quaternion
+            m = Matrix.Translation(t) @ Quaternion((q[3], q[0], q[1], q[2])).to_matrix().to_4x4() @ Matrix.Diagonal((*sc_, 1))
+        return m
+    def world(i):
+        m = local(nodes[i])
+        while i in parent: i = parent[i]; m = local(nodes[i]) @ m
+        return m
+    si = next((i for i, nd in enumerate(nodes) if nd.get('name') == 'socket_camera'), None)
+    if si is None: print('SOCKET CHECK FAIL: no node'); return False
+    par = nodes[parent[si]].get('name') if si in parent else None
+    so = bpy.data.objects['socket_camera']; b = rig.data.bones['RightHand']; w = so.matrix_basis   # rest world (Z up)
+    conv = Matrix(((1, 0, 0, 0), (0, 0, 1, 0), (0, -1, 0, 0), (0, 0, 0, 1)))
+    exp = conv @ w @ conv.inverted()   # node frames are swizzled too (basis change), so a mesh parented to the node lands correctly
+    got = world(si); err = (exp.translation - got.translation).length
+    ang = math.degrees(exp.to_quaternion().rotation_difference(got.to_quaternion()).angle)
+    ok = par == 'RightHand' and err < 0.002 and ang < 1.0
+    print('SOCKET CHECK', 'PASS' if ok else 'FAIL', 'parent', par, 'pos err cm', round(err * 100, 3), 'rot err deg', round(ang, 2)); return ok
+
+def hold_peak(rig, act):
+    """Frame where both hands are nearest the spot just in front of the face (where the camera is raised)."""
+    sc = bpy.context.scene; pbs = rig.pose.bones
+    for t in rig.animation_data.nla_tracks: t.mute = (t.name != act.name)
+    f0, f1 = int(act.frame_range[0]), int(act.frame_range[1]); sc.frame_set(f0 + 1); sc.frame_set(f0); best = None
+    for f in range(f0, f1 + 1):
+        sc.frame_set(f); bpy.context.view_layer.update()
+        RH, LH = pbs['RightHand'].head.copy(), pbs['LeftHand'].head.copy(); eyes = (pbs['LeftEye'].head + pbs['RightEye'].head) / 2
+        fw = eyes - pbs['Head'].head; fw.z = 0; fw.normalize(); mid = (RH + LH) / 2
+        score = (mid - (eyes + fw * 0.17 + Vector((0, 0, -0.03)))).length
+        if best is None or score < best[0]: best = (score, f, RH, LH, mid, fw, eyes, pbs['RightHand'].matrix.copy())
+    for t in rig.animation_data.nla_tracks: t.mute = False
+    return dict(score=best[0], frame=best[1], RH=best[2], LH=best[3], mid=best[4], fwd=best[5], eyes=best[6], mat=best[7])
+
+def make_socket(rig, actions):
+    """Empty 'socket_camera' child of RightHand; offset chosen so a camera (lens -Y) sits at the midpoint between the hands at the shoot peak."""
+    byname = {a.name: a for a in actions}; sh = hold_peak(rig, byname['emily_camera_shoot'])
+    y = -sh['fwd']; z = Vector((0, 0, 1)); x = y.cross(z).normalized(); z = x.cross(y)
+    world = Matrix(((x.x, y.x, z.x, sh['mid'].x), (x.y, y.y, z.y, sh['mid'].y), (x.z, y.z, z.z, sh['mid'].z), (0, 0, 0, 1)))
+    local = sh['mat'].inverted() @ world
+    b = rig.data.bones['RightHand']
+    so = bpy.data.objects.new('socket_camera', None); so.empty_display_type = 'ARROWS'; so.empty_display_size = 0.03
+    bpy.context.scene.collection.objects.link(so)
+    so.parent = rig; so.parent_type = 'BONE'; so.parent_bone = 'RightHand'
+    so.matrix_parent_inverse = (rig.matrix_world @ b.matrix_local @ Matrix.Translation((0, b.length, 0))).inverted()
+    so.matrix_basis = b.matrix_local @ local
+    rep = dict(shoot_peak_frame=sh['frame'], shoot_hand_separation_cm=round((sh['RH'] - sh['LH']).length * 100, 1), shoot_mid_to_eyes_cm=round((sh['mid'] - sh['eyes']).length * 100, 1),
+               socket_offset_from_palm_cm=round(local.translation.length * 100, 1), socket_local=[round(c, 4) for c in local.translation])
+    th = hold_peak(rig, byname['emily_tiptoe_camera']); cam_t = th['mat'] @ local
+    rep.update(tiptoe_peak_frame=th['frame'], tiptoe_hand_separation_cm=round((th['RH'] - th['LH']).length * 100, 1),
+               tiptoe_camera_to_left_hand_cm=round((cam_t.translation - th['LH']).length * 100, 1), tiptoe_camera_to_eyes_cm=round((cam_t.translation - th['eyes']).length * 100, 1),
+               shoot_camera_to_left_hand_cm=round((sh['mid'] - sh['LH']).length * 100, 1))
+    print('SOCKET', rep); PEAK.update(shoot=sh, tiptoe=th, local=local, report=rep)
+    return so, rep
+
 def rest_pose(rig):
     for pb in rig.pose.bones:
         pb.location = (0, 0, 0); pb.rotation_quaternion = (1, 0, 0, 0); pb.scale = (1, 1, 1)
@@ -600,8 +698,8 @@ def render_shots(rig, ob, actions):
         except Exception: fcs = list(act.fcurves)
         loc = Vector(tuple(next((fc.evaluate(sc.frame_current) for fc in fcs if fc.data_path == 'pose.bones["Hips"].location' and fc.array_index == i), 0.0) for i in range(3)))
         return hb.head_local + hb.matrix_local.to_3x3() @ loc
-    def shoot(tag, view, zoom=1.45):
-        hp = hips(); c = Vector((hp.x, hp.y, max(hp.z - 0.06, 0.3 if cur['act'] is None else 0.25))); cam.data.ortho_scale = zoom
+    def shoot(tag, view, zoom=1.45, centre=None):
+        hp = hips(); c = Vector((hp.x, hp.y, max(hp.z - 0.06, 0.3 if cur['act'] is None else 0.25))) if centre is None else Vector(centre); cam.data.ortho_scale = zoom
         if view == 'front': cam.location = c + Vector((0, -4, 0)); cam.rotation_euler = (math.pi / 2, 0, 0)
         elif view == 'side': cam.location = c + Vector((4, 0, 0)); cam.rotation_euler = (math.pi / 2, 0, math.pi / 2)
         else:
@@ -613,12 +711,23 @@ def render_shots(rig, ob, actions):
     cam.location = Vector((hp.x, hp.y - 4, hp.z + 0.05)); cam.rotation_euler = (math.pi / 2, 0, 0)
     sc.render.resolution_x = 480; sc.render.resolution_y = 480; sc.render.filepath = os.path.join(SHOTS, 'head_front.png'); bpy.ops.render.render(write_still=True)
     sc.render.resolution_x = 360; sc.render.resolution_y = 480
-    for name, fr, views in (('emily_walk_sleepy', (0.25, 0.6), ('front', 'side')), ('emily_camera_shoot', (0.5,), ('front', 'side')), ('emily_sleep_idle', (0.5,), ('front', 'side', 'q'))):
+    for name, fr, views in (('emily_walk_sleepy', (0.25, 0.6), ('front', 'side')), ('emily_camera_shoot', (0.5,), ('front', 'side')), ('emily_tiptoe_camera', (0.4,), ('front',)), ('emily_sleep_idle', (0.5,), ('front', 'side', 'q'))):
         for t in rig.animation_data.nla_tracks: t.mute = (t.name != name)
         a = bpy.data.actions[name]; f0, f1 = a.frame_range; cur['act'] = a
         for i, f in enumerate(fr):
             sc.frame_set(int(f0 + (f1 - f0) * f)); bpy.context.view_layer.update()
             for v in views: shoot('%s_%d' % (name[6:], i), v)
+    if PEAK and bpy.data.objects.get('socket_camera'):   # toy camera on the socket, at the shoot / tiptoe peaks
+        try:
+            import blender_props_a as PR
+            cobs, _ = PR.toy_camera(); cobs[0].parent = bpy.data.objects['socket_camera']
+            for name, key in (('emily_camera_shoot', 'shoot'), ('emily_tiptoe_camera', 'tiptoe')):
+                for t in rig.animation_data.nla_tracks: t.mute = (t.name != name)
+                pk = PEAK[key]; sc.frame_set(pk['frame'] - 1); sc.frame_set(pk['frame']); bpy.context.view_layer.update()
+                sc.render.resolution_x = 400; sc.render.resolution_y = 400
+                for v in ('front', 'side'): shoot('cam_hold_' + key, v, zoom=0.75, centre=(pk['mid'].x, pk['mid'].y, pk['mid'].z - 0.05))
+        except Exception:
+            import traceback; traceback.print_exc()
     for t in rig.animation_data.nla_tracks: t.mute = False
 
 # ------------------------------------------------------------------ main
@@ -630,10 +739,13 @@ def main():
     ob = make_mesh_object(A, rig)
     print('mesh: verts', len(A.V), 'tris', A.tris(), 'parts', A.tags)
     actions = retarget(rig, M)
+    socket, srep = make_socket(rig, actions)
     clr = clearance(rig, A, actions)
+    fe = feet_end_check(rig, A, info, next(a for a in actions if a.name == 'emily_sleep_idle'))
     ob.hide_set(False)
     export(rig, ob)
     verify(A, ob)
+    socket_check(rig)
     import json
     with open(os.path.splitext(OUT)[0] + '_motion.json', 'w') as fh: json.dump(dict(fps=30, in_place=sorted(INPLACE), source_root_travel=TRAVEL), fh, indent=1)
     print('TRAVEL', TRAVEL)
@@ -643,4 +755,5 @@ def main():
             import traceback; traceback.print_exc(); print('render failed', e)
     print('DONE tris', A.tris(), 'verts', len(A.V), 'actions', [a.name for a in actions], 'materials', len(ob.data.materials))
 
-main()
+if __name__ == '__main__':
+    main()
