@@ -9,6 +9,6 @@ for it in json.load(open(os.path.join(D, 'prompts.json')))['items']:
     if a.only and it['id'] not in a.only: continue
     if os.path.exists(os.path.join(out, it['id'] + '.bvh')) and not a.force: print('skip', it['id']); continue
     for n in range(3):
-        r = subprocess.run([sys.executable, os.path.join(D, 'gen.py'), out, it['id'], str(it['frames']), str(a.seed), 'BVH', it['prompt']], capture_output=True, text=True, timeout=400)
+        r = subprocess.run([sys.executable, os.path.join(D, 'gen.py'), out, it['id'], str(it['frames']), str(it.get('seed', a.seed)), 'BVH', it['prompt']], capture_output=True, text=True, timeout=400)
         print(it['id'], r.stdout.strip().splitlines()[-1:] if r.stdout else r.stderr[-300:])
         if os.path.exists(os.path.join(out, it['id'] + '.bvh')): break
