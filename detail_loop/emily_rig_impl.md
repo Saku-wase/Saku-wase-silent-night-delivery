@@ -22,3 +22,11 @@ In the GUI it wipes the open file's objects/data first and skips the check rende
 - Hips root motion is baked (walk travels about 1.75 m); the game may want in-place.
 - The toy camera prop is not part of this mesh.
 - Render checks use `evpos` from fcurves for camera centring: in background mode the depsgraph lagged behind NLA mute toggles.
+
+## v2 changes
+- Head rest levelled: Head subtree rest rotated 32 deg about the Head joint (frame 30 looked up); COPY_ROTATION world keeps the motions identical to the source up to the old constant offset.
+- Ringlets: back ones end at neck level, side ones above the shoulders, weighted Head/Neck2/Neck1 (back also Chest). Capsule clearance vs shoulders/arms/chest over all actions (every 3rd frame), min (back, side), m: sleep -0.017/-0.016, wake -0.014/+0.005, walk -0.025/+0.006, look -0.027/-0.005, tiptoe -0.021/-0.025, shoot -0.026/-0.017. Capsules are generous (about 1 cm over the real surface); renders show no hair through sleeves.
+- Skirt: hem narrowed (rx 0.215), Hips/Spine1 influence ramped out below z=0.3-0.62 so the lower skirt follows the shins, hem closed with a cap (legs pass through it).
+- Face: rounder cheeks, soft nose, chin, shallower eye sockets, bigger eyes, warm skin (#efc9af) with vertex-painted cheek/nose blush (skin material now vertex-coloured).
+- Walk and tiptoe in place (COPY_LOCATION use_x/y off on Hips, vertical bob kept). Source root travel is in `public/models/emily_rig_motion.json`: walk 1.76 m net / 1.82 m path in 3.97 s (0.44 m/s), tiptoe 2.55 m / 2.61 m in 3.97 s (0.64 m/s); other clips under 0.1 m.
+- Finger channels removed from the actions (fingers keep the rest curl) to fit the GLB budget: 1.09 MB, 12632 tris.

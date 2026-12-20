@@ -1,0 +1,57 @@
+{
+ "fps": 30,
+ "in_place": [
+  "emily_tiptoe_camera",
+  "emily_walk_sleepy"
+ ],
+ "source_root_travel": {
+  "emily_sleep_idle": {
+   "frames": 240,
+   "seconds": 7.97,
+   "net_m": 0.0,
+   "path_m": 0.03,
+   "speed_mps": 0.0,
+   "in_place": false
+  },
+  "emily_wake_sit": {
+   "frames": 90,
+   "seconds": 2.97,
+   "net_m": 0.0,
+   "path_m": 0.03,
+   "speed_mps": 0.0,
+   "in_place": false
+  },
+  "emily_walk_sleepy": {
+   "frames": 120,
+   "seconds": 3.97,
+   "net_m": 1.76,
+   "path_m": 1.82,
+   "speed_mps": 0.44,
+   "in_place": true
+  },
+  "emily_look_around": {
+   "frames": 120,
+   "seconds": 3.97,
+   "net_m": 0.06,
+   "path_m": 0.23,
+   "speed_mps": 0.02,
+   "in_place": false
+  },
+  "emily_tiptoe_camera": {
+   "frames": 120,
+   "seconds": 3.97,
+   "net_m": 2.55,
+   "path_m": 2.61,
+   "speed_mps": 0.64,
+   "in_place": true
+  },
+  "emily_camera_shoot": {
+   "frames": 90,
+   "seconds": 2.97,
+   "net_m": 0.03,
+   "path_m": 0.16,
+   "speed_mps": 0.01,
+   "in_place": false
+  }
+ }
+}

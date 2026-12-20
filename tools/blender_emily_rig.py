@@ -21,7 +21,7 @@ ARGV = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 def arg(name, default=None):
     return ARGV[ARGV.index(name) + 1] if name in ARGV else default
 OUT = arg('--out', os.path.join(ROOT, 'public', 'models', 'emily_rig.glb'))
-SHOTS = arg('--shots', os.path.join(ROOT, 'detail_loop', 'shots', 'emily_rig'))
+SHOTS = arg('--shots', os.path.join(ROOT, 'detail_loop', 'shots', 'emily_rig_v2'))
 RENDER = '--no-render' not in ARGV and bpy.app.background   # renders only headless (GUI keeps the user's scene)
 DEF_ONLY = '--all-bones' not in ARGV
 STEP = int(arg('--step', 1))                       # default bake step (1 = every frame)
@@ -78,6 +78,18 @@ def build_rig():
     M = Matrix.Rotation(ang, 4, 'Z') @ Matrix.Translation((-h.x, -h.y, 0))
     bpy.ops.object.mode_set(mode='EDIT')
     for eb in rig.data.edit_bones: eb.transform(M)
+    # level the head: rotate the Head subtree's REST about the Head joint so the gaze is horizontal (frame 30 looks up).
+    # World-space COPY_ROTATION still gives the source's world orientation, and the mesh is bound to this level rest,
+    # so every motion looks as it does in the source up to the same constant offset the old rest had.
+    eb = rig.data.edit_bones; hj = eb['Head'].head.copy()
+    up = eb['HeadEnd'].head - hj; up.normalize()
+    xr = eb['LeftEye'].head - eb['RightEye'].head; xr -= up * xr.dot(up); xr.normalize(); yb = up.cross(xr)
+    xl = Vector((xr.x, xr.y, 0)); xl.normalize(); zl = Vector((0, 0, 1)); yl = zl.cross(xl)
+    Cm = Matrix(((xr.x, yb.x, up.x), (xr.y, yb.y, up.y), (xr.z, yb.z, up.z))); Lm = Matrix(((xl.x, yl.x, zl.x), (xl.y, yl.y, zl.y), (xl.z, yl.z, zl.z)))
+    Q = Lm @ Cm.transposed(); pitch = math.degrees(math.acos(max(-1, min(1, up.dot(zl)))))
+    Tq = Matrix.Translation(hj) @ Q.to_4x4() @ Matrix.Translation(-hj)
+    for b in [eb['Head']] + list(eb['Head'].children_recursive): b.transform(Tq)
+    print('head levelled, was tilted', round(pitch, 1), 'deg from vertical')
     bpy.ops.object.mode_set(mode='OBJECT')
     for pb in rig.pose.bones: pb.rotation_mode = 'QUATERNION'
     # the source object is placed with the same transform so world-space copies stay consistent
@@ -153,37 +165,38 @@ def band(c, axis, r0, r1, length, n=24, wave=0.0, waves=14):
 
 class Acc:
     """Accumulates parts into one mesh: vertices, faces, per-face material + colour, per-vertex weights."""
-    def __init__(s, weigher): s.V = []; s.F = []; s.M = []; s.C = []; s.W = []; s.weigher = weigher; s.tags = {}
+    def __init__(s, weigher): s.V = []; s.F = []; s.M = []; s.C = []; s.W = []; s.weigher = weigher; s.tags = {}; s.ranges = {}
     def add(s, vf, mat, col, wspec, tag=None):
         V, F = vf; off = len(s.V)
         s.V += [Vector(v) for v in V]; s.F += [tuple(i + off for i in f) for f in F]
         s.M += [mat] * len(F); s.C += [col] * len(F); s.W += [s.weigher(v, wspec) for v in V]
+        if tag: s.ranges.setdefault(tag, []).append((off, off + len(V)))
         if tag: s.tags[tag] = s.tags.get(tag, 0) + sum(len(f) - 2 for f in F)
     def tris(s): return sum(len(f) - 2 for f in s.F)
 
 # ------------------------------------------------------------------ head sculpt (from the old Emily, bmesh version)
-def sculpt_head(R, P, seg=44, rings=30):
+def sculpt_head(R, P, seg=48, rings=32):
     bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=seg, v_segments=rings, radius=1.0)
     G = lambda x, z, cx, cz, sx, sz: math.exp(-((x - cx) ** 2 / sx + (z - cz) ** 2 / sz))
     V = []
     for v in bm.verts:
         x, y, z = v.co
-        x *= P['w']; y *= 0.94; z *= 1.1
+        x *= P['w']; y *= 0.95; z *= 1.05
         if y > 0: y *= 1.06
         if z < 0:
             t = sstep(0, -1.1, z); x *= 1 - P['jaw'] * t; y *= 1 - (0.25 if y > 0 else 0.06) * t
         f = -y; wf = sstep(0.1, 0.5, f)
-        if f > 0.55: f = 0.55 + (f - 0.55) * 0.65
+        if f > 0.55: f = 0.55 + (f - 0.55) * 0.8
         d = 0.0
-        d += P['nose'] * G(x, z, 0, -0.1, 0.008, 0.06) + P['nose'] * 0.45 * G(x, z, 0, -0.3, 0.012, 0.008)
+        d += P['nose'] * 0.8 * G(x, z, 0, -0.12, 0.012, 0.035) + P['nose'] * 0.85 * G(x, z, 0, -0.27, 0.014, 0.012)
         for s in (-1, 1):
             d -= P['socket'] * G(x, z, s * 0.3, 0.1, 0.018, 0.012)
             d += 0.035 * G(x, z, s * 0.3, 0.27, 0.045, 0.005)
-            d += P['cheek'] * G(x, z, s * 0.4, -0.25, 0.03, 0.03)
+            d += P['cheek'] * G(x, z, s * 0.38, -0.3, 0.05, 0.05)
             d -= 0.025 * G(x, z, s * 0.18, -0.5, 0.004, 0.004)
         d -= 0.02 * G(x, z, 0, -0.48, 0.03, 0.002)
-        d += 0.05 * G(x, z, 0, -0.85, 0.03, 0.02)
-        d += P.get('muzzle', 0.08) * G(x, z, 0, -0.45, 0.07, 0.06)
+        d += 0.075 * G(x, z, 0, -0.85, 0.04, 0.03)
+        d += P.get('muzzle', 0.05) * G(x, z, 0, -0.45, 0.07, 0.06)
         d += P['nose'] * 0.4 * G(x, z, 0, 0.12, 0.004, 0.03)
         d -= 0.03 * G(x, z, 0, -0.68, 0.02, 0.006)
         f += d * wf
@@ -226,6 +239,8 @@ def build_mesh(rig):
         ws = {}
         for n in w['bones']:
             d = dist(p, *seg[n]) * w.get('bias', {}).get(n, 1.0)
+            if 'ramp' in w and n in w['ramp'][0]:
+                z0, z1, k = w['ramp'][1:]; d *= 1 + k * (1 - sstep(z0, z1, p.z))
             ws[n] = 1.0 / (d + w.get('s', 0.02)) ** w.get('p', 3)
         top = sorted(ws.items(), key=lambda kv: -kv[1])[:3]; tot = sum(v for _, v in top)
         out = {k: v / tot for k, v in top if v / tot > 0.03}; tot = sum(out.values())
@@ -233,7 +248,7 @@ def build_mesh(rig):
     A = Acc(weigher)
     # materials: 0 skin, 1 cloth (vertex colour), 2 hair, 3 accent (vertex colour)
     SKIN, CLOTH, HAIR, ACC = 0, 1, 2, 3
-    c_skin = srgb('#ecd0bb'); c_gown = srgb('#e8e0cc'); c_lace = srgb('#f7f2e6'); c_hair = srgb('#3a2416'); c_bow = srgb('#8e1c22')
+    c_skin = srgb('#efc9af'); c_gown = srgb('#e8e0cc'); c_lace = srgb('#f7f2e6'); c_hair = srgb('#3a2416'); c_bow = srgb('#8e1c22')
     c_slip = srgb('#5a1a22'); c_white = srgb('#f4f0ea'); c_iris = srgb('#3f6f96'); c_pupil = srgb('#060404'); c_lip = srgb('#b8434a')
     c_lash = srgb('#1a0f0a'); c_brow = srgb('#5a3a26'); c_btn = srgb('#fbf8f0')
     sides = {'Left': 1, 'Right': -1}
@@ -247,15 +262,21 @@ def build_mesh(rig):
     xr = (eL - eR); xr = xr - up * xr.dot(up); xr.normalize()
     yb = up.cross(xr); yb.normalize()
     basis = Matrix(((xr.x, yb.x, up.x), (xr.y, yb.y, up.y), (xr.z, yb.z, up.z)))       # columns = local axes
-    hv, hf, front = sculpt_head(R, dict(w=0.82, jaw=0.24, nose=0.09, socket=0.075, cheek=0.055))
+    hv, hf, front = sculpt_head(R, dict(w=0.9, jaw=0.16, nose=0.12, socket=0.04, cheek=0.1))
     eyes_l = [Vector((s * 0.3 * R, -front(s * 0.3 * R, 0.1 * R), 0.1 * R)) for s in (-1, 1)]
     centre = mid - basis @ ((eyes_l[0] + eyes_l[1]) / 2)
     to_w = lambda v: centre + basis @ Vector(v)
     HW = lambda vf: ([to_w(v) for v in vf[0]], vf[1])          # head-local -> world
-    A.add(HW((hv, hf)), SKIN, c_skin, 'Head', 'head')
+    f0 = len(A.F); A.add(HW((hv, hf)), SKIN, c_skin, 'Head', 'head')
+    c_blush = srgb('#e49a8c'); bt = basis.transposed()
+    for i in range(f0, len(A.F)):          # warm cheeks and nose tip, painted per face
+        c = sum((A.V[j] for j in A.F[i]), Vector()) / len(A.F[i]); l = bt @ (c - centre) / R
+        b = sum(math.exp(-((l.x - s * 0.4) ** 2 / 0.025 + (l.z + 0.27) ** 2 / 0.03)) for s in (-1, 1)) * 0.6 + 0.3 * math.exp(-(l.x ** 2 / 0.01 + (l.z + 0.27) ** 2 / 0.012)) * (1 if l.y < 0 else 0)
+        b = min(b, 0.7) * (1 if l.y < 0.1 else 0)
+        A.C[i] = tuple(a + (bb - a) * b for a, bb in zip(c_skin, c_blush))
     # eyes: ball, iris, pupil, lids
     for s, ep in zip((-1, 1), eyes_l):
-        Re = R * 0.15; cb = ep + Vector((0, Re * 0.55, 0))
+        Re = R * 0.165; cb = ep + Vector((0, Re * 0.55, 0))
         A.add(HW(sphere(cb, (Re, Re, Re), None, 14, 10)), ACC, c_white, 'Head', 'eye')
         A.add(HW(sphere(ep + Vector((0, -Re * 0.36, 0)), (Re * 0.56, Re * 0.28, Re * 0.56), None, 14, 8)), ACC, c_iris, 'Head', 'eye')
         A.add(HW(sphere(ep + Vector((0, -Re * 0.55, 0)), (Re * 0.26, Re * 0.12, Re * 0.26), None, 10, 6)), ACC, c_pupil, 'Head', 'eye')
@@ -283,23 +304,24 @@ def build_mesh(rig):
     A.add(HW((cv, cf)), HAIR, c_hair, 'Head', 'hair')
     A.add(HW(sphere((0, R * 0.92, R * 0.72), (R * 0.3, R * 0.28, R * 0.3), None, 12, 8)), HAIR, c_hair, 'Head', 'hair')
     hw = {'bones': ['Head', 'Neck1', 'Chest'], 'p': 2, 's': 0.03, 'bias': {'Head': 0.5}}
+    hs = {'bones': ['Head', 'Neck2', 'Neck1'], 'p': 2, 's': 0.03, 'bias': {'Head': 0.4}}
     nr = 13
     for k in range(nr):
         u = (k / (nr - 1)) * 2 - 1                                   # -1..1 across the back
-        ph = k * 1.3; L = R * (2.6 - 0.9 * abs(u)); n = 11; pts = []; rad = []
+        ph = k * 1.3; L = R * (1.15 - 0.35 * abs(u)); n = 11; pts = []; rad = []
         for i in range(n):
             t = i / (n - 1)
             cx = u * R * (0.12 + 0.85 * t); cy = R * (0.95 + 0.18 * t - 0.15 * t * t); cz = R * 0.7 - t * (L + R * 0.7)
             rho = R * 0.13 * (0.6 + t)
             pts.append((cx + rho * math.cos(ph + t * 11), cy + rho * math.sin(ph + t * 11), cz)); rad.append(R * (0.09 - 0.035 * t))
-        A.add(HW(tube(pts, rad, 6)), HAIR, c_hair, hw, 'hair')
+        A.add(HW(tube(pts, rad, 6)), HAIR, c_hair, hw, 'ringlet')
     for s in (-1, 1):
         for k in range(2):
             ph = k * 2.0 + (0 if s > 0 else 1); pts = []; rad = []; x0 = s * R * (0.9 + 0.05 * k); y0 = R * (0.12 + 0.3 * k)
             for i in range(9):
                 t = i / 8.0
-                pts.append((x0 + s * R * 0.06 * t + R * 0.1 * math.cos(ph + t * 10), y0 + R * 0.1 * math.sin(ph + t * 10), -R * 0.1 - t * R * (1.5 + 0.2 * k))); rad.append(R * (0.085 - 0.03 * t))
-            A.add(HW(tube(pts, rad, 6)), HAIR, c_hair, hw, 'hair')
+                pts.append((x0 + s * R * 0.06 * t + R * 0.1 * math.cos(ph + t * 10), y0 + R * 0.1 * math.sin(ph + t * 10), -R * 0.1 - t * R * (0.55 + 0.1 * k))); rad.append(R * (0.085 - 0.03 * t))
+            A.add(HW(tube(pts, rad, 6)), HAIR, c_hair, hs, 'ringlet_side')
         # bow loops, tails
         loop = []
         for i in range(14):
@@ -325,7 +347,7 @@ def build_mesh(rig):
                 t = (z - a.z) / (b.z - a.z); return a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t
         return spts[-1].x, spts[-1].y
     secs = [(0.99, 0.050, 0.046), (0.982, 0.078, 0.056), (0.972, 0.106, 0.064), (0.93, 0.101, 0.068), (0.88, 0.093, 0.068), (0.80, 0.088, 0.064), (0.72, 0.092, 0.068),
-            (0.65, 0.125, 0.090), (0.55, 0.158, 0.114), (0.40, 0.190, 0.140), (0.25, 0.224, 0.166), (0.09, 0.258, 0.192)]
+            (0.65, 0.125, 0.090), (0.55, 0.158, 0.114), (0.40, 0.185, 0.138), (0.25, 0.205, 0.152), (0.09, 0.215, 0.16)]
     def radii_at(z):
         for a, b in zip(secs, secs[1:]):
             if z >= b[0]:
@@ -334,7 +356,7 @@ def build_mesh(rig):
     def gown_pt(z, ang, off=0.0):
         rx, ry = radii_at(z); cx, cy = centre_xy(z)
         return Vector((cx + (rx + off) * math.cos(ang), cy + (ry + off) * math.sin(ang), z))
-    gw = {'bones': spine + ['LeftShoulder', 'RightShoulder'] + legs, 'p': 2.5, 's': 0.03, 'bias': {'Hips': 0.55, 'Spine1': 0.7}}
+    gw = {'bones': spine + ['LeftShoulder', 'RightShoulder'] + legs, 'p': 2.2, 's': 0.035, 'bias': {'Hips': 0.55, 'Spine1': 0.7}, 'ramp': (['Hips', 'Spine1'], 0.3, 0.62, 6.0)}
     NR = 30
     rings = [[gown_pt(z, 2 * math.pi * k / NR) for k in range(NR)] for z, _, _ in secs]
     A.add(loft(rings), CLOTH, c_gown, gw, 'gown')
@@ -356,6 +378,8 @@ def build_mesh(rig):
     # hem lace (frilled ring) and a pin-tuck line above it
     hz = secs[-1][0]; hring = [gown_pt(hz + 0.004 + 0.007 * math.cos(8 * a), a, 0.004 + 0.008 * math.sin(8 * a)) for a in [2 * math.pi * i / 56 for i in range(56)]]
     A.add(tube(hring, 0.01, 4, closed=True, up=Vector((0, 0, 1))), CLOTH, c_lace, {'bones': legs, 'p': 2.5, 's': 0.03, 'bias': {'Hips': 1.4}}, 'lace')
+    hd_ = rings[-1]; cen = sum(hd_, Vector()) / len(hd_); cen.z += 0.012
+    A.add(([Vector(v) for v in hd_] + [cen], [(k, (k + 1) % NR, NR) for k in range(NR)]), CLOTH, c_gown, {'bones': legs, 'p': 2.0, 's': 0.04, 'bias': {'Hips': 1.5}}, 'hemcap')
     hring2 = [gown_pt(hz + 0.085, a, 0.0) for a in [2 * math.pi * i / 36 for i in range(36)]]
     A.add(tube(hring2, 0.0028, 4, closed=True, up=Vector((0, 0, 1))), CLOTH, c_lace, {'bones': legs, 'p': 2.5, 's': 0.03, 'bias': {'Hips': 0.8}}, 'lace')
     # standing collar with a frill
@@ -414,7 +438,7 @@ def make_materials():
             n = m.node_tree.nodes.new('ShaderNodeVertexColor'); n.layer_name = 'Col'
             m.node_tree.links.new(n.outputs['Color'], b.inputs['Base Color'])
         return m
-    return [mat('emily_skin', srgb('#ecd0bb'), 0.55), mat('emily_cloth', srgb('#e8e0cc'), 0.9, True),
+    return [mat('emily_skin', srgb('#ffffff'), 0.55, True), mat('emily_cloth', srgb('#e8e0cc'), 0.9, True),
             mat('emily_hair', srgb('#3a2416'), 0.5), mat('emily_accent', srgb('#ffffff'), 0.4, True)]
 
 def make_mesh_object(A, rig):
@@ -438,17 +462,41 @@ def make_mesh_object(A, rig):
     return ob
 
 # ------------------------------------------------------------------ 3. retarget
+INPLACE = {'emily_walk_sleepy', 'emily_tiptoe_camera'}     # horizontal Hips travel removed (vertical bob kept)
+TRAVEL = {}
+
+def source_travel(src, a0, a1):
+    sc = bpy.context.scene; pts = []
+    for f in list(range(a0, a1 + 1, 3)) + [a1]:
+        sc.frame_set(f); bpy.context.view_layer.update()
+        q = src.matrix_world @ src.pose.bones['Hips'].head; pts.append(Vector((q.x, q.y, 0)))
+    path = sum((b - a).length for a, b in zip(pts, pts[1:])); net = (pts[-1] - pts[0]).length; secs = (a1 - a0) / 30.0
+    return dict(frames=a1 - a0 + 1, seconds=round(secs, 2), net_m=round(net, 2), path_m=round(path, 2), speed_mps=round(net / secs, 2))
+
+FINGER_KEYS = ('HandThumb', 'HandIndex', 'HandMiddle', 'HandRing', 'HandPinky')
+def drop_fingers(act):
+    """Fingers stay at the rest curl: their baked channels are ~60% of the animation data (GLB budget)."""
+    try: groups = [cb.fcurves for cb in act.layers[0].strips[0].channelbags]
+    except Exception: groups = [act.fcurves]
+    n = 0
+    for g in groups:
+        for fc in list(g):
+            if any(k in fc.data_path for k in FINGER_KEYS): g.remove(fc); n += 1
+    return n
+
 def retarget(rig, M):
     sc = bpy.context.scene; actions = []
     for name in ACTIONS:
         src = import_bvh(name)
         src.matrix_world = M
         a0, a1 = src.animation_data.action.frame_range; a0, a1 = int(a0), int(a1)
+        TRAVEL[name] = source_travel(src, a0, a1); TRAVEL[name]['in_place'] = name in INPLACE; sc.frame_set(a0)
         bpy.context.view_layer.update()
         for pb in rig.pose.bones:
             c = pb.constraints.new('COPY_ROTATION'); c.target = src; c.subtarget = pb.name; c.target_space = 'WORLD'; c.owner_space = 'WORLD'
             if pb.name == 'Hips':
                 c = pb.constraints.new('COPY_LOCATION'); c.target = src; c.subtarget = 'Hips'; c.target_space = 'WORLD'; c.owner_space = 'WORLD'
+                if name in INPLACE: c.use_x = False; c.use_y = False
         activate(rig)
         bpy.ops.object.mode_set(mode='POSE')
         bpy.ops.nla.bake(frame_start=a0, frame_end=a1, step=STEPS.get(name, STEP), only_selected=False, visual_keying=True, clear_constraints=True,
@@ -460,6 +508,7 @@ def retarget(rig, M):
         if sa and sa.users == 0: bpy.data.actions.remove(sa)
         if sd.users == 0: bpy.data.armatures.remove(sd)
         act.name = name; act.use_fake_user = True
+        drop_fingers(act)
         actions.append(act)
         for pb in rig.pose.bones:
             pb.location = (0, 0, 0); pb.rotation_quaternion = (1, 0, 0, 0)
@@ -501,6 +550,37 @@ def verify(A, ob):
     return ok
 
 # ------------------------------------------------------------------ 5. check renders
+def clearance(rig, A, actions):
+    """Minimum clearance of the hair ringlets to shoulder/arm/torso capsules over all actions (CPU skinning of the rest vertices)."""
+    sc = bpy.context.scene; bones = rig.data.bones
+    idx = [i for t in ('ringlet', 'ringlet_side') for a, b in A.ranges.get(t, []) for i in range(a, b)]
+    side = {i for a, b in A.ranges.get('ringlet_side', []) for i in range(a, b)}
+    caps = []
+    for sd in ('Left', 'Right'):
+        caps += [(sd + 'Shoulder', sd + 'Arm', 0.045), (sd + 'Arm', sd + 'ForeArm', 0.045), (sd + 'ForeArm', sd + 'Hand', 0.04)]
+    caps += [('Chest', 'Neck1', 0.07), ('Spine2', 'Chest', 0.07)]
+    worst = {}
+    for act in actions:
+        for t in rig.animation_data.nla_tracks: t.mute = (t.name != act.name)
+        f0, f1 = int(act.frame_range[0]), int(act.frame_range[1]); sc.frame_set(f0 + 1); sc.frame_set(f0)
+        m = 9.0; ms = 9.0
+        for f in range(f0, f1 + 1, 3):
+            sc.frame_set(f); bpy.context.view_layer.update()
+            skin = {n: rig.pose.bones[n].matrix @ bones[n].matrix_local.inverted() for n in bones.keys()}
+            hd = {n: rig.pose.bones[n].head.copy() for n in bones.keys()}
+            for i in idx:
+                p = Vector()
+                for n, w in A.W[i].items(): p += w * (skin[n] @ A.V[i])
+                for a_, b_, r in caps:
+                    ab = hd[b_] - hd[a_]; t_ = max(0.0, min(1.0, (p - hd[a_]).dot(ab) / max(ab.length_squared, 1e-9)))
+                    c_ = (p - (hd[a_] + ab * t_)).length - r
+                    if i in side: ms = min(ms, c_)
+                    else: m = min(m, c_)
+        worst[act.name] = (round(m, 3), round(ms, 3))
+    for t in rig.animation_data.nla_tracks: t.mute = False
+    print('RINGLET CLEARANCE (back, side) (m, <0 = inside capsule)', worst)
+    return worst
+
 def rest_pose(rig):
     for pb in rig.pose.bones:
         pb.location = (0, 0, 0); pb.rotation_quaternion = (1, 0, 0, 0); pb.scale = (1, 1, 1)
@@ -510,49 +590,36 @@ def render_shots(rig, ob, actions):
     sc = bpy.context.scene; os.makedirs(SHOTS, exist_ok=True)
     sc.render.engine = 'BLENDER_WORKBENCH'; sc.render.resolution_x = 360; sc.render.resolution_y = 480
     sh = sc.display.shading; sh.light = 'STUDIO'; sh.color_type = 'VERTEX'; sh.show_cavity = False
-    sc.render.film_transparent = False
     w = bpy.data.worlds.new('w') if not sc.world else sc.world; sc.world = w; w.color = (0.55, 0.57, 0.6)
     cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); sc.collection.objects.link(cam); cam.data.type = 'ORTHO'; sc.camera = cam
-    files = []
     cur = {'act': None}
-    def evpos(n):   # Hips/Head world position from the baked fcurves (the live depsgraph lags behind mute toggles in background mode)
-        bn = rig.data.bones[n]; act = cur['act']
-        if act is None: return bn.head_local.copy()
-        try:
-            fcs = [fc for cb in act.layers[0].strips[0].channelbags for fc in cb.fcurves]
-        except Exception:
-            fcs = list(act.fcurves)
+    def hips():   # Hips world position from the baked fcurves (the live depsgraph lags behind mute toggles in background mode)
+        act = cur['act']; hb = rig.data.bones['Hips']
+        if act is None: return hb.head_local.copy()
+        try: fcs = [fc for cb in act.layers[0].strips[0].channelbags for fc in cb.fcurves]
+        except Exception: fcs = list(act.fcurves)
         loc = Vector(tuple(next((fc.evaluate(sc.frame_current) for fc in fcs if fc.data_path == 'pose.bones["Hips"].location' and fc.array_index == i), 0.0) for i in range(3)))
-        hb = rig.data.bones['Hips']; hw = hb.head_local + hb.matrix_local.to_3x3() @ loc
-        return hw + (bn.head_local - hb.head_local) if n == 'Head' else hw
+        return hb.head_local + hb.matrix_local.to_3x3() @ loc
     def shoot(tag, view, zoom=1.45):
-        hp = evpos('Hips'); c = Vector((hp.x, hp.y, 0.62 if view != 'low' else 0.3))
-        cam.data.ortho_scale = zoom
+        hp = hips(); c = Vector((hp.x, hp.y, max(hp.z - 0.06, 0.3 if cur['act'] is None else 0.25))); cam.data.ortho_scale = zoom
         if view == 'front': cam.location = c + Vector((0, -4, 0)); cam.rotation_euler = (math.pi / 2, 0, 0)
-        else: cam.location = c + Vector((4, 0, 0)); cam.rotation_euler = (math.pi / 2, 0, math.pi / 2)
-        print('SHOT', tag, view, tuple(round(x, 2) for x in hp), sc.frame_current)
-        p = os.path.join(SHOTS, '%s_%s.png' % (tag, view)); sc.render.filepath = p
-        bpy.ops.render.render(write_still=True); files.append(p)
-    # rest pose (all NLA muted)
+        elif view == 'side': cam.location = c + Vector((4, 0, 0)); cam.rotation_euler = (math.pi / 2, 0, math.pi / 2)
+        else:
+            cam.location = c + Vector((2.3, -2.3, 1.8)); cam.rotation_euler = (c - cam.location).to_track_quat('-Z', 'Y').to_euler()
+        sc.render.filepath = os.path.join(SHOTS, '%s_%s.png' % (tag, view)); bpy.ops.render.render(write_still=True)
     for t in rig.animation_data.nla_tracks: t.mute = True
-    rest_pose(rig)
-    shoot('rest', 'front'); shoot('rest', 'side')
-    for name, fr in (('emily_walk_sleepy', (0.25, 0.6)), ('emily_camera_shoot', (0.35, 0.75)), ('emily_sleep_idle', (0.1, 0.6))):
+    rest_pose(rig); shoot('rest', 'front'); shoot('rest', 'side')
+    hp = rig.data.bones['Head'].head_local; cam.data.ortho_scale = 0.5
+    cam.location = Vector((hp.x, hp.y - 4, hp.z + 0.05)); cam.rotation_euler = (math.pi / 2, 0, 0)
+    sc.render.resolution_x = 480; sc.render.resolution_y = 480; sc.render.filepath = os.path.join(SHOTS, 'head_front.png'); bpy.ops.render.render(write_still=True)
+    sc.render.resolution_x = 360; sc.render.resolution_y = 480
+    for name, fr, views in (('emily_walk_sleepy', (0.25, 0.6), ('front', 'side')), ('emily_camera_shoot', (0.5,), ('front', 'side')), ('emily_sleep_idle', (0.5,), ('front', 'side', 'q'))):
         for t in rig.animation_data.nla_tracks: t.mute = (t.name != name)
         a = bpy.data.actions[name]; f0, f1 = a.frame_range; cur['act'] = a
         for i, f in enumerate(fr):
             sc.frame_set(int(f0 + (f1 - f0) * f)); bpy.context.view_layer.update()
-            shoot('%s_%d' % (name[6:], i), 'front'); shoot('%s_%d' % (name[6:], i), 'side')
+            for v in views: shoot('%s_%d' % (name[6:], i), v)
     for t in rig.animation_data.nla_tracks: t.mute = False
-    cur['act'] = None
-    # head close-up
-    for t in rig.animation_data.nla_tracks: t.mute = True
-    rest_pose(rig)
-    hp = evpos('Head'); cam.data.ortho_scale = 0.5
-    cam.location = Vector((hp.x, hp.y - 4, hp.z + 0.05)); cam.rotation_euler = (math.pi / 2, 0, 0)
-    sc.render.resolution_x = 480; sc.render.resolution_y = 480; sc.render.filepath = os.path.join(SHOTS, 'head_front.png'); bpy.ops.render.render(write_still=True)
-    for t in rig.animation_data.nla_tracks: t.mute = False
-    return files
 
 # ------------------------------------------------------------------ main
 def main():
@@ -563,9 +630,13 @@ def main():
     ob = make_mesh_object(A, rig)
     print('mesh: verts', len(A.V), 'tris', A.tris(), 'parts', A.tags)
     actions = retarget(rig, M)
+    clr = clearance(rig, A, actions)
     ob.hide_set(False)
     export(rig, ob)
     verify(A, ob)
+    import json
+    with open(os.path.splitext(OUT)[0] + '_motion.json', 'w') as fh: json.dump(dict(fps=30, in_place=sorted(INPLACE), source_root_travel=TRAVEL), fh, indent=1)
+    print('TRAVEL', TRAVEL)
     if RENDER:
         try: render_shots(rig, ob, actions)
         except Exception as e:
